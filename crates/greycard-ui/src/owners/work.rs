@@ -13,6 +13,18 @@ pub(crate) struct Work {
     /// A set being exported, until its last frame is done with: held
     /// to cancel it and to know its outcomes from a stale set's.
     pub(crate) exporting: Option<Arc<queue::Set>>,
+    /// The edits of the frames a set begun is still to finish, by its
+    /// index in the set, until each frame's outcome lands (or the set's
+    /// end): a state one of them is stays in the history for its
+    /// record ([`crate::panel::edit::held_edits`]). An Edit in is such
+    /// a set too.
+    pub(crate) export_held: Vec<(Arc<queue::Set>, usize, greycard_edit::Edit)>,
+    /// The edits of the frames an export gathered and has not begun
+    /// yet, waiting on a look at its folder or on the chooser, each
+    /// while its token lives: the waiting closures own the token, so
+    /// whichever way they end (begun, canceled, overtaken) it goes,
+    /// and with it the hold.
+    pub(crate) export_gathered: Vec<(std::sync::Weak<()>, greycard_edit::Edit)>,
     /// A folder chooser for an export is up, or the overwrite sheet:
     /// Export waits for the answer.
     pub(crate) export_choosing: bool,
@@ -26,11 +38,22 @@ pub(crate) struct Work {
     pub(crate) export_looking: Option<PathBuf>,
     /// The line a set of one frame ends on, made as its frame is done:
     /// the file's name, a rename and what the edit went without, which
-    /// a set's count does not say.
-    pub(crate) export_one_line: Option<(Arc<queue::Set>, String)>,
+    /// a set's count does not say; and whether it says a rename or
+    /// something left out, which holds the card until Close.
+    pub(crate) export_one_line: Option<(Arc<queue::Set>, String, bool)>,
+    /// The status line the export wrote on its way to a set (the folder
+    /// looked at or chosen, an overwrite asked, the queue's files looked
+    /// for): taken off as the set begins, when nothing has replaced it.
+    pub(crate) export_said: Option<String>,
     /// A set that would write over files that are there, held while
     /// the overwrite sheet asks; `export_choosing` is up meanwhile.
     pub(crate) export_pending: Option<crate::panel::deliver::Pending>,
+    /// The policy that opened the overwrite sheet (`Overwrite` or
+    /// `OverwriteIfChanged`), restored when the user confirms overwrite.
+    pub(crate) export_pending_policy: greycard_render::export::OnExists,
+    /// The files the overwrite sheet names, for a Keep both under
+    /// Overwrite if changed (`deliver::overwrite_answered`).
+    pub(crate) export_pending_there: Vec<std::path::PathBuf>,
     /// The sets waiting to be exported, oldest first, as
     /// `export-queue.json` keeps them.
     pub(crate) export_queue: Vec<export_queue::Entry>,
@@ -50,6 +73,10 @@ pub(crate) struct Work {
     /// next export goes and the next chooser opens; the settings file
     /// keeps it across runs.
     pub(crate) export_last_folder: Option<PathBuf>,
+    /// The ICC profiles loaded from files that the export sheet offers,
+    /// by path, the latest first (`panel::export_profiles`); the
+    /// settings file keeps them across runs.
+    pub(crate) export_profiles: Vec<PathBuf>,
     /// Edit in: the app chosen, the frame on its way to it, and the
     /// files handed to it and watched.
     pub(crate) edit_in: crate::panel::edit_in::EditIn,
@@ -58,8 +85,9 @@ pub(crate) struct Work {
     pub(crate) merge_relist: bool,
     /// A merged file's edit, by its path, in a session that writes no
     /// sidecars: held in memory, as an edit made there is, and given
-    /// to the file's sidecar once the file is listed and read.
-    pub(crate) merge_edits: HashMap<PathBuf, greycard_edit::Edit>,
+    /// to the file's sidecar once the file is listed and read. A raw
+    /// tool's file's as well (Edit in).
+    pub(crate) merge_edits: HashMap<PathBuf, crate::panel::merge::HeldEdit>,
     /// The writes behind the saves to the archives' copies (§233):
     /// see [`sync`].
     pub(crate) sync: sync::Sync,

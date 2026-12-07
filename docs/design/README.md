@@ -2,7 +2,7 @@
 
 The design system of greycard's two Studio themes, **Studio** (dark) and **Studio Light**: made after the Mac, and available on every system. On the Mac the toolbar is the title bar too; on Windows and Linux it sits under the system's title bar. It sets every value once: type, colour, spacing, radii, fixed sizes and the components. The design canvas and the Slint code follow it. The other themes (Charcoal, Grey, Light, Lambda) are not covered here and stay as they are.
 
-**Where it lives.** The source is the repository's `docs/design/` folder: `tokens.json` holds the values, this README the rules, `components.md` the components and `decisions.md` the record of conflicts settled. The artifact on claude.ai is a view of that folder and is updated from it; when the two differ, the repository wins. A test (`crates/greycard-slint/tests/design_tokens.rs`) holds `ui/theme.slint` to `tokens.json`, and another (`tests/studio_tokens.rs`) keeps numbers and colours out of the Studio branches of the Slint files (§774).
+**Where it lives.** The source is the repository's `docs/design/` folder: `tokens.json` holds the values, this README the rules, `components.md` the components and `decisions.md` the record of conflicts settled. The artifact on claude.ai is a view of that folder and is updated from it; when the two differ, the repository wins. A test (`crates/greycard-slint/tests/design_tokens.rs`) holds `ui/theme.slint` to `tokens.json`, and another (`tests/studio_tokens.rs`) keeps numbers and colours out of the Studio branches of the Slint files (§835).
 
 ## Principles
 

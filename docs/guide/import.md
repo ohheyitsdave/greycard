@@ -228,7 +228,7 @@ frames, to your collections and to your library's roots.
 Quit Lightroom first: a catalog Lightroom has open is refused. If you
 import a copy of a catalog, copy the `-wal` file beside it too when
 there is one, since Lightroom keeps its newest changes there until it
-quits. greycard reads catalogs from Lightroom Classic 15.2 to 15.5,
+quits. greycard reads catalogs from Lightroom Classic 15.2 to 16.0,
 and says so when a catalog is from another version.
 
 ### What comes across
@@ -250,6 +250,29 @@ and says so when a catalog is from another version.
 - Crops, with their angle, and a frame turned in Lightroom stands
   turned here too. A flipped frame keeps neither its flip nor its
   crop.
+- A perspective corrected with Lightroom's Upright (Auto, Level,
+  Vertical, Full, or Guided), as the Angle and the
+  [Vertical, Horizontal, Stretch, and Shear](crop-and-retouch.md#perspective)
+  that make the same correction, with the crop you drew over it.
+- Lightroom's Transform sliders, in the same way: Vertical,
+  Horizontal, Rotate, Aspect, Scale, and the X and Y offsets. An
+  offset that leaves blank in Lightroom with no crop moves nothing
+  here: greycard frames the largest picture it can.
+- Almost every Upright leaves a very small Stretch and Shear. One that
+  would move no corner of the frame by half a pixel is left at zero,
+  so such a frame stays one an older greycard can edit.
+- A Transform does not come across when it mirrors the picture or
+  flattens it, since no slider of greycard's does that, or when it
+  needs more than one of greycard's sliders has. The second takes an
+  extreme one: Lightroom stretches the picture as it tilts it, and
+  with Vertical and Horizontal both far out that is more than Stretch
+  reaches. Such a frame gets none of its Transform. The report lists the sliders left
+  out, and the frame's crop sits on the uncorrected picture, so it
+  frames a little differently than in Lightroom.
+- Vertical and Horizontal are also left out on a raw that records its
+  lens's focal length but nothing to work out the 35 mm equivalent
+  from. Lightroom's tilt depends on that equivalent and it looks the
+  camera up in a table of its own, which greycard does not have.
 - Virtual copies, each as a
   [version](presets-and-history.md#versions-of-a-frame) of its frame,
   named for the copy. A version shares its frame's rating, flag and

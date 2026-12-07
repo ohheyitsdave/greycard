@@ -1,6 +1,6 @@
 //! The Studio themes draw with the design system's tokens alone
 //! (`Theme` in `ui/theme.slint`, after the design system's
-//! `tokens.json`; §774): a scan of the Slint files for a length or a
+//! `tokens.json`; §835): a scan of the Slint files for a length or a
 //! colour written out in a branch the Studio themes take, the `then`
 //! of a `Theme.mac ? … : …`. A stroke's width (0, 0.5, 1, 1.5 or 2 px)
 //! is no measure and passes; a size, a gap, a radius or a colour must

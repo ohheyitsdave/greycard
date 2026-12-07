@@ -275,7 +275,7 @@ pub(crate) fn enter_cull(st: &mut State, app: &App, compare: usize) {
     // is no longer the frame's.
     st.develop.save_timer.stop();
     st.develop.debounce.stop();
-    st.develop.held = None;
+    crate::panel::mask::held_let_go(st);
     st.develop.peek = None;
     st.develop.status_kept = None;
     st.develop.view_kept = None;
@@ -416,6 +416,8 @@ pub(crate) fn leave_cull(st: &mut State, app: &App, worker: &Worker, with: Optio
         && drawn != c
     {
         st.develop.held = st.line(drawn).map(|l| l.current().clone());
+        let file = st.path_at(drawn).cloned();
+        crate::panel::mask::hold_masks(st, file.as_deref());
     }
     st.develop.generation += 1;
     st.develop.stood_view = None;
@@ -710,7 +712,13 @@ pub(crate) fn shot_text(st: &State, file: usize) -> Option<greycard_core::raw::S
 /// Nothing outside culling, where the develop writes them; and the
 /// lines already up stay when the index could not be asked.
 pub(crate) fn show_shot(st: &State, app: &App) {
-    let (Some(_), Some(file)) = (&st.culling.cull, st.current) else {
+    let (Some(_), Some(cell)) = (&st.culling.cull, st.current) else {
+        return;
+    };
+    // `current` is a cell, and a cell with a virtual version is not
+    // its file's place in `st.files`: the shot is read at the cell's
+    // own file.
+    let Some(file) = st.file_at(cell) else {
         return;
     };
     if let Some(shot) = shot_text(st, file) {
@@ -832,6 +840,15 @@ pub(crate) fn cull_refresh(st: &mut State) {
     let picture_of = |c: usize| companion_picture(&st.views.companions, &files[cells[c].file]);
     let version_of = |c: usize| cells[c].version.clone();
     let frames: Vec<usize> = order.iter().map(|&r| st.views.shown[r]).collect();
+    // The frames an arrow shows next, one each side: read as the frame
+    // shown is, never waiting at the gate, so the next arrow is quick
+    // however busy a library pass keeps it.
+    let next: Vec<usize> = [row.checked_sub(1), row.checked_add(1)]
+        .into_iter()
+        .flatten()
+        .filter(|&r| r < st.views.shown.len())
+        .map(|r| st.views.shown[r])
+        .collect();
     let mut wants = Vec::new();
     // At 1:1, the full JPEG of each frame shown before anything, the
     // chosen one's first, where its file can be read.
@@ -841,7 +858,8 @@ pub(crate) fn cull_refresh(st: &mut State) {
                 wants.push(
                     cull::Want::for_loupe(f, path_of(f), 0)
                         .of_version(version_of(f))
-                        .with_picture(picture_of(f)),
+                        .with_picture(picture_of(f))
+                        .shown(true),
                 );
             }
         }
@@ -895,7 +913,8 @@ pub(crate) fn cull_refresh(st: &mut State) {
             cull::Want::for_loupe(f, path_of(f), size)
                 .of_version(version_of(f))
                 .with_picture(picture_of(f))
-                .camera_only(camera),
+                .camera_only(camera)
+                .shown(whole.contains(&f) || next.contains(&f)),
         );
     }
     // The full asks of this list are the ones outstanding, and one it
@@ -1968,7 +1987,8 @@ pub(crate) fn ask_whole(st: &mut State) {
             asks.push(
                 cull::Want::for_loupe(f, path.clone(), 0)
                     .of_version(st.cells[f].version.clone())
-                    .with_picture(companion_picture(&st.views.companions, &path)),
+                    .with_picture(companion_picture(&st.views.companions, &path))
+                    .shown(true),
             );
         }
     }
@@ -2113,7 +2133,7 @@ fn draw_cull(st: &mut State, app: &App, state: &Rc<Shared>) {
         app.get_view_height().max(1) as u32,
     );
     let scale_factor = app.window().scale_factor();
-    let canvas = render::canvas_rgb(app.get_canvas_choice());
+    let canvas = crate::panel::startup::canvas_of(app);
     let Some(selected) = st.current else {
         return;
     };
@@ -3227,9 +3247,10 @@ pub(crate) fn show_filter(st: &State, app: &App) {
     // The facets: the EXIF's counted by the index, none until it has
     // rows for the folder; the keyword's and the kind's counted from
     // the frames in hand. The note beside them says how the index is
-    // getting on, or why there are none.
+    // getting on, or why there are none; a row shown disabled (one
+    // kind) is none.
     let rows = crate::library::facet_rows(st);
-    let note = crate::library::facet_note(st, !rows.is_empty());
+    let note = crate::library::facet_note(st, rows.iter().any(|r| !r.inert));
     let (long, short) = crate::library::split_facet_rows(&rows);
     // ISO and the focal length are the CULLING section's ranges over
     // the folder's values, and chips nowhere.

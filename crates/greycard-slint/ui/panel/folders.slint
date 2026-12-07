@@ -138,11 +138,11 @@ export component FoldersSection inherits Section {
                         clicked => { root.picked(i); root.focus-keys(); }
                     }
                     HorizontalLayout {
-                        // Under macOS from the shallowest row, which the
+                        // Under Studio from the shallowest row, which the
                         // list's first is: the path above is the root's.
                         padding-left: Theme.mac ? Theme.space-1 + max(0, row.depth - root.rows[0].depth) * (Theme.icon-small + Theme.space-1) : 2px + row.depth * 12px;
                         // Clears the scroll bar's band, as the
-                        // snapshots' bins do. Under macOS the counts end
+                        // snapshots' bins do. Under Studio the counts end
                         // where the other lists' do, the thin bar in the
                         // row's own margin past them.
                         padding-right: Theme.mac ? Theme.space-2 : Theme.space-1 + Theme.scrollbar-band;

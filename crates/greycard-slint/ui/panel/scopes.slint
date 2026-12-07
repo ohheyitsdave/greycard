@@ -59,7 +59,7 @@ export component PanelHead inherits VerticalLayout {
     // room for its circle; the file's name and the undo buttons stay.
     property <bool> shot-folded: !root.culling && root.scope == "Vector";
 
-    // Under macOS the design's inspector: 14 px all round, the file's
+    // Under Studio the design's inspector: 14 px all round, the file's
     // name and the undo in the toolbar, the shot one line under the
     // histogram.
     padding-left: Theme.mac ? Theme.inset-toolbar : Theme.space-1;

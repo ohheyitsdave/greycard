@@ -89,9 +89,10 @@ export global ScrollBars {
 // the tracks line up. `least` at a 320 px panel and under; as the panel
 // widens the column takes the extra first, up to `most`, and only then
 // do the tracks grow. The panel's default, 334 px, is the width where
-// no English label is cut. `most` holds the panel's
-// longest labels, English and French, at the panel's type. The window
-// sets `panel-width` as the panel's width changes. The sheets keep a
+// no English slider label is cut. `most` holds the panel's
+// longest slider labels, English and French, at the panel's type. A
+// switch on the column (`Toggle`'s `column`) has its label wrapped to
+// it, as some of those run longer. The window sets `panel-width` as the panel's width changes. The sheets keep a
 // column of their own (the export sheet's as wide as its labels). The
 // Masks tab's sections share one column of at least `masks-least`, its
 // longest English label's ("Output sharpen", a mask's Detail), so its
@@ -100,7 +101,7 @@ export global ScrollBars {
 export global LabelColumn {
     in-out property <length> panel-width: 334px;
     in-out property <bool> masks: false;
-    // Under macOS the labels are a size larger (13 px), so the column
+    // Under Studio the labels are a size larger (13 px), so the column
     // starts wider: "Temperature" whole at the narrowest panel.
     out property <length> least: Theme.mac ? 90px : 68px;
     out property <length> most: 116px;
@@ -274,6 +275,9 @@ export global Theme {
     // the plate is the same in every theme, so they are too.
     out property <color> over-text: #ececec;
     out property <color> over-text-secondary: #a9a9a9;
+    // A warning on such a plate: a thumbnail's mark for a picture
+    // that could not be made.
+    out property <color> over-warning: #dcb63c;
     out property <color> over-track: #3d3d3d;
     // Such a plate where what is behind it is light (a white canvas),
     // denser so the same words keep their contrast; and the dark ring
@@ -348,30 +352,30 @@ export global Theme {
     out property <color> control-off: !mac ? now.base : light ? #0000000d : #ffffff14;
     // A slider's track and a switch that is off.
     out property <color> track: !mac ? now.border-strong : light ? #00000026 : #ffffff33;
-    // A knob's shadow: only macOS draws one.
+    // A knob's shadow: only Studio draws one.
     out property <color> knob-shadow: !mac ? transparent : light ? #00000040 : #0000008c;
-    // The window's toolbar (macOS): a step above the panels.
+    // The window's toolbar (Studio): a step above the panels.
     out property <color> bar: !mac ? now.surface : light ? #fbfbfc : #2a2a2d;
     out property <length> toolbar-height: mac ? 52px : 0px;
-    // A list row that is the one chosen: under macOS the accent itself,
+    // A list row that is the one chosen: under Studio the accent itself,
     // its words white, as in a Mac's sidebar.
-    // A row of the left pane's lists: 28 px and 13 px type under macOS,
+    // A row of the left pane's lists: 28 px and 13 px type under Studio,
     // as the design's sidebar has them.
     out property <length> list-row: mac ? 28px : control-height - 8px;
-    // One look for every list of the left pane under macOS: its rows'
+    // One look for every list of the left pane under Studio: its rows'
     // words 13 px in the text's own colour, its rows rounded as the
     // design's; under the other themes as each list had them.
     out property <length> list-text: mac ? font-md : font-xs;
     out property <color> list-fg: mac ? now.text : now.text-secondary;
     out property <length> list-radius: mac ? radius-md : radius-sm;
-    // A grid tile's plate under macOS, which its picture is fitted in.
+    // A grid tile's plate under Studio, which its picture is fitted in.
     out property <color> plate: !mac ? now.sheet : light ? #d7d7dd : #1e1e21;
-    // The histogram's ground under macOS: darker than the panel, or
+    // The histogram's ground under Studio: darker than the panel, or
     // white in daylight, as the design has it.
     out property <color> hist: !mac ? now.base : light ? #1c1c1e : #121214;
-    // A section's card in the macOS inspector, header and body one.
+    // A section's card in the Studio inspector, header and body one.
     out property <color> section-card: !mac ? now.raised : light ? #ffffff : #2e2e32;
-    // The pressed option of a segmented control under macOS: a card
+    // The pressed option of a segmented control under Studio: a card
     // on its track, as the design has it.
     out property <color> seg-on: !mac ? now.raised : light ? #ffffff : #ffffff2e;
     out property <color> row-on: mac ? now.accent : now.selection;
@@ -446,7 +450,7 @@ export global Theme {
     out property <length> radius-md: 6px;
     out property <length> radius-lg: 10px;
 
-    // The macOS design system's own measures (its tokens of the same
+    // The Studio design system's own measures (its tokens of the same
     // names); no other theme reads them.
     // What encloses several things: a segmented row, a grid tile, a scope.
     out property <length> radius-group: 8px;
@@ -466,10 +470,10 @@ export global Theme {
     // A left-pane heading's row: every group's, open or folded.
     out property <length> sidebar-head: 30px;
 
-    // The design system's text styles. Under macOS a site names its
+    // The design system's text styles. Under Studio a site names its
     // style's size; in the other themes it keeps the size it had,
     // which the name's second half says (`body-or-xs`: 13 px under
-    // macOS, `font-xs` elsewhere).
+    // Studio, `font-xs` elsewhere).
     out property <length> title-large: 20px;
     out property <length> body-or-xs: mac ? font-md : font-xs;
     out property <length> body-or-sm: mac ? font-md : font-sm;

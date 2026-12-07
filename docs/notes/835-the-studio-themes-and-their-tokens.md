@@ -1,4 +1,4 @@
-# §774. The Studio themes and their tokens (2026-12-03)
+# §835. The Studio themes and their tokens (2026-12-03)
 
 0.14.0 adds two themes, Studio and Studio Light, made after the Mac:
 its greys and blue, cards for the develop sections, a toolbar that is

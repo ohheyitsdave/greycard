@@ -126,7 +126,7 @@ export component CollectionsSection inherits Section {
 
     title: @tr("COLLECTIONS");
     title-flat: @tr("Collections");
-    // Under macOS the heading's "+" makes one.
+    // Under Studio the heading's "+" makes one.
     add-words: Theme.mac ? @tr("New collection") : "";
     added => { root.focus-keys(); root.add(); }
     icon: @image-url("../icons/bookmark.svg");
@@ -207,7 +207,7 @@ export component CollectionsSection inherits Section {
                 wrap: word-wrap;
             }
         }
-        // Under macOS the heading's "+" instead.
+        // Under Studio the heading's "+" instead.
         if !Theme.mac: new-link := Rectangle {
             height: Theme.mac ? Theme.list-row : Theme.control-height - 6px;
             border-radius: Theme.mac ? Theme.radius-md : Theme.radius-sm;

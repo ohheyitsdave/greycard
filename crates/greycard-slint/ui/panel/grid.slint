@@ -287,7 +287,7 @@ export component GridSheet inherits Rectangle {
     in property <length> grid-gap;
     property <length> grid-pitch: root.grid-cell + root.grid-gap;
     pure callback grid-slack(length, length, int) -> length;
-    // Under macOS against the left, on the header's line ("17 frames")
+    // Under Studio against the left, on the header's line ("17 frames")
     // rather than in the middle with the slack shared out.
     property <length> grid-left: Theme.mac ? Theme.space-4
         : root.grid-pad + root.grid-slack(root.grid-w, root.grid-cell, root.grid-cols);
@@ -492,7 +492,7 @@ export component GridSheet inherits Rectangle {
                         root.filter-focal-range.values.length > 1, self.width - 2 * Theme.space-4)
                 : Theme.control-height + 2 * Theme.space-2 + 1px;
             clip: true;
-            // Under macOS the header lies on the sheet, a line under it
+            // Under Studio the header lies on the sheet, a line under it
             // only while the filter bar is up.
             background: Theme.mac ? Theme.sheet : Theme.surface;
             Rectangle { y: parent.height - 1px; height: 1px; width: 100%; background: Theme.mac && !root.filter-bar ? transparent : Theme.border; }
@@ -512,7 +512,7 @@ export component GridSheet inherits Rectangle {
                         horizontal-stretch: 1;
                         overflow: elide;
                     }
-                    // Under macOS the header names the view as the
+                    // Under Studio the header names the view as the
                     // design has it: its frames large, its order beside;
                     // the frame chosen is the status bar's.
                     if root.import-line == "" && Theme.mac: HorizontalLayout {
@@ -1011,7 +1011,7 @@ export component GridSheet inherits Rectangle {
                     // the tint showing through both, `hover-veil`
                     // (unlike `hover` itself) being translucent too.
                     background: t.label == 0 || root.lightbox || Theme.mac ? transparent : Theme.plate-tint(Theme.sheet, t.label);
-                    // Under macOS the ring is the plate's, below.
+                    // Under Studio the ring is the plate's, below.
                     border-width: Theme.mac && !root.lightbox ? 0px : on ? 2px : (in-set ? 1px : 0);
                     // On a white surround the blue is lost: the dark one.
                     // The current frame on the sheet as the strip has it,
@@ -1023,7 +1023,7 @@ export component GridSheet inherits Rectangle {
                         ? (on ? Theme.accent-dark : Theme.accent-dark-muted)
                         : (on ? (root.lightbox || Theme.mac ? Theme.accent : Theme.accent-text)
                             : Theme.accent-muted);
-                    // The plate under macOS: the picture's room, one shape
+                    // The plate under Studio: the picture's room, one shape
                     // for every frame, rounded, the label's tint on it.
                     if Theme.mac && !root.lightbox: Rectangle {
                         x: 0;
@@ -1058,7 +1058,7 @@ export component GridSheet inherits Rectangle {
                         // up until the new one is kept.
                         opacity: t.offline ? 0.4 : root.lightbox && t.pending ? 0.5 : 1;
                     }
-                    // The ring round the plate under macOS: the frame on
+                    // The ring round the plate under Studio: the frame on
                     // screen, the rest of the set fainter.
                     if Theme.mac && !root.lightbox && in-set: Rectangle {
                         x: 0;
@@ -1209,7 +1209,7 @@ export component GridSheet inherits Rectangle {
                         glyph: clamp(root.grid-cell / 16, 9px, 18px);
                         light-ground: root.ground-light;
                     }
-                    if !root.lightbox: ThumbMarks {
+                    if !root.lightbox: cell-marks := ThumbMarks {
                         // On the picture's top right corner, held
                         // inside the cell as the badges are; the
                         // badges are at the bottom left.
@@ -1226,7 +1226,29 @@ export component GridSheet inherits Rectangle {
                         exported: t.exported || t.queue-done;
                         collected: t.collected;
                         paired: t.paired;
+                        behind: t.behind;
+                        unmade: t.unmade;
+                        shows: t.shows;
                         glyph: clamp(root.grid-cell / 16, 9px, 18px);
+                        // Under the pointer, what the marks say of the
+                        // picture: the cell's press reads the pointer,
+                        // so the plate takes none.
+                        NameTip {
+                            width: 100%;
+                            height: 100%;
+                            name: cell-marks.tip;
+                            cut: true;
+                            row-hover: ct.has-hover;
+                            shape: root.grid-shape;
+                            hover: ct.has-hover
+                                && ct.mouse-x >= cell-marks.x && ct.mouse-x < cell-marks.x + cell-marks.width
+                                && ct.mouse-y >= cell-marks.y && ct.mouse-y < cell-marks.y + cell-marks.height;
+                            pointer-x: ct.mouse-x;
+                            pointer-y: ct.mouse-y;
+                            downs: ct.downs;
+                            scroll: root.grid-scroll;
+                            quiet: root.menu-shown();
+                        }
                     }
                     // The frame the export queue is writing now: the
                     // status plate's running bar, along the foot of

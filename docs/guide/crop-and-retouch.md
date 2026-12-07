@@ -3,7 +3,9 @@
 The **Crop** tab frames the picture: crop, straighten, turn and
 correct perspective. The **Retouch** tab removes dust, blemishes and
 small distractions. Both work on one frame at a time. Sync and paste
-never copy the crop, the straighten or the retouch to other frames.
+copy the crop and the straighten to other frames only when **Crop** is
+checked on their sheet, and never the turns, the perspective, or the
+retouch.
 
 ## The Crop tab
 
@@ -42,8 +44,9 @@ arrow in a section's header puts back that section alone.
 |---|---|
 | **Free** | Any shape. |
 | **Original** | The frame's own shape. |
-| **1:1**, **3:2**, **4:3**, **5:4**, **16:9**, **65:24** | That ratio. 65:24 is the XPan panorama. |
-| **Custom** | Type your own ratio as width:height, such as `7:5`. |
+| **1:1**, **3:2**, **4:3**, **5:4**, **7:5**, **16:9**, **16:10**, **65:24** | That ratio. 65:24 is the XPan panorama. |
+| **Custom** | Type your own ratio as width:height, such as `7:3`. |
+| A ratio you typed | A ratio typed in **Custom** and accepted, with Enter or by leaving the box, joins the list, between the ratios above and **Custom**, latest first, and stays. Eight are kept. |
 
 A frame with no crop of its own opens its crop at **Original**, so
 dragging a corner keeps the frame's shape; only opening the crop
@@ -56,8 +59,12 @@ frame back to no crop.
 
 **Portrait** means the crop is tall: on, 3:2 becomes 2:3. It reads
 the same way under **Original**, a ratio and **Custom**, so on a photo
-shot on end it is on for the frame's own shape. Under **Free** the
-crop can be any shape, so the switch is greyed and does nothing.
+shot on end it is on for the frame's own shape. The row shows the ratio the
+crop holds, and the switch's hint says what a click makes it, such as
+"Stands 3:2 up as 2:3." Under **Free** the crop can be any shape, so
+the switch is greyed and does nothing.
+A square is the same either way up, so picking **1:1** turns the
+switch off and greys it too.
 
 A ratio picked when the aspect was **Free** or **Original** starts the
 way the photo is: tall on a photo shot on end, wide otherwise. A ratio
@@ -67,10 +74,10 @@ When you pick another ratio or turn **Portrait**, the crop takes the
 new shape around the same center and keeps about the same area, so
 turning **Portrait** twice gives back the crop you had. When you change
 the angle, the crop stays where it is if it still fits; if not, it
-shrinks to fit around the same center. While the **Angle**,
-**Vertical**, or **Horizontal** slider moves, by drag, wheel, or key, a
-grid lies over the picture so a horizon or an edge can be brought
-level or upright against its lines; it goes when the slider rests.
+shrinks to fit around the same center. While the **Angle** slider or
+one under **Perspective** moves, by drag, wheel, or key, a grid lies
+over the picture so a horizon or an edge can be brought level or
+upright against its lines; it goes when the slider rests.
 
 ### Straightening
 
@@ -121,6 +128,16 @@ greycard sets the angle and the tilt so that both lines run true. If
 the two lines tell it nothing (the same line twice, for example), the
 status line says "the guide needs two different lines" and the tool
 stays in your hand. Escape puts **Level** or a guide down.
+
+A strong correction can leave the picture out of proportion, a tower
+too tall for the building under it. Two more sliders put that right:
+
+- **Stretch** (−140% to +140%) makes the picture wider, or taller when
+  negative, by that much.
+- **Shear** (−20° to +20°) leans the picture's sides and its top and
+  bottom toward each other, drawing it out along one diagonal.
+
+A stretch does not undo the correction: lines it stood up stay up.
 
 Correcting perspective leaves empty corners. Crop them away
 afterward.
@@ -184,6 +201,10 @@ pins show the repair and its source, joined by a line. Drag the source
 pin to copy from somewhere else, or the repair's pin to move the
 repair.
 
+For a straight stroke, click once, then Shift+click: the tool draws a
+line between the two. Each further Shift+click goes on from the last
+end. A Shift drag still moves the picture.
+
 ### The repair's settings
 
 **Size**, **Feather** and **Opacity** show while a tool is in hand,
@@ -219,6 +240,11 @@ The model downloads the first time you choose **Fill**: about 210 MB,
 once. greycard shows you its license first. If a sidecar with a fill
 opens on a machine without the model, the area is left as it was until
 the model is downloaded, and the status line says so.
+
+A fill that did not run keeps a warning sign at its row in the list,
+and the picture shows as it was under it. If it could not be made, a
+click on the sign tries again. If it waits for its model, a click
+fetches the model.
 
 There are two engines. LaMa fills on any machine and at any size. On a
 machine with a GPU, the generative remove makes up what was behind what

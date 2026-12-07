@@ -31,7 +31,7 @@ export component FolderName inherits Rectangle {
     /// too, and is not a click on it.
     pure callback menu-shown() -> bool;
     property <bool> tipped;
-    // Under macOS two lines: the folder's name, and under it the root it
+    // Under Studio two lines: the folder's name, and under it the root it
     // is in, which the menu changes (the design system's sidebar).
     height: Theme.mac ? Theme.list-row + Theme.space-3 : 18px;
     accessible-role: button;
@@ -111,7 +111,7 @@ export component FolderName inherits Rectangle {
         }
     }
     if !Theme.mac || root.note != "": HorizontalLayout {
-        // Under macOS on the sidebar's one left edge.
+        // Under Studio on the sidebar's one left edge.
         padding-left: Theme.mac ? Theme.space-2 : 0px;
         spacing: Theme.space-1;
         alignment: start;
@@ -156,7 +156,7 @@ export component FolderName inherits Rectangle {
 export component RecentMenu inherits Rectangle {
     in property <[RecentFolder]> folders;
     /// The library's roots first, for a left pane with no ROOTS of its
-    /// own (macOS): the root picked, one added, and each one's own
+    /// own (Studio): the root picked, one added, and each one's own
     /// menu under Manage roots.
     in property <bool> with-roots;
     in property <[RootChip]> roots;

@@ -237,6 +237,30 @@ export component Filmstrip inherits Rectangle {
                         exported: t.exported;
                         collected: t.collected;
                         paired: t.paired;
+                        behind: t.behind;
+                        unmade: t.unmade;
+                        shows: t.shows;
+                    }
+                    // Under the pointer, what the marks say of the
+                    // picture: the cell's press reads the pointer, so
+                    // the plate takes none.
+                    if marks.visible: NameTip {
+                        x: marks.x;
+                        y: marks.y;
+                        width: marks.width;
+                        height: marks.height;
+                        name: marks.tip;
+                        cut: true;
+                        row-hover: tt.has-hover;
+                        shape: root.shape;
+                        hover: tt.has-hover
+                            && tt.mouse-x >= frame.x + self.x && tt.mouse-x < frame.x + self.x + self.width
+                            && tt.mouse-y >= self.y && tt.mouse-y < self.y + self.height;
+                        pointer-x: tt.mouse-x;
+                        pointer-y: tt.mouse-y;
+                        downs: tt.downs;
+                        scroll: strip.content-x;
+                        quiet: root.menu-shown();
                     }
                     // A version's name on the top left, short of the
                     // marks.
@@ -270,7 +294,7 @@ export component Filmstrip inherits Rectangle {
                     // To the cell's foot, the descenders' room.
                     height: parent.height - self.y;
                     text: t.name;
-                    // Under macOS drawn by the name's end below, this
+                    // Under Studio drawn by the name's end below, this
                     // one kept for its tip and its measure.
                     color: Theme.mac ? transparent : in-set ? Theme.text : Theme.text-secondary;
                     font-size: Theme.font-xs;
@@ -294,7 +318,7 @@ export component Filmstrip inherits Rectangle {
                         quiet: root.menu-shown();
                     }
                 }
-                // Under macOS a name too long is cut at its start, not
+                // Under Studio a name too long is cut at its start, not
                 // its end: a camera's names share their start
                 // ("20260907-_90714…") and differ in the last digits,
                 // which are what tells two frames apart.

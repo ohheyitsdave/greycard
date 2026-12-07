@@ -89,6 +89,7 @@ impl Request {
                 Some(_) => given.copyright,
                 None => kept.copyright,
             },
+            ..export::Rights::default()
         }
     }
 }
@@ -253,6 +254,9 @@ pub fn plan(
     let (sheet, chosen) =
         remembered.opening_sheet(req.export_preset.as_deref(), req.long_edge, req.on_exists)?;
     let sheet_settings = sheet.settings();
+    // A profile file the sheet names that does not serve stops the run
+    // before any frame is read, rather than fail each.
+    sheet_settings.space.check()?;
     // Metadata None writes nothing, the author and copyright included:
     // the choice wins over the flags, and the run says so.
     let rights = if sheet_settings.metadata == export::Metadata::None {
@@ -296,6 +300,7 @@ pub fn plan(
     rows.dedup();
 
     let mut frames = Vec::with_capacity(rows.len());
+    let mut sidecars = Vec::with_capacity(rows.len());
     let mut waiting = Vec::new();
     for &i in &rows {
         let source = files[i].clone();
@@ -304,6 +309,7 @@ pub fn plan(
             write_sidecars.then_some(placement),
             remembered.fresh(),
             greycard_edit_io::on_disk::frame_shape,
+            greycard_edit_io::on_disk::Lift::Read,
         );
         let unreadable = matches!(
             held.trouble,
@@ -388,10 +394,13 @@ pub fn plan(
             version: frame_version,
             turn: sidecar.turn,
             time_shift: sidecar.meta.time_shift,
+            said: Box::new(export::said_of(&sidecar.meta)),
             seed_blend: seed,
+            ours: None,
             out: PathBuf::new(),
             moved_from: None,
         });
+        sidecars.push(sidecar);
     }
 
     let (folder, settings, preset_name) = if into_folder {
@@ -432,11 +441,18 @@ pub fn plan(
         }
         (None, settings, preset_name)
     };
+    let on_exists = sheet.on_exists();
+    if on_exists == export::OnExists::OverwriteIfChanged {
+        for (frame, sidecar) in frames.iter_mut().zip(&sidecars) {
+            let version = frame.version.as_ref().map(|v| v.id.as_str());
+            frame.ours = queue::ours(sidecar, version, &frame.out);
+        }
+    }
     Ok(Plan {
         frames,
         folder,
         settings,
-        on_exists: sheet.on_exists(),
+        on_exists,
         preset: preset_name,
         placement: write_sidecars.then_some(placement),
         xmp: req.xmp_sidecars || remembered.xmp_sidecars,
@@ -583,6 +599,7 @@ fn run_on(plan: Plan, lent: Lent) -> Finished {
                         seconds,
                         note,
                         left_out: missing,
+                        proof,
                     } => {
                         tracing::info!("exported {at}: {} in {seconds:.2} s", path.display());
                         if let Some(note) = note {
@@ -601,11 +618,7 @@ fn run_on(plan: Plan, lent: Lent) -> Finished {
                             missing_other += 1;
                         }
                         if let Some(placement) = placement {
-                            let exported = greycard_edit::Exported {
-                                file: path.to_string_lossy().into_owned(),
-                                preset: set.preset.clone(),
-                                at: now(),
-                            };
+                            let exported = proof.record(&path, set.preset.clone(), now());
                             if greycard_library::export_record::record_export_on_disk(
                                 &source,
                                 &edit,
@@ -868,10 +881,11 @@ fn position_of(files: &[PathBuf], last: Option<&Path>) -> usize {
 
 /// A batch export's settings: the sheet's, as remembered or as the
 /// preset named on the command line fills it, in the format the
-/// path's extension names, or the sheet's when it names none.
+/// path's extension names, or the sheet's when it names none or the
+/// sheet's shares it (an 8-bit TIFF to a `.tif`).
 pub fn batch_settings(path: &Path, sheet: export::Settings) -> export::Settings {
     export::Settings {
-        format: export::Format::from_path(path).unwrap_or(sheet.format),
+        format: sheet.format.over_path(path),
         ..sheet
     }
 }
@@ -1263,6 +1277,29 @@ mod tests {
             batch_settings(&scratch.0.join("a.png"), sheet).format,
             export::Format::Png
         );
+    }
+
+    /// A sheet remembered as the 8-bit TIFF writes a `.tif` named on
+    /// the command line in 8 bits; one set to anything else writes the
+    /// 16-bit TIFF there, as before.
+    #[test]
+    fn a_tif_path_under_an_8_bit_sheet_writes_8_bits() {
+        let scratch = Scratch::new("tiff8");
+        let source = scratch.0.join("frame.dng");
+        dng(&source, 96, 64);
+        for (sheet, bits) in [(export::Format::Tiff8, 8), (export::Format::Jpeg, 16)] {
+            let mut remembered = Shared::default();
+            remembered.export.format = sheet.name().into();
+            let out = scratch.0.join(format!("out-{bits}.tif"));
+            let req = Request {
+                no_sidecars: true,
+                ..to(&[&source], &out)
+            };
+            let planned = plan(&req, &remembered, None, None).unwrap();
+            assert!(run(planned, lent()).succeeded());
+            let back = image::open(&out).unwrap();
+            assert_eq!(back.color().bits_per_pixel(), 3 * bits, "{sheet:?}");
+        }
     }
 
     /// Under the sidecar's own edit the export is noted in the
@@ -1792,6 +1829,30 @@ mod tests {
         assert!(e.contains("--also names a set"), "{e}");
         let e = refused(&to(&[&scratch.0.join("missing.CR3")], &out), &remembered);
         assert!(e.contains("there is no"), "{e}");
+        // An export preset naming a profile file that is gone: refused
+        // with the file, never written in sRGB instead.
+        let gone = scratch.0.join("paper.icc");
+        let remembered = Shared {
+            export_presets: vec![crate::sheet::ExportPreset {
+                name: "Print".into(),
+                sheet: crate::sheet::Sheet {
+                    space: gone.to_string_lossy().into_owned(),
+                    ..Default::default()
+                },
+            }],
+            ..Shared::default()
+        };
+        let e = refused(
+            &Request {
+                export_preset: Some("Print".into()),
+                ..to(&[&files[0]], &out)
+            },
+            &remembered,
+        );
+        assert!(
+            e.contains("paper.icc") && e.contains("cannot be exported to"),
+            "{e}"
+        );
     }
 
     /// One frame's file must name a format an export writes and must
@@ -1889,7 +1950,10 @@ mod tests {
         std::fs::write(&gcd, format!(r#"{{"current":{v3},"history":[{v3}]}}"#)).unwrap();
         // Read as a reader off the window's thread reads it, the frame's
         // header says the shape.
-        let (beside, _) = greycard_edit_io::on_disk::read_sidecar_said(&source);
+        let (beside, _) = greycard_edit_io::on_disk::read_sidecar_said(
+            &source,
+            greycard_edit_io::on_disk::Lift::Read,
+        );
         assert!(!beside.needs_frame());
         let read = Sidecar::from_json(
             &std::fs::read_to_string(&gcd).unwrap(),
@@ -2090,6 +2154,9 @@ mod tests {
         };
         sidecar.meta.set_time_shift(300);
         sidecar
+            .meta
+            .set_text(greycard_edit::meta::Text::City, "Bergen");
+        sidecar
             .save_unchecked(&source, greycard_edit::Placement::Beside)
             .unwrap();
         let out = scratch.0.join("out.jpg");
@@ -2099,6 +2166,8 @@ mod tests {
         };
         let planned = plan(&req, &Shared::default(), None, None).unwrap();
         assert_eq!(planned.frames[0].time_shift, 300);
+        // The frame's words ride with it, as its shift does.
+        assert_eq!(planned.frames[0].said.city.as_deref(), Some("Bergen"));
         assert!(run(planned, lent()).succeeded());
         let taken = |path: &Path| greycard_core::picture::probe_path(path).unwrap().taken;
         assert_eq!(taken(&out).as_deref(), Some("2024:08:24 15:37:39"));
@@ -2179,6 +2248,7 @@ mod tests {
         let formats = [
             export::Format::Jpeg,
             export::Format::Tiff,
+            export::Format::Tiff8,
             export::Format::Png,
             export::Format::WebP,
         ];
@@ -2191,7 +2261,7 @@ mod tests {
             let mut remembered = Shared::default();
             remembered.export.format = format.name().into();
             remembered.export.metadata = metadata.into();
-            let into = scratch.folder(&format!("set-{}-{metadata}", format.extension()));
+            let into = scratch.folder(&format!("set-{format:?}-{metadata}"));
             let req = Request {
                 overrides: Overrides {
                     exposure: Some(0.3),
@@ -2207,9 +2277,10 @@ mod tests {
             assert!(finished.succeeded(), "{}", finished.line);
             assert_eq!(finished.tally.exported, sources.len(), "{format:?}");
             for (i, (source, set_file)) in sources.iter().zip(&outs).enumerate() {
-                let alone = scratch
-                    .0
-                    .join(format!("alone{i}-{metadata}.{}", format.extension()));
+                let alone = scratch.0.join(format!(
+                    "alone{i}-{format:?}-{metadata}.{}",
+                    format.extension()
+                ));
                 let one = Request {
                     overrides: req.overrides,
                     no_sidecars: true,

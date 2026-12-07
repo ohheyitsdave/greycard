@@ -84,7 +84,7 @@ export component SnapshotsSection inherits Section {
 
     title: @tr("SNAPSHOTS");
     title-flat: @tr("Snapshots");
-    // Under macOS the heading's "+" takes a snapshot.
+    // Under Studio the heading's "+" takes a snapshot.
     add-words: Theme.mac ? @tr("Take") : "";
     added => { if (root.selected >= 0) { root.snapshot-taken(); } }
     icon: @image-url("../icons/image.svg");
@@ -258,7 +258,7 @@ export component SnapshotsSection inherits Section {
         }
     }
     if !Theme.mac: Rectangle { height: Theme.space-1; }
-    // Under macOS the heading's "+" takes one instead.
+    // Under Studio the heading's "+" takes one instead.
     if !Theme.mac: HorizontalLayout {
         padding-left: Theme.mac ? Theme.space-2 : 0px;
         padding-right: Theme.mac ? Theme.space-2 : 0px;

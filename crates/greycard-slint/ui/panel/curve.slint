@@ -54,7 +54,7 @@ export component CurvesSection inherits Section {
         current <=> root.curve-mode;
         selected(v) => { root.curve-mode-changed(); }
     }
-    // Under macOS the channels are the card's second level: words, 12 px
+    // Under Studio the channels are the card's second level: words, 12 px
     // under the control above them.
     if Theme.mac: Rectangle { height: Theme.space-3; }
     // The chosen channel's own reset, a link at the row's end: the
@@ -114,7 +114,7 @@ export component CurvesSection inherits Section {
     }
     Rectangle { height: Theme.mac ? Theme.space-3 : Theme.space-2; }
     // The selected point's coordinates, to type: greyed with none.
-    // Under macOS the picker's eyedropper ends the row.
+    // Under Studio the picker's eyedropper ends the row.
     if root.curve-mode == "Point": HorizontalLayout {
         spacing: Theme.space-2;
         alignment: Theme.mac ? stretch : start;
@@ -221,7 +221,7 @@ export component CurvesSection inherits Section {
         spacing: Theme.space-2;
         padding-top: Theme.space-1;
         alignment: end;
-        if root.curve-mode == "Point": PanelButton {
+        if root.curve-mode == "Point": pick-button := PanelButton {
             text: @tr("picker" => "Pick");
             icon: @image-url("../icons/pipette.svg");
             enabled: root.curves-enabled;

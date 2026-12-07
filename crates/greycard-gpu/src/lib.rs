@@ -12,8 +12,11 @@
 //! sees wgpu; that boundary is this crate's reason to exist.
 //!
 //! The ops so far: the capture sharpening ([`Context::sharpen`]), the
-//! lateral chromatic aberration correction ([`Context::correct_ca`]),
-//! the lens correction ([`Context::correct_lens`]), the local contrast
+//! lateral chromatic aberration correction on Bayer and X-Trans
+//! ([`Context::correct_ca`]),
+//! the lens correction ([`Context::correct_lens`]), the defringe
+//! ([`Context::defringe`]), the profiled denoise
+//! ([`Context::denoise_profiled`]), the local contrast
 //! ([`Context::local_contrast`]), the dehaze's block sums and apply
 //! ([`Context::dehaze_reduced`], [`Context::dehaze`]), its fit staying
 //! the reference's on the CPU, and the Bayer demosaics: AMaZE
@@ -41,13 +44,17 @@ macro_rules! with_halves {
 
 mod amaze;
 mod ca;
+mod ca_xtrans;
+mod defringe;
 mod dehaze;
 mod demosaic;
+mod denoise;
 mod lens;
 mod local_contrast;
 mod plumbing;
 mod sharpen;
 
+pub use denoise::DenoiseTerms;
 pub use sharpen::{BACKGROUND_BUDGET, Batching, SUBMIT_BUDGET, SharpenWatch};
 
 #[derive(Debug, thiserror::Error)]
@@ -117,6 +124,16 @@ fn is_loss(error: &(dyn std::error::Error + 'static)) -> bool {
 /// the panic is caught here and comes back as [`Error::Lost`], and
 /// `lost` is set.
 fn wait_on(device: &wgpu::Device, lost: &AtomicBool) -> Result<()> {
+    wait_on_until(device, lost, None)
+}
+
+/// Waits for `submission` and all earlier submissions (or all submitted work
+/// when `submission` is `None`).
+fn wait_on_until(
+    device: &wgpu::Device,
+    lost: &AtomicBool,
+    submission: Option<wgpu::SubmissionIndex>,
+) -> Result<()> {
     if lost.load(Ordering::Acquire) {
         return Err(Error::Lost("lost before this wait".into()));
     }
@@ -129,7 +146,10 @@ fn wait_on(device: &wgpu::Device, lost: &AtomicBool) -> Result<()> {
     WAITING.with(|w| w.set(true));
     let waiting = Waiting;
     let polled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        device.poll(wgpu::PollType::wait_indefinitely())
+        device.poll(wgpu::PollType::Wait {
+            submission_index: submission,
+            timeout: None,
+        })
     }));
     drop(waiting);
     match polled {
@@ -190,6 +210,13 @@ pub fn instance() -> wgpu::Instance {
     make_instance(wgpu::InstanceDescriptor::new_without_display_handle_from_env())
 }
 
+/// [`instance`] on `backends` alone, so no other driver stack loads.
+pub fn instance_on(backends: wgpu::Backends) -> wgpu::Instance {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+    descriptor.backends = backends;
+    make_instance(descriptor)
+}
+
 fn make_instance(descriptor: wgpu::InstanceDescriptor) -> wgpu::Instance {
     static MAKING: Mutex<()> = Mutex::new(());
     let _one_at_a_time = MAKING
@@ -202,10 +229,7 @@ fn make_instance(descriptor: wgpu::InstanceDescriptor) -> wgpu::Instance {
 /// made for them alone, so the probe loads no other driver stack:
 /// what the window could draw on, asked when Slint took none of it.
 pub fn adapters(backends: wgpu::Backends) -> Vec<wgpu::AdapterInfo> {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
-    descriptor.backends = backends;
-    let instance = make_instance(descriptor);
-    pollster::block_on(instance.enumerate_adapters(backends))
+    pollster::block_on(instance_on(backends).enumerate_adapters(backends))
         .iter()
         .map(wgpu::Adapter::get_info)
         .collect()
@@ -305,6 +329,14 @@ pub struct Context {
     sharpen: sharpen::Pipelines,
     ca: ca::Pipelines,
     lens: lens::Pipelines,
+    /// The defringe's pipelines, built on their first use, on the
+    /// worker's thread and not at the context's making: an edit
+    /// without the defringe never pays for them.
+    defringe: OnceLock<std::result::Result<defringe::Pipelines, String>>,
+    /// The X-Trans CA's pipelines, built on their first use as the
+    /// defringe's are: a Bayer camera never pays for them, and a
+    /// device that cannot build them still runs every other op.
+    ca_xtrans: OnceLock<std::result::Result<ca_xtrans::Pipelines, String>>,
     local_contrast: local_contrast::Pipelines,
     dehaze: dehaze::Pipelines,
     /// The demosaics' pipelines, built on their first use: AMaZE's is
@@ -312,6 +344,7 @@ pub struct Context {
     /// still runs every other op.
     demosaic: OnceLock<std::result::Result<demosaic::Pipelines, String>>,
     amaze: OnceLock<std::result::Result<amaze::Pipelines, String>>,
+    denoise: OnceLock<std::result::Result<denoise::Pipelines, String>>,
     /// At most this many rows a demosaic band, where not zero: for the
     /// tests ([`Context::limit_demosaic_bands`]).
     demosaic_rows: std::sync::atomic::AtomicUsize,
@@ -323,6 +356,14 @@ pub struct Context {
     /// where not zero: for the tests
     /// ([`Context::limit_amaze_dual_batches`]).
     amaze_dual_tile_rows: std::sync::atomic::AtomicUsize,
+    /// The next denoise fails as a card out of memory fails it, where
+    /// set: for the tests ([`Context::fail_next_denoise`]).
+    denoise_fails: AtomicBool,
+    /// At most this many rows a band of the denoise, where not zero:
+    /// for the tests ([`Context::limit_denoise_bands`]).
+    denoise_rows: std::sync::atomic::AtomicU32,
+    /// The denoise's measured speed, for its submissions' size.
+    denoise_pace: denoise::Pace,
     /// The bytes the demosaics have sent up and read back since
     /// [`Context::take_demosaic_traffic`] last took them: for the
     /// ignored timing test.
@@ -415,42 +456,89 @@ impl Context {
             sharpen,
             ca,
             lens,
+            defringe: OnceLock::new(),
+            ca_xtrans: OnceLock::new(),
             local_contrast,
             dehaze,
             demosaic: OnceLock::new(),
             amaze: OnceLock::new(),
+            denoise: OnceLock::new(),
             demosaic_rows: std::sync::atomic::AtomicUsize::new(0),
             demosaic_frame_rows: std::sync::atomic::AtomicUsize::new(0),
             amaze_dual_tile_rows: std::sync::atomic::AtomicUsize::new(0),
+            denoise_fails: AtomicBool::new(false),
+            denoise_rows: std::sync::atomic::AtomicU32::new(0),
+            denoise_pace: denoise::Pace::default(),
             demosaic_traffic: Default::default(),
             lost: Arc::new(AtomicBool::new(false)),
         })
     }
 
-    /// The demosaics' pipelines, built the first time one is asked for;
-    /// a build the device refused is [`Error::Gpu`] then and after.
+    /// The demosaics' pipelines, built the first time one is asked for
+    /// ([`build_once`]).
     fn demosaic_pipelines(&self) -> Result<&demosaic::Pipelines> {
-        built(
-            self.demosaic.get_or_init(|| {
-                scoped(&self.device, "building the demosaic's pipelines", || {
-                    Ok(demosaic::Pipelines::new(&self.device))
-                })
-                .map_err(|e| e.to_string())
-            }),
+        build_once(
+            &self.demosaic,
+            &self.device,
             "building the demosaic's pipelines",
+            || demosaic::Pipelines::new(&self.device),
         )
+    }
+
+    /// The defringe's pipelines, built the first time they are asked
+    /// for ([`build_once`]).
+    fn defringe_pipelines(&self) -> Result<&defringe::Pipelines> {
+        build_once(
+            &self.defringe,
+            &self.device,
+            "building the defringe's pipelines",
+            || defringe::Pipelines::new(&self.device),
+        )
+    }
+
+    /// Whether the defringe's pipelines have been built, or tried: for
+    /// the tests, which check that a context is made without them.
+    #[doc(hidden)]
+    pub fn defringe_built(&self) -> bool {
+        self.defringe.get().is_some()
+    }
+
+    /// The X-Trans CA's pipelines, built the first time they are asked
+    /// for ([`build_once`]); they take the Bayer guard's layout.
+    fn ca_xtrans_pipelines(&self) -> Result<&ca_xtrans::Pipelines> {
+        build_once(
+            &self.ca_xtrans,
+            &self.device,
+            "building the X-Trans CA's pipelines",
+            || ca_xtrans::Pipelines::new(&self.device, &self.ca.guard_layout),
+        )
+    }
+
+    /// Whether the X-Trans CA's pipelines have been built, or tried:
+    /// for the tests, which check that a context is made without them.
+    #[doc(hidden)]
+    pub fn ca_xtrans_built(&self) -> bool {
+        self.ca_xtrans.get().is_some()
     }
 
     /// AMaZE's pipelines, as [`Context::demosaic_pipelines`] are built.
     fn amaze_pipelines(&self) -> Result<&amaze::Pipelines> {
-        built(
-            self.amaze.get_or_init(|| {
-                scoped(&self.device, "building AMaZE's pipelines", || {
-                    Ok(amaze::Pipelines::new(&self.device))
-                })
-                .map_err(|e| e.to_string())
-            }),
+        build_once(
+            &self.amaze,
+            &self.device,
             "building AMaZE's pipelines",
+            || amaze::Pipelines::new(&self.device),
+        )
+    }
+
+    /// The denoise's pipelines, as [`Context::demosaic_pipelines`] are
+    /// built.
+    fn denoise_pipelines(&self) -> Result<&denoise::Pipelines> {
+        build_once(
+            &self.denoise,
+            &self.device,
+            "building the denoise's pipelines",
+            || denoise::Pipelines::new(&self.device),
         )
     }
 
@@ -489,7 +577,8 @@ impl Context {
     /// the local contrast's, up to five planes and its grid, about 950
     /// MB, kept on a discrete GPU only; the CA correction keeps
     /// nothing, its 812 MiB at 45 MP being made and dropped within a
-    /// run, and neither do the lens correction and the dehaze). For
+    /// run, and neither do the lens correction, the defringe and the
+    /// dehaze). For
     /// when the ops are switched off or the picture is closed; the
     /// next run makes them again.
     pub fn release(&self) {
@@ -622,32 +711,58 @@ impl Context {
     }
 
     fn upload_unscoped(&self, image: &WorkingImage, w: u32, h: u32) -> Result<Image> {
-        use rayon::prelude::*;
         // Read back as it is when nothing after the upload changed it.
-        let texture = picture_texture(
-            &self.device,
-            "developed, full floats",
-            (w, h),
+        self.upload_data(
+            &image.data,
+            w,
+            h,
             wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::COPY_SRC,
-        );
+        )
+    }
+
+    /// Interleaved RGB `w` by `h` into a picture texture of `usage`
+    /// (which takes copies in).
+    fn upload_data(
+        &self,
+        data: &[f32],
+        w: u32,
+        h: u32,
+        usage: wgpu::TextureUsages,
+    ) -> Result<Image> {
+        let texture = picture_texture(&self.device, "developed, full floats", (w, h), usage);
+        self.write_rows(&texture, data, w, 0);
+        Ok(Image {
+            texture,
+            width: w,
+            height: h,
+            threshold: OnceLock::new(),
+        })
+    }
+
+    /// Rows of interleaved RGB `w` wide into a picture texture's rows
+    /// from `at` on.
+    fn write_rows(&self, texture: &wgpu::Texture, data: &[f32], w: u32, at: u32) {
+        use rayon::prelude::*;
+        let width = w as usize;
+        let height = data.len() / (width * 3);
         // A band of rows of one plane at a time, each submitted before
         // the next: the split into planes is a pass over the picture,
         // and the queue keeps every `write_texture`'s staging copy
         // until the next submit, so without the submits a 45 MP frame
         // would hold another 540 MB on the CPU and as much again in
         // staging while the copy waits.
-        let band = (32usize << 20).div_ceil(image.width * 4).max(1);
-        let mut plane = vec![0f32; image.width * band];
-        for y0 in (0..image.height).step_by(band) {
-            let rows = band.min(image.height - y0);
-            let src = &image.data[y0 * image.width * 3..(y0 + rows) * image.width * 3];
+        let band = (32usize << 20).div_ceil(width * 4).max(1);
+        let mut plane = vec![0f32; width * band];
+        for y0 in (0..height).step_by(band) {
+            let rows = band.min(height - y0);
+            let src = &data[y0 * width * 3..(y0 + rows) * width * 3];
             for layer in 0..PICTURE_LAYERS {
                 let c = layer as usize;
-                plane[..rows * image.width]
-                    .par_chunks_mut(image.width)
-                    .zip(src.par_chunks(image.width * 3))
+                plane[..rows * width]
+                    .par_chunks_mut(width)
+                    .zip(src.par_chunks(width * 3))
                     .for_each(|(out, row)| {
                         let (row, _) = row.as_chunks::<3>();
                         for (o, px) in out.iter_mut().zip(row) {
@@ -656,16 +771,16 @@ impl Context {
                     });
                 self.queue.write_texture(
                     wgpu::TexelCopyTextureInfo {
-                        texture: &texture,
+                        texture,
                         mip_level: 0,
                         origin: wgpu::Origin3d {
                             x: 0,
-                            y: y0 as u32,
+                            y: at + y0 as u32,
                             z: layer,
                         },
                         aspect: wgpu::TextureAspect::All,
                     },
-                    bytemuck::cast_slice(&plane[..rows * image.width]),
+                    bytemuck::cast_slice(&plane[..rows * width]),
                     wgpu::TexelCopyBufferLayout {
                         offset: 0,
                         bytes_per_row: Some(w * 4),
@@ -680,12 +795,6 @@ impl Context {
                 self.queue.submit([]);
             }
         }
-        Ok(Image {
-            texture,
-            width: w,
-            height: h,
-            threshold: OnceLock::new(),
-        })
     }
 
     /// A picture on the GPU read back as a working image: for an
@@ -693,17 +802,31 @@ impl Context {
     /// slider. A band of rows of one plane at a time, so no plane's
     /// copy is ever the whole picture's.
     pub fn download(&self, image: &Image) -> Result<WorkingImage> {
-        use rayon::prelude::*;
         let (w, h) = (image.width, image.height);
-        let band = ((64u32 << 20) / (w * 4)).max(1);
         let mut data = vec![0f32; w as usize * h as usize * 3];
+        self.read_rows_into(&image.texture, w, 0, &mut data)?;
+        WorkingImage::from_data(w as usize, h as usize, data)
+            .map_err(|e| Error::ReadBack(e.to_string()))
+    }
+
+    /// A picture texture's rows from `at` on, `w` wide, read back into
+    /// interleaved RGB, as many as `data` holds.
+    fn read_rows_into(
+        &self,
+        texture: &wgpu::Texture,
+        w: u32,
+        at: u32,
+        data: &mut [f32],
+    ) -> Result<()> {
+        use rayon::prelude::*;
+        let h = (data.len() / (w as usize * 3)) as u32;
+        let band = ((64u32 << 20) / (w * 4)).max(1);
         for y0 in (0..h).step_by(band as usize) {
             let rows = band.min(h - y0);
             let out = &mut data[y0 as usize * w as usize * 3..][..rows as usize * w as usize * 3];
             for layer in 0..PICTURE_LAYERS {
                 let c = layer as usize;
-                let plane =
-                    self.read_texture_layer(&image.texture, layer, (0, y0), (w, rows), 4)?;
+                let plane = self.read_texture_layer(texture, layer, (0, at + y0), (w, rows), 4)?;
                 let plane: &[f32] = bytemuck::cast_slice(&plane);
                 out.par_chunks_mut(w as usize * 3)
                     .zip(plane.par_chunks(w as usize))
@@ -715,8 +838,7 @@ impl Context {
                     });
             }
         }
-        WorkingImage::from_data(w as usize, h as usize, data)
-            .map_err(|e| Error::ReadBack(e.to_string()))
+        Ok(())
     }
 
     /// Rows `y..y + rows` of a texture made by
@@ -763,6 +885,11 @@ impl Context {
     /// Wait for everything submitted so far.
     fn wait(&self) -> Result<()> {
         wait_on(&self.device, &self.lost)
+    }
+
+    /// Wait for one submission and all earlier submissions.
+    fn wait_for(&self, submission: wgpu::SubmissionIndex) -> Result<()> {
+        wait_on_until(&self.device, &self.lost, Some(submission))
     }
 
     /// [`scoped`] on this context's device: a lost device is
@@ -955,15 +1082,33 @@ fn scoped<T>(
     }
 }
 
-/// Pipelines built once, or why they could not be.
-fn built<'a, T>(
-    pipelines: &'a std::result::Result<T, String>,
+/// Pipelines built the first time they are asked for into `cell`.
+/// A build the device refused is [`Error::Gpu`] that once, for the
+/// caller to say so, and [`Error::Unsupported`] on every ask after: the
+/// op declines to the CPU as it does for a picture it does not take,
+/// rather than as a fault of the device on each run.
+fn build_once<'a, T>(
+    cell: &'a OnceLock<std::result::Result<T, String>>,
+    device: &wgpu::Device,
     what: &'static str,
+    make: impl FnOnce() -> T,
 ) -> Result<&'a T> {
-    pipelines.as_ref().map_err(|error| Error::Gpu {
-        what,
-        error: error.clone(),
-    })
+    let mut fresh = false;
+    let made = cell.get_or_init(|| {
+        fresh = true;
+        let started = std::time::Instant::now();
+        let made = scoped(device, what, || Ok(make())).map_err(|e| e.to_string());
+        log::debug!("{what}: {:.0} ms", started.elapsed().as_secs_f64() * 1e3);
+        made
+    });
+    match made {
+        Ok(pipelines) => Ok(pipelines),
+        Err(error) if fresh => Err(Error::Gpu {
+            what,
+            error: error.clone(),
+        }),
+        Err(error) => Err(Error::Unsupported(format!("{what} failed before: {error}"))),
+    }
 }
 
 /// Lets one op's kept working set go and says its bytes.

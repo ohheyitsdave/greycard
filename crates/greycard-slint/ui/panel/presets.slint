@@ -89,7 +89,7 @@ export component PresetsSection inherits Section {
     title: @tr("PRESETS");
     title-flat: @tr("Presets");
     icon: @image-url("../icons/bookmark.svg");
-    // Under macOS the heading's "+" saves, its "…" holds Import and
+    // Under Studio the heading's "+" saves, its "…" holds Import and
     // Sync: no row of buttons under the list.
     add-words: Theme.mac ? @tr("Save preset") : "";
     added => { if (root.selected >= 0) { root.preset-save-open(); } }
@@ -296,7 +296,7 @@ export component PresetsSection inherits Section {
                             Image {
                                 source: @image-url("../icons/trash-2.svg");
                                 colorize: preset-bin.has-hover || root.confirm-remove == row.index ? Theme.text : Theme.text-muted;
-                                // Under macOS at the pointer only, as a Mac list's
+                                // Under Studio at the pointer only, as a Mac list's
                                 // row actions are.
                                 opacity: !Theme.mac || preset-row.has-hover || preset-bin.has-hover
                                     || root.confirm-remove == row.index ? 1 : 0;
@@ -320,7 +320,7 @@ export component PresetsSection inherits Section {
         padding-left: Theme.mac ? Theme.space-2 : 0px;
         padding-right: Theme.mac ? Theme.space-2 : 0px;
         Text {
-            // Under macOS the empty list's one grey line, as every
+            // Under Studio the empty list's one grey line, as every
             // list's; the heading's "+" says how to fill it.
             text: Theme.mac ? @tr("None yet.") : @tr("Save the edit or import a Lightroom preset.");
             // Held to its lines: the box alone takes the section's share.
@@ -333,7 +333,7 @@ export component PresetsSection inherits Section {
     // The question names the preset on a line of its own, which wraps,
     // as the pane is too narrow for a long name on a button.
     if root.confirm-remove >= 0 && root.confirm-remove < root.preset-names.length: VerticalLayout {
-        // Under macOS on the pane's one left edge, the lists' rows'.
+        // Under Studio on the pane's one left edge, the lists' rows'.
         padding-left: Theme.mac ? Theme.space-2 : 0px;
         padding-right: Theme.mac ? Theme.space-2 : 0px;
         padding-top: Theme.space-1;

@@ -52,6 +52,8 @@ bytemuck.workspace = true
 half = { workspace = true, features = ["bytemuck"] }
 lcms2.workspace = true
 rayon.workspace = true
+# The software start's device, made before Slint's select.
+pollster.workspace = true
 image.workspace = true
 clap.workspace = true
 anyhow.workspace = true
@@ -110,6 +112,9 @@ i-slint-core = { version = "1.19", default-features = false }
 # Slint's own list of the generic families its text asks for, which
 # `i18n::face` mirrors and a test holds it to.
 i-slint-common = { version = "1.19", features = ["shared-fontique"] }
+# The renderer the window ships with, our vendored copy, for the test
+# of the interface's re-encoding a Mac sets (`layer_space`).
+i-slint-renderer-femtovg = { version = "=1.19.0", default-features = false }
 # The render crate's test helpers, which these tests share (a camera
 # profile, a scratch folder's removal, a watermark picture).
 greycard-render = { path = "../greycard-render", features = ["testing"] }
@@ -145,8 +150,9 @@ rfd = { version = "0.17", default-features = false }
 # The import's rename that never replaces (renameat2, renamex_np), its
 # read-back from the drive rather than the cache (posix_fadvise,
 # F_NOCACHE), and its sweep's check that a process is gone (kill with
-# signal 0), and the user id a second launch finds the running
-# editor's socket by (getuid). Already in the tree.
+# signal 0), the user id a second launch finds the running editor's
+# socket by (getuid), and an open that follows no link (Edit in's
+# tool results). Already in the tree.
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
@@ -178,6 +184,14 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # and work areas (NSScreen). winit already carries all three on the Mac.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFData", "CFPreferences", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColorSpace", "CGDirectDisplay", "CGDisplayConfiguration", "CGError"] }
-# The traffic lights set on the toolbar's middle line (NSWindow, its
-# buttons and their views).
+# NSGraphics and NSScreen for the window's space; NSButton, NSControl,
+# NSResponder, NSView and NSWindow for the traffic lights set on the
+# toolbar's middle line (`traffic_lights`).
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSButton", "NSControl", "NSGraphics", "NSResponder", "NSScreen", "NSView", "NSWindow"] }
+# The window's Metal layer tagged with the monitor's space
+# (`layer_space`). wgpu-hal already carries it on the Mac.
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAMetalLayer", "objc2-core-graphics"] }
+# The interface re-encoded for that space as it is drawn: Slint's
+# femtovg renderer, our vendored copy (`vendor/README.md`), which Slint
+# already carries.
+i-slint-renderer-femtovg = { version = "=1.19.0", default-features = false }

@@ -213,10 +213,10 @@ export component QueueHeader inherits Rectangle {
         }
     }
     border-radius: Theme.mac ? Theme.radius-md : Theme.radius-sm;
-    // Under macOS the row's fill is its own, under the group's hairline
+    // Under Studio the row's fill is its own, under the group's hairline
     // (below): the header is a group of its own, between two lists.
     background: root.on ? Theme.row-on : ta.has-hover ? Theme.hover : transparent;
-    // Under macOS a heading of the sidebar's folded group, 30 px, as
+    // Under Studio a heading of the sidebar's folded group, 30 px, as
     // Collections' and Metadata's are; the hairline over it only where
     // it is the first after the lists (`ruled`).
     in property <bool> ruled: false;
@@ -276,14 +276,14 @@ export component QueueHeader inherits Rectangle {
     // As `Section`'s header: 8 px above and below the 16 px icons, the
     // chevron's room, the icon, and the title 8 px apart.
     HorizontalLayout {
-        // Under macOS a row of the sidebar, as a root's is.
+        // Under Studio a row of the sidebar, as a root's is.
         padding-top: Theme.mac ? 0px : Theme.space-2;
         padding-bottom: Theme.mac ? 0px : Theme.space-2;
         padding-left: Theme.mac ? Theme.space-2 : 0px;
         padding-right: Theme.space-2;
         spacing: Theme.mac ? 0px : Theme.space-2;
         if !Theme.mac: Rectangle { width: Theme.icon; }
-        // A sidebar row's height under macOS.
+        // A sidebar row's height under Studio.
         if Theme.mac: Rectangle { width: 0px; min-height: Theme.sidebar-head; }
         if !Theme.mac: Image {
             source: @image-url("../icons/image-down.svg");
@@ -311,7 +311,7 @@ export component QueueHeader inherits Rectangle {
             vertical-alignment: center;
             horizontal-stretch: 0;
         }
-        // Under macOS the arrow every closed heading has: this one
+        // Under Studio the arrow every closed heading has: this one
         // leads to the queue's view.
         if Theme.mac: VerticalLayout {
             alignment: center;
