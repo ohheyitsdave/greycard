@@ -32,14 +32,15 @@ export component CameraSection inherits Section {
     callback camera-profiles-all-changed();
 
     title: @tr("CAMERA PROFILE");
+    title-flat: @tr("Camera profile");
     icon: @image-url("../icons/camera.svg");
     // Camera profile: the hint by the heading when the frame is no raw
     hint: root.raw-input ? "" : @tr("raw only");
     collapsed <=> root.collapsed-camera;
     if root.raw-input: profile-box := Rectangle {
         border-radius: Theme.radius-md;
-        background: Theme.base;
-        border-width: 1px;
+        background: Theme.mac ? Theme.control-off : Theme.base;
+        border-width: Theme.mac ? 0px : 1px;
         border-color: Theme.border;
         // The whole list up to twelve rows, the rest a scroll away, so
         // every camera of a copy of Adobe's folder never pushes the
@@ -55,7 +56,7 @@ export component CameraSection inherits Section {
                     property <bool> on: !row.heading && row.name == root.camera-profile;
                     height: Theme.control-height;
                     border-radius: Theme.radius-sm;
-                    background: on ? Theme.raised : (profile-row.has-hover ? Theme.hover : transparent);
+                    background: on ? (Theme.mac ? Theme.seg-on : Theme.raised) : (profile-row.has-hover ? Theme.hover : transparent);
                     animate background { duration: Theme.quick; }
                     profile-row := TouchArea {
                         mouse-cursor: MouseCursor.pointer;
@@ -102,7 +103,7 @@ export component CameraSection inherits Section {
                             accessible-role: none;
                             text: row.label;
                             color: profile-row.has-hover ? Theme.text : Theme.text-secondary;
-                            font-size: Theme.font-xs;
+                            font-size: Theme.body-or-xs;
                             font-weight: Theme.weight-medium;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
@@ -132,7 +133,7 @@ export component CameraSection inherits Section {
                             accessible-role: none;
                             text: row.label;
                             color: on ? Theme.text : (profile-row.has-hover ? Theme.text : Theme.text-secondary);
-                            font-size: Theme.font-xs;
+                            font-size: Theme.body-or-xs;
                             font-weight: on ? Theme.weight-medium : Theme.weight-regular;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
@@ -212,6 +213,7 @@ export component LookSection inherits Section {
     callback match-asked();
 
     title: @tr("LOOK");
+    title-flat: @tr("Look");
     icon: @image-url("../icons/film.svg");
     collapsed <=> root.collapsed-look;
     // The list: no look first, then the tables
@@ -219,8 +221,8 @@ export component LookSection inherits Section {
     // body they were fitted for when any was.
     Rectangle {
         border-radius: Theme.radius-md;
-        background: Theme.base;
-        border-width: 1px;
+        background: Theme.mac ? Theme.control-off : Theme.base;
+        border-width: Theme.mac ? 0px : 1px;
         border-color: Theme.border;
         VerticalLayout {
             padding: 2px;
@@ -229,7 +231,7 @@ export component LookSection inherits Section {
                 property <bool> on: !row.heading && row.name == root.look-name;
                 height: Theme.control-height;
                 border-radius: Theme.radius-sm;
-                background: on ? Theme.raised : (look-row.has-hover ? Theme.hover : transparent);
+                background: on ? (Theme.mac ? Theme.seg-on : Theme.raised) : (look-row.has-hover ? Theme.hover : transparent);
                 animate background { duration: Theme.quick; }
                 look-row := TouchArea {
                     mouse-cursor: MouseCursor.pointer;
@@ -284,7 +286,7 @@ export component LookSection inherits Section {
                         accessible-role: none;
                         text: row.label;
                         color: look-row.has-hover ? Theme.text : Theme.text-secondary;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.body-or-xs;
                         font-weight: Theme.weight-medium;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
@@ -317,8 +319,8 @@ export component LookSection inherits Section {
                         text: row.label;
                         color: row.off
                             ? Theme.text-muted
-                            : (on || look-row.has-hover ? Theme.text : Theme.text-secondary);
-                        font-size: Theme.font-xs;
+                            : (on || look-row.has-hover ? Theme.text : Theme.list-fg);
+                        font-size: Theme.list-text;
                         font-weight: on ? Theme.weight-medium : Theme.weight-regular;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
@@ -388,17 +390,37 @@ export component LookSection inherits Section {
         spacing: Theme.space-2;
         alignment: end;
         if root.look-renamable: rename-look-button := PanelButton {
+            flat: Theme.mac;
             text: @tr("Rename...");
             icon: @image-url("../icons/pencil.svg");
             clicked => { root.look-rename-asked(); }
         }
         if root.look-removable: remove-look-button := PanelButton {
+            flat: Theme.mac;
             text: @tr("Remove this look...");
             icon: @image-url("../icons/trash-2.svg");
             clicked => { root.look-remove-asked(); }
         }
     }
-    HorizontalLayout {
+    // Under macOS the camera match as a link under the slider; the
+    // reset is the header's.
+    if Theme.mac: HorizontalLayout {
+        padding-top: Theme.space-2;
+        alignment: start;
+        fit-link := Text {
+            text: @tr("Fit this camera's look...");
+            color: fit-ta.has-hover ? Theme.accent-hover : Theme.accent-text;
+            font-size: Theme.font-md;
+            accessible-role: button;
+            accessible-label: self.text;
+            accessible-action-default => { root.match-asked(); }
+            fit-ta := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.match-asked(); }
+            }
+        }
+    }
+    if !Theme.mac: HorizontalLayout {
         spacing: Theme.space-2;
         padding-top: Theme.space-1;
         alignment: end;

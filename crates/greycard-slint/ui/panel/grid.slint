@@ -4,9 +4,84 @@
 
 import { Theme, MenuFit } from "../theme.slint";
 import { Thumb, ThumbCell, FilterChip, FacetRow, FacetRange, FolderTile, SortMenu, GridHead, GridPlace } from "../structs.slint";
-import { ButtonKeys, NameTip, PanelButton, ScrollBand, SizeSlider, ThumbBadges, ThumbMarks, ThumbStack, ThumbTag, TipArea } from "../controls.slint";
+import { ButtonKeys, NameTip, PanelButton, ScrollBand, SizeSlider, ThumbBadges, ThumbMarks, ThumbStack, ThumbTag, TipArea, Typing } from "../controls.slint";
 import { FilterBar, HeaderRanges, SortButton } from "filter.slint";
 import { LoadingCard } from "loading.slint";
+
+// The search field of the header while the filter bar is away (the
+// Studio themes): the bar's own field, kept at the header's reach.
+component HeaderSearch inherits Rectangle {
+    in-out property <string> text;
+    /// A key has asked for the field, as the bar's `wanted`.
+    in-out property <bool> wanted;
+    callback text-edited(string);
+    callback released();
+    // The design system's search field: a field's grey, a glass, the
+    // words at 12 px, as high as the header's buttons.
+    width: 200px;
+    height: Theme.control-height;
+    border-radius: Theme.radius-md;
+    background: Theme.control-off;
+    border-width: field.has-focus ? 2px : 0px;
+    border-color: Theme.focus-ring;
+    function grab() {
+        root.wanted = false;
+        field.focus();
+        field.select-all();
+    }
+    changed wanted => { if (root.wanted) { root.grab(); } }
+    init => { if (root.wanted) { root.grab(); } }
+    // A click beside the words still opens the field.
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { field.focus(); }
+    }
+    Image {
+        source: @image-url("../icons/search.svg");
+        colorize: Theme.text-muted;
+        x: Theme.space-2;
+        y: (parent.height - self.height) / 2;
+        width: Theme.icon-small;
+        height: Theme.icon-small;
+    }
+    field := TextInput {
+        x: Theme.space-2 + Theme.icon-small + Theme.space-2;
+        width: parent.width - self.x - Theme.space-2;
+        height: 100%;
+        text <=> root.text;
+        single-line: true;
+        color: Theme.text;
+        font-size: Theme.font-sm;
+        vertical-alignment: center;
+        accessible-role: text-input;
+        accessible-label: @tr("Name, keyword, or camera:R6 iso>=3200");
+        edited => { root.text-edited(self.text); }
+        accepted => { root.released(); }
+        changed has-focus => { Typing.box-focus(self.has-focus); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                self.text = "";
+                root.text-edited("");
+                root.released();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    // The hint while the field is empty: the short form of the filter
+    // bar's, under the text so it takes no click.
+    if root.text == "": Text {
+        accessible-role: none;
+        x: field.x;
+        width: field.width;
+        height: 100%;
+        text: @tr("Name, keyword, camera");
+        color: Theme.text-muted;
+        font-size: Theme.font-sm;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
 
 // A button on the lightbox's bar: an icon alone on the bar's dark
 // plate, in the plate's own colors in every theme, its words at the
@@ -212,8 +287,10 @@ export component GridSheet inherits Rectangle {
     in property <length> grid-gap;
     property <length> grid-pitch: root.grid-cell + root.grid-gap;
     pure callback grid-slack(length, length, int) -> length;
-    property <length> grid-left:
-        root.grid-pad + root.grid-slack(root.grid-w, root.grid-cell, root.grid-cols);
+    // Under macOS against the left, on the header's line ("17 frames")
+    // rather than in the middle with the slack shared out.
+    property <length> grid-left: Theme.mac ? Theme.space-4
+        : root.grid-pad + root.grid-slack(root.grid-w, root.grid-cell, root.grid-cols);
     in property <int> grid-cols;
     in property <length> grid-max;
     /// The folders in the folder open, as tiles above the cells, which
@@ -298,6 +375,9 @@ export component GridSheet inherits Rectangle {
     /// Whether the filter bar is shown under the header's top row;
     /// off, the header is that row alone and the filter still applies.
     in property <bool> filter-bar: true;
+    /// The header's own switch for the bar (Studio themes): the same
+    /// choice as the Settings sheet's, a click away.
+    callback filter-bar-toggled();
     in-out property <bool> filter-focus;
     in property <[FacetRow]> filter-facets-long;
     in property <[FacetRow]> filter-facets-short;
@@ -412,8 +492,10 @@ export component GridSheet inherits Rectangle {
                         root.filter-focal-range.values.length > 1, self.width - 2 * Theme.space-4)
                 : Theme.control-height + 2 * Theme.space-2 + 1px;
             clip: true;
-            background: Theme.surface;
-            Rectangle { y: parent.height - 1px; height: 1px; width: 100%; background: Theme.border; }
+            // Under macOS the header lies on the sheet, a line under it
+            // only while the filter bar is up.
+            background: Theme.mac ? Theme.sheet : Theme.surface;
+            Rectangle { y: parent.height - 1px; height: 1px; width: 100%; background: Theme.mac && !root.filter-bar ? transparent : Theme.border; }
             header := VerticalLayout {
                 padding: Theme.space-2;
                 padding-left: Theme.space-4;
@@ -425,12 +507,34 @@ export component GridSheet inherits Rectangle {
                     if root.import-line != "": import-line-text := Text {
                         text: root.import-line;
                         color: Theme.text-secondary;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.callout-or-xs;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                         overflow: elide;
                     }
-                    if root.import-line == "": chosen-name := Text {
+                    // Under macOS the header names the view as the
+                    // design has it: its frames large, its order beside;
+                    // the frame chosen is the status bar's.
+                    if root.import-line == "" && Theme.mac: HorizontalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Theme.space-2;
+                        Text {
+                            text: @tr("{n} frame" | "{n} frames" % root.thumbs.length);
+                            color: Theme.text;
+                            font-size: Theme.title-large;
+                            font-weight: Theme.weight-semibold;
+                            vertical-alignment: center;
+                        }
+                        if root.sort-menu.label != "": Text {
+                            text: @tr("by {}", root.sort-menu.label);
+                            color: Theme.text-muted;
+                            font-size: Theme.font-md;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    if root.import-line == "" && !Theme.mac: chosen-name := Text {
                         text: root.selected >= 0 && root.selected < root.thumbs.length
                             ? (root.set-count > 1
                                 ? @tr("{} and {n} other" | "{} and {n} others" % (root.set-count - 1), root.thumbs[root.selected].name)
@@ -464,7 +568,7 @@ export component GridSheet inherits Rectangle {
                     if root.import-line == "" && root.status-line != "": Text {
                         text: root.status-line;
                         color: Theme.text-secondary;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.callout-or-xs;
                         vertical-alignment: center;
                         horizontal-stretch: 2;
                         overflow: elide;
@@ -476,7 +580,7 @@ export component GridSheet inherits Rectangle {
                         accessible-action-default => { root.sync-retry(); }
                         text: root.sync-note;
                         color: Theme.text-secondary;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.callout-or-xs;
                         vertical-alignment: center;
                         overflow: elide;
                         TouchArea {
@@ -486,7 +590,7 @@ export component GridSheet inherits Rectangle {
                     if root.queue-view && root.queue-line != "": Text {
                         text: root.queue-running ? @tr("{}, running", root.queue-line) : root.queue-line;
                         color: Theme.text-secondary;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.callout-or-xs;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -501,7 +605,7 @@ export component GridSheet inherits Rectangle {
                     // row, which has room to spare: beside the filter's
                     // count it took the last label chips off the row
                     // below at the editor's default width.
-                    count-line := Text {
+                    if !Theme.mac: count-line := Text {
                         text: @tr("{n} frame" | "{n} frames" % root.thumbs.length) + " · "
                             // Grid header: 'by capture time', after the frame count
                             + (root.sort-menu.label == "" ? "" : @tr("by {}", root.sort-menu.label) + " · ")
@@ -512,7 +616,7 @@ export component GridSheet inherits Rectangle {
                     }
                     // The cells' size, beside the size in words: the
                     // lightbox's bar has the same slider for its tiles.
-                    SizeSlider {
+                    if !Theme.mac: SizeSlider {
                         width: 96px;
                         label: @tr("Tile size");
                         words: @tr("Tile size");
@@ -620,6 +724,23 @@ export component GridSheet inherits Rectangle {
                         text: @tr("Lightbox");
                         icon: @image-url("../icons/grid-2x2.svg");
                         clicked => { root.focus-keys(); root.lightbox-asked(); }
+                    }
+                    // The search, in the header under the Studio themes while
+                    // the filter bar is away; with the bar up, it is the
+                    // bar's own. The same text, the same Esc.
+                    if Theme.mac && !root.filter-bar: HeaderSearch {
+                        text <=> root.filter-text;
+                        wanted <=> root.filter-focus;
+                        text-edited(t) => { root.filter-text-edited(t); }
+                        released => { root.focus-keys(); }
+                    }
+                    if Theme.mac: filters-button := PanelButton {
+                        icon: @image-url("../icons/sliders-horizontal.svg");
+                        segment: true;
+                        primary: root.filter-bar;
+                        accessible-label: @tr("Show the filter bar");
+                        words: @tr("Show the filter bar");
+                        clicked => { root.focus-keys(); root.filter-bar-toggled(); }
                     }
                     // The bar put away: its Sort button here instead,
                     // the one way to change the order.
@@ -889,8 +1010,9 @@ export component GridSheet inherits Rectangle {
                     // tile keeps the same cue an unlabeled one does,
                     // the tint showing through both, `hover-veil`
                     // (unlike `hover` itself) being translucent too.
-                    background: t.label == 0 || root.lightbox ? transparent : Theme.plate-tint(Theme.sheet, t.label);
-                    border-width: on ? 2px : (in-set ? 1px : 0);
+                    background: t.label == 0 || root.lightbox || Theme.mac ? transparent : Theme.plate-tint(Theme.sheet, t.label);
+                    // Under macOS the ring is the plate's, below.
+                    border-width: Theme.mac && !root.lightbox ? 0px : on ? 2px : (in-set ? 1px : 0);
                     // On a white surround the blue is lost: the dark one.
                     // The current frame on the sheet as the strip has it,
                     // in `accent-text`: the accent on the dark themes,
@@ -899,16 +1021,26 @@ export component GridSheet inherits Rectangle {
                     // and keep the accent.
                     border-color: root.lightbox && root.ground-light
                         ? (on ? Theme.accent-dark : Theme.accent-dark-muted)
-                        : (on ? (root.lightbox ? Theme.accent : Theme.accent-text)
+                        : (on ? (root.lightbox || Theme.mac ? Theme.accent : Theme.accent-text)
                             : Theme.accent-muted);
+                    // The plate under macOS: the picture's room, one shape
+                    // for every frame, rounded, the label's tint on it.
+                    if Theme.mac && !root.lightbox: Rectangle {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        height: parent.p.pic;
+                        border-radius: Theme.radius-group;
+                        background: t.label == 0 ? Theme.plate : Theme.plate-tint(Theme.plate, t.label);
+                    }
                     Rectangle {
                         x: 0;
                         y: 0;
                         width: parent.width;
-                        height: parent.height;
-                        border-radius: parent.border-radius;
+                        height: Theme.mac && !root.lightbox ? parent.p.pic : parent.height;
+                        border-radius: Theme.mac && !root.lightbox ? Theme.radius-group : parent.border-radius;
                         background: root.lightbox ? transparent
-                            : in-set ? Theme.selection : (ct.has-hover ? Theme.hover-veil : transparent);
+                            : in-set ? (Theme.mac ? transparent : Theme.selection) : (ct.has-hover ? Theme.hover-veil : transparent);
                         animate background { duration: Theme.quick; }
                     }
                     // In the lightbox, the whole cell: there is no name
@@ -925,6 +1057,17 @@ export component GridSheet inherits Rectangle {
                         // lightbox, an edit's picture since replaced,
                         // up until the new one is kept.
                         opacity: t.offline ? 0.4 : root.lightbox && t.pending ? 0.5 : 1;
+                    }
+                    // The ring round the plate under macOS: the frame on
+                    // screen, the rest of the set fainter.
+                    if Theme.mac && !root.lightbox && in-set: Rectangle {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        height: parent.p.pic;
+                        border-radius: Theme.radius-group;
+                        border-width: on ? 2px : 1.5px;
+                        border-color: on ? Theme.accent : Theme.accent-muted;
                     }
                     if t.failed: Rectangle {
                         x: Theme.space-1;
@@ -975,8 +1118,9 @@ export component GridSheet inherits Rectangle {
                         width: 100%;
                         height: root.grid-label;
                         text: t.version != "" ? t.version : t.name;
-                        color: in-set ? Theme.text : Theme.text-secondary;
+                        color: in-set ? (Theme.mac ? Theme.accent-text : Theme.text) : Theme.text-secondary;
                         font-size: Theme.font-xs;
+                        font-weight: Theme.mac && on ? Theme.weight-medium : Theme.weight-regular;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                         overflow: elide;
@@ -1396,6 +1540,54 @@ export component GridSheet inherits Rectangle {
                         stepped(by) => { root.size-stepped(by); }
                         released => { root.focus-keys(); }
                     }
+                }
+            }
+        }
+
+        // The status bar under the Studio themes: the frames, the order
+        // and the cells' size, where the header had them. Not in the
+        // lightbox, whose bar has the size.
+        if Theme.mac && !root.lightbox: Rectangle {
+            height: 34px;
+            background: Theme.bar;
+            Rectangle { y: 0; height: 1px; background: Theme.border; }
+            HorizontalLayout {
+                padding-left: Theme.space-4;
+                padding-right: Theme.space-4;
+                spacing: Theme.space-3;
+                Text {
+                    horizontal-stretch: 1;
+                    // Said by the cells and the header already.
+                    accessible-role: none;
+                    text: root.selected >= 0 && root.selected < root.thumbs.length
+                        ? (root.set-count > 1
+                            ? @tr("{} and {n} other" | "{} and {n} others" % (root.set-count - 1), root.thumbs[root.selected].name)
+                            : root.thumbs[root.selected].name)
+                        : "";
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-sm;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: round(root.grid-cell / 1px) + " px";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-sm;
+                    vertical-alignment: center;
+                }
+                SizeSlider {
+                    width: 120px;
+                    y: (parent.height - self.height) / 2;
+                    label: @tr("Tile size");
+                    words: @tr("Tile size");
+                    value: root.size-at;
+                    steps: root.size-steps;
+                    shown: root.grid-cell / 1px;
+                    least: root.size-least / 1px;
+                    most: root.size-most / 1px;
+                    moved(at) => { root.size-moved(at); }
+                    stepped(by) => { root.size-stepped(by); }
+                    released => { root.focus-keys(); }
                 }
             }
         }

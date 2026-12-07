@@ -5,6 +5,41 @@ design note behind it.
 
 ## 0.14.0
 
+### Interface
+
+- **Studio** and **Studio Light** themes in Settings, Theme, made after
+  the Mac: its greys and system blue, 24 px controls, translucent
+  buttons, a toolbar across the window's top with Library and Loupe as a
+  segmented pair, the frame's name and Export, and Settings, Help and
+  Report as one row of small buttons. On the Mac the toolbar is the
+  title bar too: the traffic lights stand in it, on its middle line with
+  the buttons, and it moves the window. This takes hold at the start
+  after the theme is chosen. The left pane lies flat on the pane, its
+  chosen folder a row in the accent, the grid's chosen frame a ring in
+  it, and the toolbar has a switch for the left pane and Import. The
+  left pane's headings are in words, not capitals. Each heading has its
+  actions as a + and a … (a new collection, a preset saved, a snapshot
+  taken, presets imported or synced) in place of the buttons under the
+  lists, and an empty list says None yet. The library's root is chosen
+  from the menu under the open folder's name, where the roots are
+  managed too, and ROOTS is not shown; in the Loupe a folded FOLDERS
+  names the folder open. The grid's header has a switch for the filter
+  bar and, with the bar put away, the search; the frames' count and the
+  size slider are in a status bar under the grid, and every frame has a
+  plate of one 4:3 shape its picture is fitted in. In the Loupe, undo,
+  redo and Fit are in the toolbar, the histogram is a rounded plate, the
+  shot is under the frame's name, and each section is a card with its
+  title in words: what decides its sliders above them, its reset in its
+  header whenever it is edited, a channel's own reset beside the
+  channels, and its dropper an icon. A dot before a card's title says
+  whether the section is edited and switches it on and off; options are
+  checkboxes; a slider is blue only where it has moved from its default,
+  its value dark once moved; the Settings sheet keeps switches. Words
+  you read are 13 px, values 12, notes 11, after a design system of the
+  themes' type, colours and measures. The panes run the window's height
+  and the filmstrip lies between them, under the picture.
+  ([§774](https://github.com/jessolmstead/greycard/blob/master/docs/notes/774-the-studio-themes-and-their-tokens.md))
+
 ### Develop
 
 - **Fit this camera's look…** takes Hasselblad X2D 100C raws: the

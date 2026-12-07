@@ -79,6 +79,7 @@ export component AdjustmentsList inherits Section {
     property <length> pitch: Theme.control-height + 2px;
 
     title: @tr("ADJUSTMENTS");
+    title-flat: @tr("Adjustments");
     icon: @image-url("../icons/layers.svg");
     note: root.collapsed ? root.adjustment-names[root.target] : "";
     collapsed <=> root.collapsed-adjustments;
@@ -246,7 +247,7 @@ export component AdjustmentsList inherits Section {
                                 accessible-role: none;
                                 text: name;
                                 color: !lit ? Theme.text-secondary : on ? Theme.text : Theme.text-secondary;
-                                font-size: Theme.font-xs;
+                                font-size: Theme.body-or-xs;
                                 font-weight: on ? Theme.weight-medium : Theme.weight-regular;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
@@ -367,6 +368,7 @@ export component AdjustmentsSection inherits Section {
     in-out property <bool> name-wanted: false;
 
     title: @tr("MASK");
+    title-flat: @tr("Mask");
     owner: root.adjustment-names[root.target];
     icon: @image-url("../icons/layers.svg");
     collapsed <=> root.collapsed-mask;
@@ -525,7 +527,7 @@ export component AdjustmentsSection inherits Section {
                                 text: name;
                                 color: !lit ? Theme.text-secondary : on ? Theme.text : Theme.text-secondary;
                                 opacity: lit ? 1.0 : 0.5;
-                                font-size: Theme.font-xs;
+                                font-size: Theme.body-or-xs;
                                 font-weight: on ? Theme.weight-medium : Theme.weight-regular;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
@@ -769,7 +771,7 @@ export component AdjustmentsSection inherits Section {
                                 // Color range: the button that reads a color off the picture
                                 text: @tr("Sample");
                                 color: Theme.text-secondary;
-                                font-size: Theme.font-xs;
+                                font-size: Theme.body-or-xs;
                                 vertical-alignment: center;
                                 horizontal-alignment: right;
                                 horizontal-stretch: 1;
@@ -920,7 +922,7 @@ export component AdjustmentsSection inherits Section {
             Text {
                 text: @tr("Add a shape");
                 color: Theme.text-secondary;
-                font-size: Theme.font-xs;
+                font-size: Theme.body-or-xs;
                 font-weight: Theme.weight-medium;
                 vertical-alignment: center;
                 height: Theme.control-height - Theme.space-2;

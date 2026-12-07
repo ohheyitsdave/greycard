@@ -70,10 +70,134 @@ export component WhiteBalanceSection inherits Section {
     property <float> shown-tint: round(root.tint * 1000) == 0 ? 0 : round(root.tint * 1000) / 1000;
 
     title: @tr("WHITE BALANCE");
+    title-flat: @tr("White balance");
     icon: @image-url("../icons/thermometer.svg");
     collapsed <=> root.collapsed-wb;
     superseded: root.monochrome;
-    if !root.local: as-shot-toggle := Toggle {
+    // Under macOS what decides the sliders stands above them, in one
+    // row: As shot, Auto and its presets, the dropper as its icon.
+    if Theme.mac && !root.local: HorizontalLayout {
+        // No spacing of its own: the measure below takes no room, and
+        // the gaps are spelled out.
+        spacing: 0px;
+        // Measured, never drawn: the switch's words, so it takes their
+        // whole width and the row's room goes to the gap.
+        as-shot-words := Text {
+            text: @tr("As shot");
+            font-size: Theme.font-md;
+            width: 0px;
+            visible: false;
+        }
+        Toggle {
+            label: @tr("As shot");
+            min-width: as-shot-words.preferred-width + Theme.space-2 + 30px;
+            horizontal-stretch: 0;
+            enabled: !root.monochrome;
+            checked <=> root.as-shot;
+            toggled => { root.as-shot-toggled(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        PanelButton {
+            text: @tr("Auto");
+            enabled: !root.monochrome;
+            has-menu: !root.picture;
+            clicked => { root.wb-auto(); }
+            menu(x, y) => {
+                root.menu-opening();
+                mac-presets.show({ x: x, y: y });
+            }
+            property <bool> want: root.presets-shown;
+            changed want => {
+                if (self.want) {
+                    root.presets-shown = false;
+                    if (self.has-menu && self.enabled) {
+                        root.menu-opening();
+                        mac-presets.show({ x: self.width - self.chevron-w, y: self.height });
+                    }
+                }
+            }
+            mac-presets := ContextMenuArea {
+                width: 0px;
+                height: 0px;
+                enabled: false;
+                // The names are the Rust table's keys
+                // (`panel::color::WHITE_PRESETS`), in its order. Each
+                // has a Lucide icon beside it (the tube is ours, in
+                // Lucide's style), drawn in a fixed mid grey: Slint's
+                // menu does not tint an entry's icon, and on macOS and
+                // Windows the menu is the platform's own, light or dark
+                // as the system is rather than as our theme is, so one
+                // grey reads on both. The menu's icons are 12 px, so
+                // each is cut to its strokes' reach and drawn a quarter
+                // heavier, to stand as the panel's 16 px ones do.
+                Menu {
+                    MenuItem {
+                        // White balance preset: sunlight
+                        title: @tr("Daylight");
+                        icon: @image-url("../icons/menu/sun.svg");
+                        activated => { root.wb-preset("Daylight"); }
+                    }
+                    MenuItem {
+                        // White balance preset: an overcast sky
+                        title: @tr("Cloudy");
+                        icon: @image-url("../icons/menu/cloud.svg");
+                        activated => { root.wb-preset("Cloudy"); }
+                    }
+                    MenuItem {
+                        // White balance preset: in the shade on a sunny day
+                        title: @tr("Shade");
+                        icon: @image-url("../icons/menu/tree-deciduous.svg");
+                        activated => { root.wb-preset("Shade"); }
+                    }
+                    MenuItem {
+                        // White balance preset: incandescent light bulbs
+                        title: @tr("Tungsten");
+                        icon: @image-url("../icons/menu/lightbulb.svg");
+                        activated => { root.wb-preset("Tungsten"); }
+                    }
+                    MenuItem {
+                        // White balance preset: fluorescent tubes
+                        title: @tr("Fluorescent");
+                        icon: @image-url("../icons/menu/fluorescent-tube.svg");
+                        activated => { root.wb-preset("Fluorescent"); }
+                    }
+                    MenuItem {
+                        // White balance preset: a camera's flash
+                        title: @tr("Flash");
+                        icon: @image-url("../icons/menu/zap.svg");
+                        activated => { root.wb-preset("Flash"); }
+                    }
+                }
+            }
+        }
+        Rectangle { width: Theme.space-2; }
+        PanelButton {
+            icon: @image-url("../icons/pipette.svg");
+            // White balance: the dropper's button, click something neutral
+            words: @tr("Neutral");
+            accessible-label: @tr("Neutral");
+            width: 28px;
+            enabled: !root.monochrome;
+            flat: root.picking != "White";
+            primary: root.picking == "White";
+            clicked => { root.pick-started("White"); }
+        }
+    }
+    if Theme.mac && root.local: HorizontalLayout {
+        alignment: end;
+        PanelButton {
+            icon: @image-url("../icons/pipette.svg");
+            words: @tr("Neutral");
+            accessible-label: @tr("Neutral");
+            width: 28px;
+            enabled: !root.monochrome;
+            flat: root.picking != "White";
+            primary: root.picking == "White";
+            clicked => { root.pick-started("White"); }
+        }
+    }
+    if Theme.mac: Rectangle { height: Theme.space-2; }
+    if !root.local && !Theme.mac: as-shot-toggle := Toggle {
         label: @tr("As shot");
         switch-at-end: true;
         enabled: !root.monochrome;
@@ -126,7 +250,8 @@ export component WhiteBalanceSection inherits Section {
         step: 0.001;
         steps: Steps.thousandths;
         value <=> root.tint;
-        text: !root.offset ? "" + round(root.tint * 1000) / 1000
+        // Under macOS signed and to three places, as the offset's is.
+        text: !root.offset ? (Theme.mac ? (round(root.tint * 1000) >= 0 ? "+" : "") + (round(root.tint * 1000) / 1000).to-fixed(3) : "" + round(root.tint * 1000) / 1000)
             : root.shown-tint == 0 ? "+0.000"
             : (root.shown-tint > 0 ? "+" : "") + root.shown-tint;
         changed(v) => {
@@ -136,7 +261,7 @@ export component WhiteBalanceSection inherits Section {
         owner-resets: true;
         reset => { root.wb-slider-reset("tint"); }
     }
-    HorizontalLayout {
+    if !Theme.mac: HorizontalLayout {
         padding-top: Theme.space-1;
         spacing: Theme.space-2;
         alignment: end;
@@ -258,6 +383,7 @@ export component ColorSection inherits Section {
     callback view-changed();
 
     title: @tr("COLOR");
+    title-flat: @tr("Color");
     owner: root.target-name;
     icon: @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-color;
@@ -320,6 +446,7 @@ export component MixerSection inherits Section {
     callback view-changed();
 
     title: @tr("COLOR MIXER");
+    title-flat: @tr("Color mixer");
     owner: root.target-name;
     icon: @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-mixer;
@@ -391,13 +518,18 @@ export component MixerSection inherits Section {
         padding-top: Theme.space-1;
         alignment: end;
         PanelButton {
-            text: @tr("picker" => "Pick");
+            // Under macOS the dropper as its icon, its word at the pointer.
+            text: Theme.mac ? "" : @tr("picker" => "Pick");
+            words: Theme.mac ? @tr("picker" => "Pick") : "";
+            accessible-label: @tr("picker" => "Pick");
+            max-width: Theme.mac ? Theme.toolbar-button : 100000px;
+            flat: Theme.mac && root.picking != "Mixer";
             icon: @image-url("../icons/pipette.svg");
             enabled: root.mixer-acts;
             primary: root.picking == "Mixer";
             clicked => { root.pick-started("Mixer"); }
         }
-        PanelButton {
+        if !Theme.mac: PanelButton {
             text: @tr("Reset");
             icon: @image-url("../icons/rotate-ccw.svg");
             // Dead while the black and white
@@ -436,6 +568,7 @@ export component BlackWhiteSection inherits Section {
     callback view-changed();
 
     title: @tr("BLACK & WHITE");
+    title-flat: @tr("Black & white");
     icon: @image-url("../icons/contrast.svg");
     collapsed <=> root.collapsed-bw;
     switchable: true;
@@ -516,7 +649,7 @@ export component BlackWhiteSection inherits Section {
         spacing: Theme.space-2;
         padding-top: Theme.space-1;
         alignment: end;
-        PanelButton {
+        if !Theme.mac: PanelButton {
             text: @tr("Reset");
             icon: @image-url("../icons/rotate-ccw.svg");
             clicked => { root.bw-reset(); }
@@ -665,6 +798,7 @@ export component GradingSection inherits Section {
     callback view-changed();
 
     title: @tr("COLOR GRADING");
+    title-flat: @tr("Color grading");
     owner: root.target-name;
     icon: @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-grading;
@@ -737,7 +871,7 @@ export component GradingSection inherits Section {
                     Text {
                         text: name;
                         color: root.grade-range == i ? Theme.accent-text : Theme.text-secondary;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.body-or-xs;
                         font-weight: root.grade-range == i ? Theme.weight-medium : Theme.weight-regular;
                         min-width: 0px;
                         wrap: word-wrap;
@@ -801,7 +935,7 @@ export component GradingSection inherits Section {
         padding-top: Theme.space-1;
         alignment: end;
         // Named for the tests, which find it by id.
-        own-reset := PanelButton {
+        if !Theme.mac: own-reset := PanelButton {
             text: @tr("Reset");
             icon: @image-url("../icons/rotate-ccw.svg");
             clicked => { root.grade-reset(); }
@@ -831,6 +965,7 @@ export component TintSection inherits Section {
     callback view-changed();
 
     title: @tr("TINT");
+    title-flat: @tr("Tint");
     owner: root.target-name;
     icon: @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-tint;
@@ -934,7 +1069,7 @@ export component TintSection inherits Section {
             opacity: root.tint-enabled ? 1 : 0.4;
         }
         Rectangle { horizontal-stretch: 1; }
-        PanelButton {
+        if !Theme.mac: PanelButton {
             text: @tr("Reset");
             icon: @image-url("../icons/rotate-ccw.svg");
             clicked => { root.tint-reset(); }

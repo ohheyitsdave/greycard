@@ -64,6 +64,7 @@ export component CullSection inherits Section {
     callback focus-keys();
 
     title: @tr("CULLING");
+    title-flat: @tr("Culling");
     icon: @image-url("../icons/image.svg");
     hint: "C";
     collapsed <=> root.collapsed-culling;
@@ -75,10 +76,10 @@ export component CullSection inherits Section {
     property <bool> picture-over: LabelColumn.width + 2 * Theme.space-2 + camera-jpeg.preferred-width
         + developed.preferred-width > self.body-width;
     // Culling section: the row that picks which picture is shown
-    if root.picture-over: picture-over-words := Text { text: @tr("Picture"); color: Theme.text; font-size: Theme.font-sm; }
+    if root.picture-over: picture-over-words := Text { text: @tr("Picture"); color: Theme.text; font-size: Theme.body-or-sm; }
     HorizontalLayout {
         spacing: Theme.space-2;
-        if !root.picture-over: picture-words := Text { text: @tr("Picture"); width: LabelColumn.width; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+        if !root.picture-over: picture-words := Text { text: @tr("Picture"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
         camera-jpeg := PanelButton {
             text: @tr("Camera JPEG");
             primary: !root.developed;
@@ -110,7 +111,7 @@ export component CullSection inherits Section {
     HorizontalLayout {
         spacing: Theme.space-2;
         // Culling section: the row with the Left and Right buttons
-        Text { text: @tr("Turn"); width: LabelColumn.width; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+        Text { text: @tr("Turn"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
         PanelButton {
             text: @tr("Left");
             icon: @image-url("../icons/rotate-ccw.svg");
@@ -133,7 +134,7 @@ export component CullSection inherits Section {
         // Culling section: the row with the filter bar's toggle
         text: @tr("Show");
         color: Theme.text;
-        font-size: Theme.font-sm;
+        font-size: Theme.body-or-sm;
         vertical-alignment: center;
     }
     if root.filter-bar: FilterBar {
@@ -169,7 +170,7 @@ export component CullSection inherits Section {
     // The compare view is the camera JPEG's alone.
     if !root.developed: HorizontalLayout {
         spacing: Theme.space-2;
-        compare-words := Text { accessible-role: none; text: @tr("Compare"); width: LabelColumn.width; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+        compare-words := Text { accessible-role: none; text: @tr("Compare"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
         Segmented {
             // The panel's Tab is the window's: no stop here.
             tab-stop: false;

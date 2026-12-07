@@ -7,6 +7,8 @@
 "greycard"
 # A theme's, a program's name.
 "Lambda"
+"Studio"
+"Studio Light"
 # Glyphs and punctuation.
 " "
 " %"
@@ -25,6 +27,7 @@
 "\u{00b0}"
 "\u{00d7}"
 "\u{2030}"
+"\u{2026}"
 # Numbers, sizes, and examples of values.
 "0"
 "+0.000"

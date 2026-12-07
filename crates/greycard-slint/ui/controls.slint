@@ -187,8 +187,8 @@ export component Switch inherits Rectangle {
     // when it is handed back.
     in property <bool> force-off: false;
     callback toggled();
-    width: 28px;
-    height: 16px;
+    width: Theme.mac ? Theme.checkbox : 28px;
+    height: Theme.mac ? Theme.checkbox : 16px;
     border-radius: 8px;
     property <bool> shown: root.checked && !root.force-off;
     // To a screen reader a switch, on or off as it shows, and whether
@@ -207,19 +207,41 @@ export component Switch inherits Rectangle {
         }
     }
     property <bool> active: enabled && (ta.has-hover || ta.pressed || fs.has-focus);
-    background: !root.enabled ? Theme.border
+    background: Theme.mac ? transparent : !root.enabled ? Theme.border
         : root.shown ? (root.active ? Theme.accent-hover : Theme.fill)
-        : (root.active ? Theme.hover : Theme.border-strong);
+        : (root.active ? Theme.control-hover : Theme.track);
     border-width: fs.has-focus ? 2px : 0;
     border-color: Theme.focus-ring;
     animate background { duration: Theme.quick; }
-    Rectangle {
+    // Under macOS a checkbox: the box, and the check in the accent.
+    if Theme.mac: Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        border-width: root.shown ? 0px : 1.5px;
+        border-color: !root.enabled ? Theme.border : Theme.text-muted;
+        background: !root.enabled ? (root.shown ? Theme.text-muted : transparent) : root.shown ? Theme.accent : transparent;
+        if root.shown: Image {
+            source: @image-url("icons/check.svg");
+            colorize: #ffffff;
+            width: 10px;
+            height: 10px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    if !Theme.mac: Rectangle {
         x: root.shown ? parent.width - self.width - 2px : 2px;
         y: 2px;
-        width: 12px;
-        height: 12px;
-        border-radius: 6px;
+        width: parent.height - 4px;
+        height: parent.height - 4px;
+        border-radius: self.width / 2;
         background: root.enabled ? Theme.knob : Theme.text-muted;
+        drop-shadow-color: Theme.knob-shadow;
+        drop-shadow-blur: 3px;
+        drop-shadow-offset-y: 1px;
         animate x { duration: 120ms; easing: ease-out; }
     }
     fs := FocusScope {
@@ -292,8 +314,43 @@ export global SectionDrag {
 // section with an effect carries a switch at the header's right: off,
 // the picture is as if the section were not there, and the body's
 // settings stay as they are, dimmed, for when it is on again.
+// A Mac sidebar heading's action: an icon alone, at the heading's
+// height, its words at the pointer after a rest (the design system's
+// "+" and "…").
+component HeadIcon inherits Rectangle {
+    in property <image> icon;
+    in property <string> words;
+    callback clicked();
+    width: 20px;
+    accessible-role: button;
+    accessible-label: root.words;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: Theme.radius-sm;
+        background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.control-hover : transparent;
+        Image {
+            source: root.icon;
+            colorize: ta.has-hover ? Theme.text : Theme.text-muted;
+            width: Theme.icon-small;
+            height: Theme.icon-small;
+        }
+    }
+    ta := TipArea {
+        words: root.words;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 export component Section inherits VerticalLayout {
     in property <string> title;
+    /// The title as the Studio themes write it in the left pane, in
+    /// words and not capitals; empty keeps `title`.
+    in property <string> title-flat;
     // Whose section this is, before the title: a mask's adjustment
     // on the Masks tab. A long one is cut; the title after it stays.
     // A name, so shown as typed, where the title is in capitals.
@@ -304,6 +361,22 @@ export component Section inherits VerticalLayout {
     // A reading at the header's right, muted: a zoom, say. It keeps to
     // its own end so the title does not move as it changes.
     in property <string> note;
+    /// A section of the left pane, which under the Studio themes lies on
+    /// the pane with no card of its own, as a Mac's sidebar does.
+    in property <bool> flat: false;
+    /// Under the Studio themes, the flat body's side padding: none for a
+    /// list, whose rows pad their own words; a form's 8 px.
+    in property <length> flat-inset: 0px;
+    /// Whether a flat section has a hairline over its heading: as the
+    /// design has it, only the first after the pane's lists.
+    in property <bool> ruled: false;
+    /// A switch in the header (Studio themes, flat): its words beside
+    /// it, empty for none. The Folders section's With subfolders.
+    in property <string> flag-label;
+    /// The flag's words beside the switch, when shorter than its label.
+    in property <string> flag-words;
+    in-out property <bool> flag;
+    callback flag-toggled();
     in property <bool> switchable: false;
     in-out property <bool> on: true;
     // A command at the header's right, in words: a click on it does
@@ -311,6 +384,17 @@ export component Section inherits VerticalLayout {
     // the section folded too. Empty for none.
     in property <string> action;
     callback action-clicked();
+    /// Under macOS a flat section's heading actions: "+" with these
+    /// words at the pointer, which `added` answers, and "…", whose
+    /// `more` gets the window's point under it for a menu. None
+    /// without words.
+    in property <string> add-words;
+    callback added();
+    /// Under macOS a flat heading's words at its end, in the flag's
+    /// place: what a folded list holds (FOLDERS' open folder).
+    in property <string> flat-note;
+    in property <string> more-words;
+    callback more(length, length);
     // A reset at the header's right, left of the switch or of its
     // room: a click puts the whole section back to what a new edit
     // has, as one step, and leaves the fold and the section's place as
@@ -518,15 +602,31 @@ export component Section inherits VerticalLayout {
             root.show-opened();
         }
     }
+    // Under macOS the inspector's sections are cards, 10 px apart.
+    if Theme.mac && !root.flat: Rectangle { height: 10px; }
     // The header, in one look in both panes: chevron, icon, and title
     // in `Theme.text`, and under the pointer the hover's fill, as a
     // button's, not the accent, which is what is chosen. It heads a
     // raised box round the body and stays above it as it folds away,
     // and the whole row takes the press.
     Rectangle {
-        border-radius: Theme.radius-sm;
-        background: root.lit ? Theme.hover : transparent;
+        border-radius: Theme.mac && !root.flat ? 0px : Theme.radius-sm;
+        border-top-left-radius: Theme.mac && !root.flat ? Theme.radius-lg : Theme.radius-sm;
+        border-top-right-radius: Theme.mac && !root.flat ? Theme.radius-lg : Theme.radius-sm;
+        border-bottom-left-radius: Theme.mac && !root.flat ? (root.collapsed ? Theme.radius-lg : 0px) : Theme.radius-sm;
+        border-bottom-right-radius: Theme.mac && !root.flat ? (root.collapsed ? Theme.radius-lg : 0px) : Theme.radius-sm;
+        background: Theme.mac && !root.flat ? Theme.section-card
+            : root.lit && !(Theme.mac && root.flat) ? Theme.hover : transparent;
         animate background { duration: Theme.quick; }
+        // A Mac sidebar's groups: a hairline over each heading, where
+        // one list ends and the next begins.
+        if Theme.mac && root.flat && root.ruled: Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: 1px;
+            background: Theme.border;
+        }
         row := TouchArea {
             // To a screen reader the fold: a button named by the
             // section's title, open or folded, whose press folds it as
@@ -544,16 +644,58 @@ export component Section inherits VerticalLayout {
             clicked => { root.header-clicked(); }
         }
         HorizontalLayout {
-            spacing: Theme.space-3;
-            padding-top: Theme.space-2;
-            padding-bottom: Theme.space-2;
-            padding-right: Theme.space-1;
+            spacing: Theme.mac && root.flat ? Theme.space-2 : Theme.space-3;
+            // Under macOS a left-pane heading is one row, 30 px, its
+            // words in the middle, as the Export queue's (roots.slint),
+            // so every group's heading keeps one rhythm.
+            padding-top: Theme.mac && root.flat ? 0px : Theme.space-2;
+            padding-bottom: Theme.mac && root.flat ? 0px : Theme.space-2;
+            padding-left: Theme.mac ? (root.flat ? Theme.space-2 : Theme.space-3) : 0px;
+            // A flat heading's right margin is the spacing before its
+            // last item, the row's height (below).
+            padding-right: Theme.mac ? (root.flat ? 0px : Theme.space-3) : Theme.space-1;
             Rectangle {
                 horizontal-stretch: 1;
                 HorizontalLayout {
                     spacing: Theme.space-2;
                     alignment: start;
-                    Image {
+                    // Under macOS a card's state before its title: an
+                    // empty ring untouched, the accent with a check
+                    // edited and on, an accent ring edited and off. A
+                    // click switches a section that switches.
+                    if Theme.mac && !root.flat: status-dot := Rectangle {
+                        property <bool> edited: root.has-reset && root.reset-live;
+                        property <bool> lit-on: !root.switchable || root.on;
+                        width: Theme.status-dot;
+                        height: Theme.status-dot;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: Theme.status-dot / 2;
+                        border-width: self.edited && self.lit-on ? 0px : 1.5px;
+                        border-color: self.edited ? Theme.accent : Theme.text-muted;
+                        background: self.edited && self.lit-on ? Theme.accent : transparent;
+                        opacity: root.superseded ? 0.45 : 1;
+                        accessible-role: switch;
+                        accessible-label: root.title;
+                        accessible-checkable: root.switchable;
+                        accessible-checked: root.on;
+                        accessible-action-default => {
+                            if (root.switchable && !root.superseded) { root.on = !root.on; root.switched(); }
+                        }
+                        if self.edited && self.lit-on: Image {
+                            source: @image-url("icons/check.svg");
+                            colorize: #ffffff;
+                            width: 10px;
+                            height: 10px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        TouchArea {
+                            enabled: root.switchable && !root.superseded;
+                            mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+                            clicked => { root.on = !root.on; root.switched(); }
+                        }
+                    }
+                    if !Theme.mac: Image {
                         source: @image-url("icons/chevron-down.svg");
                         colorize: Theme.text;
                         width: Theme.icon;
@@ -562,7 +704,7 @@ export component Section inherits VerticalLayout {
                         transform-rotation: root.collapsed ? -90deg : 0deg;
                         animate transform-rotation { duration: root.fold-time; easing: ease-out; }
                     }
-                    if root.icon.width > 0: Image {
+                    if root.icon.width > 0 && !Theme.mac: Image {
                         source: root.icon;
                         colorize: Theme.text;
                         width: Theme.icon;
@@ -574,7 +716,7 @@ export component Section inherits VerticalLayout {
                         min-width: 0px;
                         horizontal-stretch: 1;
                         color: Theme.text;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.body-or-xs;
                         font-weight: Theme.weight-semibold;
                         vertical-alignment: center;
                         overflow: elide;
@@ -582,18 +724,21 @@ export component Section inherits VerticalLayout {
                     title-words := Text {
                         // Said by the fold, which it names.
                         accessible-role: none;
-                        text: (root.owner == "" ? "" : "\u{00b7}  ") + root.title;
-                        color: Theme.text;
-                        font-size: Theme.font-xs;
+                        text: (root.owner == "" ? "" : "\u{00b7}  ")
+                            + (Theme.mac && root.title-flat != "" ? root.title-flat : root.title);
+                        color: Theme.mac ? (root.flat ? Theme.text-muted
+                                : root.switchable && !root.on ? Theme.text-muted : Theme.text) : Theme.text;
+                        font-size: Theme.mac && !root.flat ? Theme.font-md : Theme.font-xs;
                         font-weight: Theme.weight-semibold;
-                        letter-spacing: 0.8px;
+                        letter-spacing: Theme.mac && root.title-flat != "" ? 0px : 0.8px;
                         vertical-alignment: center;
                         // A long title is cut, not the panel widened;
                         // after an owner, the owner is cut instead.
                         overflow: elide;
                         // Never under a few letters, so a narrow header
                         // still names its section.
-                        min-width: root.owner == "" ? 0px : min(self.preferred-width, 56px);
+                        min-width: Theme.mac && root.flat ? self.preferred-width
+                            : root.owner == "" ? 0px : min(self.preferred-width, 56px);
                     }
                     // Cut first, so a long one (a version's name) never
                     // pushes the header's action off the panel.
@@ -627,8 +772,12 @@ export component Section inherits VerticalLayout {
                     // Said by its button, which it names.
                     accessible-role: none;
                     text: root.action;
-                    color: action-area.has-hover ? Theme.text : Theme.text-secondary;
-                    font-size: Theme.font-xs;
+                    // Under macOS a link: the card's one quick action.
+                    color: Theme.mac ? (action-area.has-hover ? Theme.accent-hover : Theme.accent-text)
+                        : action-area.has-hover ? Theme.text : Theme.text-secondary;
+                    // A left-pane heading's at its words' size (11 px).
+                    font-size: Theme.mac && !root.flat ? Theme.font-sm : Theme.font-xs;
+                    font-weight: Theme.mac ? Theme.weight-medium : Theme.weight-regular;
                     vertical-alignment: center;
                 }
                 action-area := TouchArea {
@@ -642,8 +791,11 @@ export component Section inherits VerticalLayout {
             // the header's row under it takes the press.
             if root.has-reset: reset-slot := Rectangle {
                 property <bool> live: root.reset-live && !root.superseded;
+                // Shown whenever the section has something to reset:
+                // never at the pointer only (the design system's rule).
+                property <bool> showing: self.live;
                 width: root.reset-width;
-                if reset-slot.live: reset-button := Rectangle {
+                if reset-slot.showing: reset-button := Rectangle {
                     border-radius: Theme.radius-sm;
                     background: reset-area.pressed ? Theme.pressed : reset-area.has-hover ? Theme.hover : transparent;
                     animate background { duration: Theme.quick; }
@@ -653,7 +805,8 @@ export component Section inherits VerticalLayout {
                     accessible-action-default => { root.reset-clicked(); }
                     Image {
                         source: @image-url("icons/rotate-ccw.svg");
-                        colorize: reset-area.has-hover ? Theme.text : Theme.text-secondary;
+                        // Under macOS quiet at rest, in the arrows' grey.
+                        colorize: reset-area.has-hover ? Theme.text : Theme.mac ? Theme.text-muted : Theme.text-secondary;
                         width: Theme.icon;
                         height: Theme.icon;
                         x: (parent.width - self.width) / 2;
@@ -667,10 +820,62 @@ export component Section inherits VerticalLayout {
                     enabled: reset-slot.live;
                     words: reset-slot.live ? @tr("Reset") : "";
                     mouse-cursor: MouseCursor.pointer;
-                    clicked => { if (reset-slot.live) { root.reset-clicked(); } }
+                    clicked => { if (reset-slot.showing) { root.reset-clicked(); } }
                 }
             }
-            if root.switchable: header-switch := Switch {
+            // A Mac sidebar's header: the flag's words and switch, then
+            // the fold's chevron at the end, muted, where the title
+            // keeps the pane's one left edge.
+            // Centred on the heading's line: a layout ignores a child's y.
+            if Theme.mac && root.flat && root.flat-note != "": Text {
+                text: root.flat-note;
+                overflow: elide;
+                min-width: 0px;
+                horizontal-stretch: 0;
+                color: Theme.text-muted;
+                font-size: Theme.font-xs;
+                vertical-alignment: center;
+            }
+            if Theme.mac && root.flat && root.flag-label != "" && root.flat-note == "": VerticalLayout {
+                alignment: center;
+                Switch {
+                    label: root.flag-label;
+                    checked <=> root.flag;
+                    toggled => { root.flag-toggled(); }
+                }
+            }
+            if Theme.mac && root.flat && root.flag-label != "" && root.flat-note == "": Text {
+                text: root.flag-words != "" ? root.flag-words : root.flag-label;
+                overflow: elide;
+                min-width: 0px;
+                horizontal-stretch: 0;
+                color: Theme.text-muted;
+                font-size: Theme.font-xs;
+                vertical-alignment: center;
+            }
+            if Theme.mac && root.flat && root.add-words != "": HeadIcon {
+                icon: @image-url("icons/plus.svg");
+                words: root.add-words;
+                clicked => { root.added(); }
+            }
+            if Theme.mac && root.flat && root.more-words != "": more-icon := HeadIcon {
+                icon: @image-url("icons/more-horizontal.svg");
+                words: root.more-words;
+                clicked => { root.more(self.absolute-position.x, self.absolute-position.y + self.height / 2 + 10px); }
+            }
+            if Theme.mac: Image {
+                source: @image-url("icons/chevron-down.svg");
+                colorize: Theme.text-muted;
+                width: Theme.icon-small;
+                height: Theme.icon-small;
+                y: (parent.height - self.height) / 2;
+                // As a Mac sidebar: there when folded, else at the
+                // pointer only; a card's always.
+                opacity: !root.flat || root.collapsed || root.lit ? 1 : 0;
+                transform-rotation: root.collapsed ? -90deg : 0deg;
+                animate transform-rotation { duration: root.fold-time; easing: ease-out; }
+            }
+            if root.switchable && !(Theme.mac && !root.flat): header-switch := Switch {
                 label: root.title;
                 checked <=> root.on;
                 enabled: !root.superseded;
@@ -680,9 +885,13 @@ export component Section inherits VerticalLayout {
             }
             // A reset with no switch beside it keeps the switch's room,
             // so the resets stand in one column down the panel.
-            if root.has-reset && !root.switchable: Rectangle {
+            if root.has-reset && !root.switchable && !Theme.mac: Rectangle {
                 width: root.switch-width;
             }
+            // Under macOS a left-pane heading's row, 30 px, every
+            // group's alike (as the Export queue's, roots.slint); last,
+            // so the spacing before it is the row's right margin.
+            if Theme.mac && root.flat: Rectangle { width: 0px; min-height: Theme.sidebar-head; }
         }
     }
     // The body, clipped to nothing when folded: it folds down to a
@@ -692,9 +901,12 @@ export component Section inherits VerticalLayout {
         clip: true;
         property <bool> shut-or-empty: root.collapsed || root.empty;
         property <bool> line-only: self.shut-or-empty && self.height <= 1px;
-        background: self.line-only ? Theme.border : Theme.raised;
+        background: self.line-only ? (Theme.mac ? transparent : Theme.border) : Theme.mac ? (root.flat ? transparent : Theme.section-card) : Theme.raised;
         border-color: Theme.border;
-        border-width: self.line-only ? 0px : 1px;
+        border-width: self.line-only || Theme.mac ? 0px : 1px;
+        // Under macOS the card's foot: the header is its top.
+        border-bottom-left-radius: Theme.mac && !root.flat && !self.line-only ? Theme.radius-lg : 0px;
+        border-bottom-right-radius: Theme.mac && !root.flat && !self.line-only ? Theme.radius-lg : 0px;
         // Never under the line it folds to.
         property <length> least: 1px;
         property <length> full: self.shut-or-empty ? 0px : body.preferred-height;
@@ -740,9 +952,11 @@ export component Section inherits VerticalLayout {
             // 8 px above and below and 6 at the sides: the body as
             // wide as before the box, so a button's words keep their
             // letters.
-            padding: Theme.space-2;
-            padding-left: Theme.space-2 - 2px;
-            padding-right: Theme.space-2 - 2px;
+            padding: Theme.mac && root.flat ? 2px : Theme.space-2;
+            padding-top: Theme.mac && root.flat ? 2px : Theme.mac ? 0px : Theme.space-2;
+            padding-bottom: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-3 : Theme.space-2;
+            padding-left: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-3) : Theme.space-2 - 2px;
+            padding-right: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-3) : Theme.space-2 - 2px;
             x: parent.shut >= 1 ? -100000px : 0;
             y: 0;
             width: 100%;
@@ -1156,6 +1370,8 @@ export component ValueField inherits Rectangle {
     in property <TextHorizontalAlignment> alignment: right;
     // What the field is of, for a screen reader.
     in property <string> label;
+    // The colour of its words at rest.
+    in property <color> tone: Theme.text-secondary;
     out property <bool> editing: false;
     accessible-role: text-input;
     accessible-label: root.label;
@@ -1216,7 +1432,7 @@ export component ValueField inherits Rectangle {
         width: parent.width - 2 * self.x;
         height: 100%;
         text: root.shown;
-        color: root.enabled ? Theme.text-secondary : Theme.text-muted;
+        color: root.enabled ? root.tone : Theme.text-muted;
         font-size: Theme.font-sm;
         horizontal-alignment: root.alignment;
         vertical-alignment: center;
@@ -1402,7 +1618,8 @@ export component EditSlider inherits Rectangle {
     accessible-value-step: root.step;
     accessible-enabled: root.enabled;
 
-    height: Theme.control-height;
+    // The design's 34 px row under macOS.
+    height: Theme.mac ? Theme.slider-row : Theme.control-height;
     // The develop panel's label column, or wider for a block whose
     // labels run long; the sliders of one block share it so their
     // tracks line up.
@@ -1423,6 +1640,11 @@ export component EditSlider inherits Rectangle {
     property <float> scroll-acc: 0;
     property <length> scroll-delta;
     property <float> notch: 40;
+    // Where the default sits along the track, 0 to 1.
+    // On the track's own scale, a logarithmic one's too, so the
+    // default's tick and the fill from it sit where the knob does at it.
+    property <float> default-fraction: root.maximum > root.minimum
+        ? clamp(root.fraction-of(root.default), 0, 1) : 0;
     property <length> handle-center-x: track-left + root.fraction * track-width;
     // A press within the handle does not move it: a click to focus, or
     // to then use the wheel, must not nudge the value. A drag off the
@@ -1618,8 +1840,10 @@ export component EditSlider inherits Rectangle {
         x: 0;
         width: label-width - Theme.space-2;
         text: root.label;
-        color: root.enabled ? Theme.text : Theme.text-muted;
-        font-size: Theme.font-sm;
+        // Under macOS the label grey and the value dark once moved,
+        // as the design reads.
+        color: !root.enabled ? Theme.text-muted : Theme.mac ? Theme.text-secondary : Theme.text;
+        font-size: Theme.mac ? Theme.font-md : Theme.font-sm;
         vertical-alignment: center;
         overflow: elide;
         height: 100%;
@@ -1631,19 +1855,30 @@ export component EditSlider inherits Rectangle {
         height: root.active ? 5px : 4px;
         border-radius: self.height / 2;
         background: root.tinted && root.enabled ? root.tint
-            : root.enabled ? Theme.border-strong
+            : root.enabled ? Theme.track
             : Theme.border;
         animate height { duration: Theme.quick; }
         Rectangle {
             visible: !root.tinted;
-            x: 0;
-            width: root.fraction * track.width;
+            // Under macOS from the default to the value, so blue means
+            // moved; from the start under the other themes.
+            x: Theme.mac ? min(root.fraction, root.default-fraction) * track.width : 0;
+            width: Theme.mac ? abs(root.fraction - root.default-fraction) * track.width : root.fraction * track.width;
             height: 100%;
             border-radius: parent.border-radius;
             background: !root.enabled ? Theme.text-muted
                 : ta.pressed ? Theme.accent-pressed
                 : root.active ? Theme.accent-hover
                 : Theme.fill;
+        }
+        // The default's tick under macOS, where it is not an end.
+        if Theme.mac && !root.tinted && root.default-fraction > 0.001 && root.default-fraction < 0.999: Rectangle {
+            x: root.default-fraction * track.width - 1px;
+            y: (parent.height - self.height) / 2;
+            width: 2px;
+            height: 8px;
+            border-radius: 1px;
+            background: Theme.text-muted;
         }
         // The foot out of reach, drawn as a disabled track over the
         // fill.
@@ -1657,8 +1892,11 @@ export component EditSlider inherits Rectangle {
         }
     }
     handle := Rectangle {
-        property <length> size: root.active ? 16px : 14px;
+        property <length> size: Theme.mac ? (root.active ? Theme.knob-size + 2px : Theme.knob-size) : root.active ? 16px : 14px;
         x: root.handle-center-x - self.width / 2;
+        drop-shadow-color: Theme.knob-shadow;
+        drop-shadow-blur: 4px;
+        drop-shadow-offset-y: 1px;
         y: (root.height - self.height) / 2;
         width: size;
         height: size;
@@ -1666,9 +1904,10 @@ export component EditSlider inherits Rectangle {
         // Out of reach, a value that does nothing is drawn as a
         // disabled one.
         background: !root.enabled || root.value < root.lowest ? Theme.text-muted
+            : Theme.mac ? Theme.knob
             : ta.pressed ? Theme.text-strong : Theme.text;
-        border-width: fs.has-focus ? 2px : 0;
-        border-color: Theme.focus-ring;
+        border-width: fs.has-focus ? 2px : Theme.mac && Theme.light ? 0.5px : 0;
+        border-color: fs.has-focus ? Theme.focus-ring : #00000026;
         animate width, height { duration: Theme.quick; }
     }
     fs := FocusScope {
@@ -1812,6 +2051,7 @@ export component EditSlider inherits Rectangle {
         y: (root.height - self.height) / 2;
         height: Theme.control-height - 4px;
         shown: root.text;
+        tone: !Theme.mac ? Theme.text-secondary : abs(root.value - root.default) > 0.00001 ? Theme.text : Theme.text-muted;
         // Spoken by a screen reader: the typed value of the slider named {}
         label: @tr("{} value", root.label);
         enabled: root.enabled;
@@ -2158,6 +2398,10 @@ export component Toggle inherits Rectangle {
     /// its left, rather than the switch beside the label at the left.
     /// With no label the switch keeps the right edge either way.
     in property <bool> switch-at-end: false;
+    /// Under macOS a switch all the same, where the Mac draws one (the
+    /// Settings sheet); elsewhere under macOS a checkbox.
+    in property <bool> as-switch: false;
+    property <bool> box: Theme.mac && !root.as-switch;
     // Where the parts landed, for the tests to read.
     out property <length> label-x: lbl.x;
     out property <length> label-width: lbl.width;
@@ -2171,36 +2415,60 @@ export component Toggle inherits Rectangle {
 
     lbl := Text {
         accessible-role: none;
-        x: root.switch-at-end || root.label == "" ? max(0, knob-track.x - root.gap - self.width) : 0;
+        x: root.box ? knob-track.width + root.gap
+            : root.switch-at-end || root.label == "" ? max(0, knob-track.x - root.gap - self.width) : 0;
         width: root.label == "" ? 0 : min(self.preferred-width, root.room);
         visible: self.width > 0;
         text: root.label;
         color: root.enabled ? Theme.text : Theme.text-muted;
-        font-size: Theme.font-sm;
+        font-size: Theme.body-or-sm;
         vertical-alignment: center;
         overflow: elide;
         height: 100%;
     }
     knob-track := Rectangle {
-        x: root.switch-at-end || root.label == "" ? max(0, root.width - self.width)
+        x: root.box ? 0px : root.switch-at-end || root.label == "" ? max(0, root.width - self.width)
             : min(lbl.width + root.gap, max(0, root.width - self.width));
         y: (root.height - self.height) / 2;
-        width: 34px;
-        height: 18px;
-        border-radius: 9px;
-        background: !root.enabled ? Theme.border
+        // Under macOS a checkbox, 14 px, before its words.
+        width: root.box ? Theme.checkbox : 34px;
+        height: root.box ? Theme.checkbox : 18px;
+        border-radius: root.box ? Theme.radius-sm : self.height / 2;
+        background: root.box ? transparent : !root.enabled ? Theme.border
             : root.checked ? (root.active ? Theme.accent-hover : Theme.fill)
-            : (root.active ? Theme.hover : Theme.border-strong);
+            : (root.active ? Theme.control-hover : Theme.track);
         border-width: fs.has-focus ? 2px : 0;
         border-color: Theme.focus-ring;
         animate background { duration: Theme.quick; }
-        Rectangle {
-            x: root.checked ? parent.width - self.width - 2px : 2px;
-            y: 2px;
+        // Under macOS a checkbox: the box, and the check in the accent.
+        if root.box: Rectangle {
+            x: 0;
+            y: 0;
             width: 14px;
             height: 14px;
-            border-radius: 7px;
+            border-radius: 4px;
+            border-width: root.checked ? 0px : 1.5px;
+            border-color: !root.enabled ? Theme.border : Theme.text-muted;
+            background: !root.enabled ? (root.checked ? Theme.text-muted : transparent) : root.checked ? Theme.accent : transparent;
+            if root.checked: Image {
+                source: @image-url("icons/check.svg");
+                colorize: #ffffff;
+                width: 10px;
+                height: 10px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+        if !root.box: Rectangle {
+            x: root.checked ? parent.width - self.width - 2px : 2px;
+            y: 2px;
+            width: parent.height - 4px;
+            height: parent.height - 4px;
+            border-radius: self.height / 2;
             background: root.enabled ? Theme.knob : Theme.text-muted;
+            drop-shadow-color: Theme.knob-shadow;
+            drop-shadow-blur: 3px;
+            drop-shadow-offset-y: 1px;
             animate x { duration: 120ms; easing: ease-out; }
         }
     }
@@ -2252,6 +2520,12 @@ export component PanelButton inherits Rectangle {
     in property <image> icon;
     in property <bool> enabled: true;
     in property <bool> primary: false;
+    /// One of a pair that choose a view (macOS): `primary` is then a
+    /// lighter pill, not the accent, and no outline either way.
+    in property <bool> segment: false;
+    /// A row of a sidebar (macOS): no fill or outline at rest, its words
+    /// from the left.
+    in property <bool> flat: false;
     /// For a button with a picture and no text: its name, a word or
     /// two, at the pointer after a rest.
     in property <string> words;
@@ -2283,29 +2557,31 @@ export component PanelButton inherits Rectangle {
     property <bool> clicked-in: false;
     height: Theme.control-height;
     border-radius: Theme.radius-md;
-    border-width: root.primary && root.enabled ? 0 : 1px;
-    border-color: fs.has-focus ? Theme.focus-ring : Theme.border-strong;
-    background: !root.enabled ? Theme.base
+    border-width: (root.primary && root.enabled) || root.flat || root.segment || (Theme.mac && !fs.has-focus) ? 0 : 1px;
+    border-color: fs.has-focus ? Theme.focus-ring : Theme.control-border;
+    background: !root.enabled ? (root.flat ? transparent : Theme.control-off)
+        : root.flat ? (ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.control-hover : transparent)
+        : root.segment ? (root.primary ? Theme.seg-on : ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.control-hover : transparent)
         : root.primary ? (ta.pressed ? Theme.accent-pressed : ta.has-hover ? Theme.accent-hover : Theme.accent)
-        : (ta.pressed ? Theme.pressed : ta.has-hover ? Theme.hover : Theme.raised);
+        : (ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.control-hover : Theme.control);
     animate background { duration: Theme.quick; }
     HorizontalLayout {
-        alignment: center;
+        alignment: root.flat && root.text != "" ? start : center;
         spacing: Theme.space-2;
-        padding-left: root.text == "" ? 0 : Theme.space-3;
+        padding-left: root.text == "" ? 0 : root.flat ? Theme.space-2 : Theme.space-3;
         padding-right: root.text == "" ? 0 : root.has-menu ? root.chevron-w : Theme.space-3;
         if root.icon.width > 0: Image {
             source: root.icon;
-            colorize: !root.enabled ? Theme.text-muted : root.primary ? Theme.on-accent : Theme.text;
+            colorize: !root.enabled ? Theme.text-muted : root.primary && !root.segment ? Theme.on-accent : Theme.text;
             width: Theme.icon;
             height: Theme.icon;
             y: (parent.height - self.height) / 2;
         }
         if root.text != "": Text {
             text: root.text;
-            color: !root.enabled ? Theme.text-muted : root.primary ? Theme.on-accent : Theme.text;
-            font-size: Theme.font-sm;
-            font-weight: Theme.weight-medium;
+            color: !root.enabled ? Theme.text-muted : root.primary && !root.segment ? Theme.on-accent : Theme.text;
+            font-size: Theme.mac ? Theme.font-md : Theme.font-sm;
+            font-weight: Theme.mac && !root.primary && !root.segment ? Theme.weight-regular : Theme.weight-medium;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -2316,7 +2592,7 @@ export component PanelButton inherits Rectangle {
     if root.has-menu: Image {
         x: root.width - root.chevron-w + Theme.space-2;
         source: @image-url("icons/chevron-down.svg");
-        colorize: !root.enabled ? Theme.text-muted : root.primary ? #101010 : Theme.text-secondary;
+        colorize: !root.enabled ? Theme.text-muted : root.primary ? Theme.on-accent : Theme.text-secondary;
         width: Theme.icon;
         height: Theme.icon;
     }
@@ -2388,6 +2664,58 @@ export component PanelButton inherits Rectangle {
 // `options` are the values, which `current` and `selected` compare and
 // the host keeps; `labels`, when given, are the words shown for them
 // by index, so a value can stay the same in every language.
+// A second level of choices in a macOS card, under a segmented control:
+// its options as words, the chosen one in the accent and underlined, so
+// it reads as below the control above it rather than as another one.
+export component TextTabs inherits HorizontalLayout {
+    in property <[string]> options;
+    in property <[string]> labels;
+    in-out property <string> current;
+    in property <string> name;
+    callback selected(string);
+    spacing: Theme.space-4;
+    alignment: start;
+    accessible-role: tab-list;
+    accessible-label: root.name;
+    for option[i] in root.options: Rectangle {
+        property <bool> on: option == root.current;
+        accessible-role: tab;
+        accessible-label: i < root.labels.length ? root.labels[i] : option;
+        accessible-item-selectable: true;
+        accessible-item-selected: self.on;
+        accessible-action-default => { root.current = option; root.selected(option); }
+        width: words.preferred-width;
+        height: 22px;
+        words := Text {
+            accessible-role: none;
+            y: 0;
+            height: 18px;
+            text: i < root.labels.length ? root.labels[i] : option;
+            color: parent.on ? Theme.accent-text : tt.has-hover ? Theme.text : Theme.text-secondary;
+            font-size: Theme.font-sm;
+            font-weight: parent.on ? Theme.weight-semibold : Theme.weight-regular;
+            vertical-alignment: center;
+        }
+        if self.on: Rectangle {
+            x: 0;
+            y: parent.height - 2px;
+            width: parent.width;
+            height: 2px;
+            border-radius: 1px;
+            background: Theme.accent;
+        }
+        tt := TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => {
+                if (option != root.current) {
+                    root.current = option;
+                    root.selected(option);
+                }
+            }
+        }
+    }
+}
+
 export component Segmented inherits Rectangle {
     in property <[string]> options;
     in property <[string]> labels;
@@ -2408,6 +2736,12 @@ export component Segmented inherits Rectangle {
     // The least room each side of an option's words, when each is as
     // wide as its words: a gap between them however tight the row.
     in property <length> label-margin: 0px;
+    /// Under macOS, the window's size (24 px options, 13 px words), for
+    /// the panel's tabs; otherwise the size inside a card (22 px, 12 px).
+    in property <bool> large: false;
+    /// Under macOS 11 px words all the same, for a row with more
+    /// options than fit at 12 (the Settings sheet's six themes).
+    in property <bool> dense: false;
     in property <bool> rounded: true;
     in property <bool> bordered: true;
     in property <bool> padded: true;
@@ -2429,12 +2763,13 @@ export component Segmented inherits Rectangle {
     callback selected(string);
     /// Whether it has the keys.
     out property <bool> focused: root.keys-here;
-    height: Theme.control-height;
-    border-radius: root.rounded ? Theme.radius-md : 0px;
-    background: Theme.base;
+    height: !Theme.mac ? Theme.control-height
+        : (root.large ? Theme.control-height : Theme.segment-height) + (root.padded ? 4px : 0px);
+    border-radius: !root.rounded ? 0px : Theme.mac ? Theme.radius-group : Theme.radius-md;
+    background: Theme.control-off;
     // With the keys and no option of its own to ring (`at` below), the
-    // ring goes round the row.
-    border-width: root.keys-here && root.at < 0 ? 2px : root.bordered ? 1px : 0px;
+    // ring goes round the row. macOS draws the row with no outline.
+    border-width: root.keys-here && root.at < 0 ? 2px : root.bordered && !Theme.mac ? 1px : 0px;
     border-color: root.keys-here && root.at < 0 ? Theme.focus-ring : Theme.border;
     opacity: root.enabled ? 1 : 0.45;
     // The current option's place among the first eight, -1 for none:
@@ -2518,14 +2853,17 @@ export component Segmented inherits Rectangle {
         accessible-value: root.spoken;
     }
     HorizontalLayout {
-        padding: root.padded ? 3px : 0px;
+        padding: !root.padded ? 0px : Theme.mac ? 2px : 3px;
         spacing: 2px;
         for option[i] in root.options: seg := Rectangle {
             property <bool> on: option == root.current;
             property <bool> usable: root.why-not[i] == "";
-            border-radius: root.rounded ? Theme.radius-sm : 0px;
-            background: on ? Theme.raised : (t.has-hover && root.enabled && usable ? Theme.hover : transparent);
+            border-radius: !root.rounded ? 0px : Theme.mac ? Theme.radius-md : Theme.radius-sm;
+            background: on ? (Theme.mac ? Theme.seg-on : Theme.raised) : (t.has-hover && root.enabled && usable ? Theme.control-hover : transparent);
             animate background { duration: Theme.quick; }
+            drop-shadow-color: on ? Theme.knob-shadow : transparent;
+            drop-shadow-blur: 2px;
+            drop-shadow-offset-y: 1px;
             // The keys' ring, on the option they move from.
             border-width: root.keys-here && i == root.at ? 2px : 0;
             border-color: Theme.focus-ring;
@@ -2546,8 +2884,8 @@ export component Segmented inherits Rectangle {
                 accessible-role: none;
                 text: i < root.labels.length ? root.labels[i] : option;
                 color: !usable ? Theme.text-muted : on ? Theme.text : Theme.text-secondary;
-                font-size: Theme.font-xs;
-                font-weight: on ? Theme.weight-medium : Theme.weight-regular;
+                font-size: !Theme.mac || root.dense ? Theme.font-xs : root.large ? Theme.font-md : Theme.font-sm;
+                font-weight: on || (Theme.mac && !root.dense) ? Theme.weight-medium : Theme.weight-regular;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -3132,7 +3470,8 @@ export component SizeSlider inherits Rectangle {
     accessible-action-increment => { root.stepped(1); }
     accessible-action-decrement => { root.stepped(-1); }
     height: Theme.control-height;
-    property <length> knob: 12px;
+    // Under macOS the edit sliders' knob: white, 14 px, lifted.
+    property <length> knob: Theme.mac && !root.over ? Theme.knob-size : 12px;
     property <length> track-x: root.knob / 2;
     property <length> track-w: max(1px, root.width - root.knob);
     property <float> at: clamp(root.value, 0, 1);
@@ -3156,9 +3495,11 @@ export component SizeSlider inherits Rectangle {
         y: (root.height - self.height) / 2;
         height: root.active ? 5px : 4px;
         border-radius: self.height / 2;
-        background: root.over ? Theme.over-track : Theme.border-strong;
+        background: root.over ? Theme.over-track : Theme.mac ? Theme.track : Theme.border-strong;
         animate height { duration: Theme.quick; }
-        Rectangle {
+        // Under macOS no blue: a view's size is no edit, and blue
+        // says what was changed.
+        if !Theme.mac || root.over: Rectangle {
             x: 0;
             width: root.at * parent.width;
             height: 100%;
@@ -3172,9 +3513,12 @@ export component SizeSlider inherits Rectangle {
         width: root.active ? root.knob + 2px : root.knob;
         height: self.width;
         border-radius: self.width / 2;
-        background: root.over ? Theme.over-text : ta.pressed ? Theme.text-strong : Theme.text;
-        border-width: fs.has-focus ? 2px : 0;
-        border-color: root.over ? Theme.accent : Theme.focus-ring;
+        background: root.over ? Theme.over-text : Theme.mac ? Theme.knob : ta.pressed ? Theme.text-strong : Theme.text;
+        drop-shadow-color: Theme.mac && !root.over ? Theme.knob-shadow : transparent;
+        drop-shadow-blur: 4px;
+        drop-shadow-offset-y: 1px;
+        border-width: fs.has-focus ? 2px : Theme.mac && Theme.light && !root.over ? 0.5px : 0;
+        border-color: fs.has-focus ? (root.over ? Theme.accent : Theme.focus-ring) : #00000026;
         animate width { duration: Theme.quick; }
     }
     fs := FocusScope {

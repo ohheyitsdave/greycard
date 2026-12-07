@@ -72,6 +72,7 @@ export component CropSection inherits Section {
     }
 
     title: @tr("CROP");
+    title-flat: @tr("Crop");
     icon: @image-url("../icons/crop.svg");
     collapsed <=> root.collapsed-crop;
     VerticalLayout {
@@ -106,7 +107,7 @@ export component CropSection inherits Section {
         }
         HorizontalLayout {
             spacing: Theme.space-2;
-            aspect-words := Text { accessible-role: none; text: @tr("Aspect"); width: LabelColumn.width; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+            aspect-words := Text { accessible-role: none; text: @tr("Aspect"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
             aspect-box := ComboBox {
                 accessible-label: aspect-words.text;
                 // Crop aspect choices
@@ -120,7 +121,7 @@ export component CropSection inherits Section {
         }
         if root.aspect-name == "Custom": HorizontalLayout {
             spacing: Theme.space-2;
-            Text { text: @tr("Custom"); width: LabelColumn.width; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+            Text { text: @tr("Custom"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
             custom-aspect-field := LineEdit {
                 text <=> root.aspect-custom;
                 placeholder-text: "W:H";
@@ -177,7 +178,7 @@ export component CropSection inherits Section {
                 text: @tr("Guides");
                 width: LabelColumn.width;
                 color: Theme.text;
-                font-size: Theme.font-sm;
+                font-size: Theme.body-or-sm;
                 vertical-alignment: center;
             }
             overlay-box := ComboBox {
@@ -215,6 +216,7 @@ export component RotateSection inherits Section {
     callback focus-keys();
 
     title: @tr("ROTATE");
+    title-flat: @tr("Rotate");
     icon: @image-url("../icons/rotate-cw.svg");
     collapsed <=> root.collapsed-rotate;
     VerticalLayout {
@@ -345,6 +347,7 @@ export component PerspectiveSection inherits Section {
     callback guide-dropped();
     callback focus-keys();
     title: @tr("PERSPECTIVE");
+    title-flat: @tr("Perspective");
     icon: @image-url("../icons/keystone.svg");
     collapsed <=> root.collapsed-perspective;
     VerticalLayout {

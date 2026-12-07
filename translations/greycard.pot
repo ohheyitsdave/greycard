@@ -523,6 +523,10 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr ""
 
+#: crates/greycard-slint/ui/panel/collections.slint
+msgid "Collections"
+msgstr ""
+
 #. A collection's menu: show it in capture order rather than hand order
 #: crates/greycard-slint/ui/panel/collections.slint
 msgid "Capture order"
@@ -1640,6 +1644,7 @@ msgstr ""
 
 #. Filter bar's search hint; camera: and iso>= stay English
 #: crates/greycard-slint/ui/panel/filter.slint
+#: crates/greycard-slint/ui/panel/grid.slint
 msgid "Name, keyword, or camera:R6 iso>=3200"
 msgstr ""
 
@@ -1659,6 +1664,10 @@ msgstr ""
 
 #: crates/greycard-slint/ui/panel/folders.slint
 msgid "With subfolders"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/folders.slint
+msgid "Subfolders"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
@@ -1920,6 +1929,10 @@ msgid "SNAPSHOTS"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/history.slint
+msgid "Snapshots"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/history.slint
 msgid "Restore {}"
 msgstr ""
 
@@ -1952,6 +1965,10 @@ msgstr ""
 
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "HISTORY"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/history.slint
+msgid "History"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/history.slint
@@ -2483,6 +2500,10 @@ msgstr[1] ""
 msgid "NAVIGATOR"
 msgstr ""
 
+#: crates/greycard-slint/ui/panel/navigator.slint
+msgid "Navigator"
+msgstr ""
+
 #: crates/greycard-slint/ui/panel/overwrite-sheet.slint
 msgid "Overwrite writes over this file:"
 msgstr ""
@@ -2568,6 +2589,11 @@ msgstr ""
 
 #: crates/greycard-slint/ui/panel/recent.slint
 msgid "Recently opened"
+msgstr ""
+
+#. The left pane's folder menu (macOS): a submenu of each root's own menu
+#: crates/greycard-slint/ui/panel/recent.slint
+msgid "Manage roots"
 msgstr ""
 
 #. Recently opened: the root a folder is under, 'in Archive'
@@ -2670,6 +2696,20 @@ msgstr ""
 
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "ROOTS"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/roots.slint
+msgid "Roots"
+msgstr ""
+
+#. A Mac sidebar heading's "…": the presets' Import and Sync
+#: crates/greycard-slint/ui/panel/presets.slint
+msgid "More"
+msgstr ""
+
+#. The macOS header search's hint, the short form of the filter bar's
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "Name, keyword, camera"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/roots.slint
@@ -8777,4 +8817,28 @@ msgstr ""
 
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Adjustments"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "Black & white"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/cull.slint
+msgid "Culling"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Mask"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Perspective"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Rotate"
 msgstr ""

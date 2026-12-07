@@ -59,9 +59,12 @@ export component PanelHead inherits VerticalLayout {
     // room for its circle; the file's name and the undo buttons stay.
     property <bool> shot-folded: !root.culling && root.scope == "Vector";
 
-    padding-left: Theme.space-1;
-    padding-right: Theme.space-1;
-    padding-top: Theme.space-3;
+    // Under macOS the design's inspector: 14 px all round, the file's
+    // name and the undo in the toolbar, the shot one line under the
+    // histogram.
+    padding-left: Theme.mac ? Theme.inset-toolbar : Theme.space-1;
+    padding-right: Theme.mac ? Theme.inset-toolbar : Theme.space-1;
+    padding-top: Theme.mac ? Theme.inset-toolbar : Theme.space-3;
     spacing: Theme.space-2;
     // The file and what it was shot at, as one
     // caption: the name, then the body and its
@@ -76,7 +79,7 @@ export component PanelHead inherits VerticalLayout {
     // (`shot-folded`).
     VerticalLayout {
         spacing: 2px;
-        HorizontalLayout {
+        if !Theme.mac: HorizontalLayout {
             padding-left: Theme.space-1;
             padding-right: Theme.space-1;
             spacing: Theme.space-2;
@@ -127,8 +130,8 @@ export component PanelHead inherits VerticalLayout {
                 clicked => { root.redo(); }
             }
         }
-        if !root.shot-folded: Rectangle { height: Theme.space-1 + 2px; }
-        VerticalLayout {
+        if !root.shot-folded && !Theme.mac: Rectangle { height: Theme.space-1 + 2px; }
+        if !Theme.mac: VerticalLayout {
             padding-left: Theme.space-1 - 2px;
             padding-right: Theme.space-1 - 2px;
             if !root.shot-folded: Text {
@@ -192,8 +195,11 @@ export component PanelHead inherits VerticalLayout {
             // away to make room for it, so the panel below moves by
             // tens of pixels when it is chosen rather than a hundred.
             height: root.scope == "Vector" ? 180px
-                : (root.scope == "RGB" ? 84px : 144px);
-            background: Theme.base;
+                : (root.scope == "RGB" ? (Theme.mac ? Theme.scope-height : 84px) : 144px);
+            background: Theme.hist;
+            border-radius: Theme.mac ? Theme.radius-group : 0px;
+            border-width: Theme.mac ? 1px : 0px;
+            border-color: Theme.border;
             clip: true;
             // What the scope's picture fills, and its marks are placed
             // on as fractions of.
@@ -219,7 +225,7 @@ export component PanelHead inherits VerticalLayout {
                     readout := Text {
                         text: root.scope-readout;
                         color: root.scope-marks-outside ? Theme.text-secondary : Theme.text;
-                        font-size: Theme.font-xs;
+                        font-size: Theme.callout-or-xs;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -300,8 +306,8 @@ export component PanelHead inherits VerticalLayout {
                 name: @tr("Scope");
                 horizontal-stretch: 1;
                 options: root.scopes;
-                rounded: false;
-                padded: false;
+                rounded: Theme.mac;
+                padded: Theme.mac;
                 bordered: false;
                 current <=> root.scope;
                 selected(name) => { root.scope-changed(name); }
@@ -314,10 +320,11 @@ export component PanelHead inherits VerticalLayout {
                 horizontal-stretch: 0;
                 width: selection-label.preferred-width + 2 * Theme.space-2;
                 height: Theme.control-height;
-                border-width: 1px;
+                border-width: Theme.mac ? 0px : 1px;
                 border-color: Theme.border;
-                background: self.on ? Theme.raised
-                    : (selection-touch.has-hover && root.scope-mask-active ? Theme.hover : Theme.base);
+                border-radius: Theme.mac ? Theme.radius-md : 0px;
+                background: self.on ? (Theme.mac ? Theme.track : Theme.raised)
+                    : (selection-touch.has-hover && root.scope-mask-active ? Theme.hover : Theme.mac ? Theme.control-off : Theme.base);
                 opacity: root.scope-mask-active ? 1 : 0.45;
                 animate background { duration: Theme.quick; }
                 selection-label := Text {
@@ -326,7 +333,7 @@ export component PanelHead inherits VerticalLayout {
                     // Scopes: the button that reads the selected area only
                     text: @tr("Selection");
                     color: parent.on ? Theme.text : Theme.text-secondary;
-                    font-size: Theme.font-xs;
+                    font-size: Theme.callout-or-xs;
                     font-weight: parent.on ? Theme.weight-medium : Theme.weight-regular;
                     horizontal-alignment: center;
                     vertical-alignment: center;

@@ -55,7 +55,7 @@ component Chip inherits Rectangle {
             accessible-role: none;
             text: root.text;
             color: root.out ? Theme.warn-red : root.on ? Theme.text : Theme.text-secondary;
-            font-size: Theme.font-xs;
+            font-size: Theme.callout-or-xs;
             font-weight: root.on || root.out ? Theme.weight-medium : Theme.weight-regular;
             vertical-alignment: center;
         }
@@ -64,7 +64,7 @@ component Chip inherits Rectangle {
             accessible-role: none;
             text: root.count;
             color: Theme.text-muted;
-            font-size: Theme.font-xs;
+            font-size: Theme.callout-or-xs;
             vertical-alignment: center;
         }
     }
@@ -179,7 +179,7 @@ component FacetChips inherits Rectangle {
                 Text {
                     text: facet.name;
                     color: Theme.text-secondary;
-                    font-size: Theme.font-xs;
+                    font-size: Theme.callout-or-xs;
                     vertical-alignment: center;
                 }
                 for chip in facet.chips: Chip {
@@ -227,7 +227,7 @@ component RangeRow inherits HorizontalLayout {
         text: root.range.name;
         min-width: root.caption-width;
         color: Theme.text-secondary;
-        font-size: Theme.font-xs;
+        font-size: Theme.callout-or-xs;
         vertical-alignment: center;
     }
     Text {
@@ -235,7 +235,7 @@ component RangeRow inherits HorizontalLayout {
         width: root.value-width;
         horizontal-alignment: root.last > 0 ? right : left;
         color: root.range.on ? Theme.text : Theme.text-secondary;
-        font-size: Theme.font-xs;
+        font-size: Theme.callout-or-xs;
         font-weight: root.range.on ? Theme.weight-medium : Theme.weight-regular;
         vertical-alignment: center;
     }
@@ -261,7 +261,7 @@ component RangeRow inherits HorizontalLayout {
         text: root.range.values[root.shown-high];
         width: root.value-width;
         color: root.range.on ? Theme.text : Theme.text-secondary;
-        font-size: Theme.font-xs;
+        font-size: Theme.callout-or-xs;
         font-weight: root.range.on ? Theme.weight-medium : Theme.weight-regular;
         vertical-alignment: center;
     }
@@ -441,16 +441,16 @@ export component FilterBar inherits Rectangle {
         width: 0px;
         height: 0px;
         visible: false;
-        iso-name := Text { text: root.iso-range.name; font-size: Theme.font-xs; }
-        focal-name := Text { text: root.focal-range.name; font-size: Theme.font-xs; }
+        iso-name := Text { text: root.iso-range.name; font-size: Theme.callout-or-xs; }
+        focal-name := Text { text: root.focal-range.name; font-size: Theme.callout-or-xs; }
         iso-widest := Text {
             text: root.iso-range.widest;
-            font-size: Theme.font-xs;
+            font-size: Theme.callout-or-xs;
             font-weight: Theme.weight-medium;
         }
         focal-widest := Text {
             text: root.focal-range.widest;
-            font-size: Theme.font-xs;
+            font-size: Theme.callout-or-xs;
             font-weight: Theme.weight-medium;
         }
     }
@@ -466,7 +466,7 @@ export component FilterBar inherits Rectangle {
                     // Filter bar: the rating row
                     text: @tr("Stars");
                     color: Theme.text-secondary;
-                    font-size: Theme.font-xs;
+                    font-size: Theme.callout-or-xs;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
@@ -537,7 +537,7 @@ export component FilterBar inherits Rectangle {
                             // Filter bar: the flag row
                             text: @tr("Flag");
                             color: Theme.text-secondary;
-                            font-size: Theme.font-xs;
+                            font-size: Theme.callout-or-xs;
                             vertical-alignment: center;
                         }
                         HorizontalLayout {
@@ -581,7 +581,7 @@ export component FilterBar inherits Rectangle {
                             // Filter bar: the label row
                             text: @tr("Label");
                             color: Theme.text-secondary;
-                            font-size: Theme.font-xs;
+                            font-size: Theme.callout-or-xs;
                             vertical-alignment: center;
                         }
                         HorizontalLayout {
@@ -733,7 +733,7 @@ export component FilterBar inherits Rectangle {
                 text: @tr("{} of {}", root.shown, root.total)
                     + (root.stacked && root.sort.label != "" ? " · " + root.sort.label : "");
                 color: root.on ? Theme.text : Theme.text-muted;
-                font-size: Theme.font-xs;
+                font-size: Theme.callout-or-xs;
                 vertical-alignment: center;
             }
             // The buttons keep their words: the chips before them give

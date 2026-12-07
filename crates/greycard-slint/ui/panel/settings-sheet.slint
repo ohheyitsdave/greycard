@@ -86,7 +86,8 @@ export component SettingsSheet inherits Rectangle {
     in property <int> ui-scale-started;
     in property <bool> ui-scale-by-hand;
     callback ui-scale-changed();
-    /// The palette: "Charcoal", "Grey", "Light", or "Lambda" (`Theme`).
+    /// The palette: "Charcoal", "Grey", "Light", "Lambda", "Studio", or
+    /// "Studio Light" (`Theme`).
     in-out property <string> theme;
     callback theme-changed();
     /// The scroll bars: "Fade" or "Stay", and "Thin", "Medium", or
@@ -544,9 +545,10 @@ export component SettingsSheet inherits Rectangle {
                                 spacing: Theme.space-2;
                                 theme-words := Text { accessible-role: none; text: @tr("Theme"); width: root.interface-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                 theme-row := Segmented {
+                                    dense: true;
                                     name: theme-words.text;
-                                    options: ["Charcoal", "Grey", "Light", "Lambda"];
-                                    labels: [@tr("Charcoal"), @tr("Grey"), @tr("theme" => "Light"), "Lambda"];
+                                    options: ["Charcoal", "Grey", "Light", "Lambda", "Studio", "Studio Light"];
+                                    labels: [@tr("Charcoal"), @tr("Grey"), @tr("theme" => "Light"), "Lambda", "Studio", "Studio Light"];
                                     current <=> root.theme;
                                     selected => { root.theme-changed(); }
                                 }
@@ -594,6 +596,7 @@ export component SettingsSheet inherits Rectangle {
                                 wrap: word-wrap;
                             }
                             Toggle {
+                                as-switch: true;
                                 // Interface: the develop panel's sections
                                 label: @tr("One section open at a time");
                                 checked <=> root.one-section;
@@ -658,6 +661,7 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Toggle {
+                                as-switch: true;
                                 label: @tr("Show the filter bar");
                                 checked <=> root.filter-bar;
                                 toggled => { root.filter-bar-changed(); }
@@ -675,6 +679,7 @@ export component SettingsSheet inherits Rectangle {
                                 Text { text: "px"; color: Theme.text-secondary; font-size: Theme.font-sm; vertical-alignment: center; horizontal-stretch: 1; }
                             }
                             Toggle {
+                                as-switch: true;
                                 label: @tr("Resize with the wheel");
                                 checked <=> root.wheel-resizes;
                                 toggled => { root.wheel-resizes-changed(); }
@@ -757,6 +762,7 @@ export component SettingsSheet inherits Rectangle {
                                 wrap: word-wrap;
                             }
                             Toggle {
+                                as-switch: true;
                                 label: @tr("Write XMP sidecars");
                                 checked <=> root.xmp-sidecars;
                                 toggled => { root.xmp-changed(); }
@@ -775,6 +781,7 @@ export component SettingsSheet inherits Rectangle {
                                 color: Theme.text-secondary;
                             }
                             Toggle {
+                                as-switch: true;
                                 label: @tr("Treat a JPEG beside its raw as a separate frame");
                                 checked <=> root.jpegs-apart;
                                 toggled => { root.jpegs-apart-changed(); }
@@ -902,6 +909,7 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             actual-pixels-toggle := Toggle {
+                                as-switch: true;
                                 label: @tr("Show actual pixels at 200% and above");
                                 checked <=> root.actual-pixels;
                                 toggled => { root.actual-pixels-changed(); }
@@ -986,6 +994,7 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             lens-on-new-toggle := Toggle {
+                                as-switch: true;
                                 label: @tr("Lens corrections on new edits");
                                 checked <=> root.lens-on-new;
                                 toggled => { root.lens-on-new-changed(); }
@@ -1349,6 +1358,7 @@ export component SettingsSheet inherits Rectangle {
                                 color: Theme.text-secondary;
                             }
                             Toggle {
+                                as-switch: true;
                                 label: @tr("Check for a new version at launch");
                                 checked <=> root.update-check;
                                 toggled => { root.update-check-changed(); }

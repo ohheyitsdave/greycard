@@ -38,9 +38,9 @@ export component RootRow inherits Rectangle {
     /// A sheet is up over the window: no hover text is put up.
     in property <bool> quiet;
     property <bool> tipped;
-    height: Theme.control-height - 6px;
-    border-radius: Theme.radius-sm;
-    background: root.on ? Theme.selection : (ta.has-hover ? Theme.hover : transparent);
+    height: Theme.mac ? Theme.list-row : Theme.control-height - 6px;
+    border-radius: Theme.mac ? Theme.radius-md : Theme.radius-sm;
+    background: root.on ? Theme.row-on : (ta.has-hover ? Theme.hover : transparent);
     accessible-role: button;
     accessible-label: root.text;
     accessible-description: root.path;
@@ -103,15 +103,15 @@ export component RootRow inherits Rectangle {
     // The name at the row's left edge, in line with the pane's other
     // controls and the switch under FOLDERS.
     HorizontalLayout {
-        padding-left: 0;
+        padding-left: Theme.mac ? Theme.space-2 : 0;
         padding-right: Theme.space-2;
         spacing: Theme.space-2;
         // A name longer than the pane is cut short: the whole of it
         // is its hover text, and the path is in its menu.
         name := Text {
             text: root.text;
-            color: root.on || ta.has-hover ? Theme.text : Theme.text-secondary;
-            font-size: Theme.font-xs;
+            color: root.on ? Theme.on-row : ta.has-hover ? Theme.text : Theme.list-fg;
+            font-size: Theme.mac ? Theme.font-md : Theme.font-xs;
             font-weight: root.on ? Theme.weight-medium : Theme.weight-regular;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -127,7 +127,7 @@ export component RootRow inherits Rectangle {
         }
         Text {
             text: root.offline ? @tr("offline") : root.count;
-            color: Theme.text-muted;
+            color: root.on ? Theme.on-row-muted : Theme.text-muted;
             font-size: Theme.font-xs;
             vertical-alignment: center;
             horizontal-stretch: 0;
@@ -212,8 +212,15 @@ export component QueueHeader inherits Rectangle {
             root.tip("", 0, 0);
         }
     }
-    border-radius: Theme.radius-sm;
-    background: root.on ? Theme.selection : ta.has-hover ? Theme.hover : transparent;
+    border-radius: Theme.mac ? Theme.radius-md : Theme.radius-sm;
+    // Under macOS the row's fill is its own, under the group's hairline
+    // (below): the header is a group of its own, between two lists.
+    background: root.on ? Theme.row-on : ta.has-hover ? Theme.hover : transparent;
+    // Under macOS a heading of the sidebar's folded group, 30 px, as
+    // Collections' and Metadata's are; the hairline over it only where
+    // it is the first after the lists (`ruled`).
+    in property <bool> ruled: false;
+    max-height: Theme.mac ? Theme.sidebar-head : 100000px;
     animate background { duration: Theme.quick; }
     accessible-role: button;
     accessible-label: @tr("Export queue");
@@ -259,15 +266,26 @@ export component QueueHeader inherits Rectangle {
             root.clicked();
         }
     }
+    if Theme.mac && root.ruled: Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 1px;
+        background: Theme.border;
+    }
     // As `Section`'s header: 8 px above and below the 16 px icons, the
     // chevron's room, the icon, and the title 8 px apart.
     HorizontalLayout {
-        padding-top: Theme.space-2;
-        padding-bottom: Theme.space-2;
+        // Under macOS a row of the sidebar, as a root's is.
+        padding-top: Theme.mac ? 0px : Theme.space-2;
+        padding-bottom: Theme.mac ? 0px : Theme.space-2;
+        padding-left: Theme.mac ? Theme.space-2 : 0px;
         padding-right: Theme.space-2;
-        spacing: Theme.space-2;
-        Rectangle { width: Theme.icon; }
-        Image {
+        spacing: Theme.mac ? 0px : Theme.space-2;
+        if !Theme.mac: Rectangle { width: Theme.icon; }
+        // A sidebar row's height under macOS.
+        if Theme.mac: Rectangle { width: 0px; min-height: Theme.sidebar-head; }
+        if !Theme.mac: Image {
             source: @image-url("../icons/image-down.svg");
             colorize: Theme.text;
             width: Theme.icon;
@@ -275,23 +293,35 @@ export component QueueHeader inherits Rectangle {
             y: (parent.height - self.height) / 2;
         }
         title := Text {
-            text: @tr("Export queue").to-uppercase();
+            text: Theme.mac ? @tr("Export queue") : @tr("Export queue").to-uppercase();
+            letter-spacing: Theme.mac ? 0px : 0.8px;
             // Said by the header, which it names.
             accessible-role: none;
-            color: Theme.text;
+            color: Theme.mac ? (root.on ? Theme.on-row : Theme.text-muted) : Theme.text;
             font-size: Theme.font-xs;
             font-weight: Theme.weight-semibold;
-            letter-spacing: 0.8px;
             vertical-alignment: center;
             horizontal-stretch: 1;
             overflow: elide;
         }
         Text {
             text: root.count;
-            color: Theme.text-muted;
+            color: Theme.mac && root.on ? Theme.on-row-muted : Theme.text-muted;
             font-size: Theme.font-xs;
             vertical-alignment: center;
             horizontal-stretch: 0;
+        }
+        // Under macOS the arrow every closed heading has: this one
+        // leads to the queue's view.
+        if Theme.mac: VerticalLayout {
+            alignment: center;
+            padding-left: Theme.space-1;
+            Image {
+                source: @image-url("../icons/chevron-right.svg");
+                colorize: root.on ? Theme.on-row-muted : Theme.text-muted;
+                width: Theme.icon-small;
+                height: Theme.icon-small;
+            }
         }
     }
 }
@@ -302,8 +332,8 @@ component AddLink inherits Rectangle {
     in property <string> text;
     callback clicked();
     pure callback menu-shown() -> bool;
-    height: Theme.control-height - 6px;
-    border-radius: Theme.radius-sm;
+    height: Theme.mac ? Theme.list-row : Theme.control-height - 6px;
+    border-radius: Theme.mac ? Theme.radius-md : Theme.radius-sm;
     background: ta.has-hover ? Theme.hover : transparent;
     accessible-role: button;
     accessible-label: root.text;
@@ -322,14 +352,14 @@ component AddLink inherits Rectangle {
         }
     }
     HorizontalLayout {
-        padding-left: 0;
+        padding-left: Theme.mac ? Theme.space-2 : 0;
         padding-right: Theme.space-2;
         Text {
             // Said by the link, which it names.
             accessible-role: none;
             text: root.text;
-            color: ta.has-hover ? Theme.text : Theme.text-secondary;
-            font-size: Theme.font-xs;
+            color: ta.has-hover ? Theme.text : Theme.mac ? Theme.text-muted : Theme.text-secondary;
+            font-size: Theme.mac ? Theme.font-md : Theme.font-xs;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -371,6 +401,7 @@ export component RootsSection inherits Section {
     property <bool> menu-archive;
 
     title: @tr("ROOTS");
+    title-flat: @tr("Roots");
     icon: @image-url("../icons/folder-open.svg");
     collapsed <=> root.collapsed-roots;
 

@@ -83,6 +83,10 @@ export component SnapshotsSection inherits Section {
     changed selected => { root.hold-restore(); }
 
     title: @tr("SNAPSHOTS");
+    title-flat: @tr("Snapshots");
+    // Under macOS the heading's "+" takes a snapshot.
+    add-words: Theme.mac ? @tr("Take") : "";
+    added => { if (root.selected >= 0) { root.snapshot-taken(); } }
     icon: @image-url("../icons/image.svg");
     collapsed <=> root.collapsed-snapshots;
     shares: true;
@@ -110,8 +114,8 @@ export component SnapshotsSection inherits Section {
                         : bin.hovered ? "remove"
                         : snapshot-row.has-hover ? "row" : "";
                     changed part => { root.snapshot-hovered(self.part == "" ? -1 : i, self.part); }
-                    height: Theme.control-height - 8px;
-                    border-radius: Theme.radius-sm;
+                    height: Theme.list-row;
+                    border-radius: Theme.list-radius;
                     background: self.part != "" ? Theme.hover : transparent;
                     animate background { duration: Theme.quick; }
                     snapshot-row := TouchArea {
@@ -160,7 +164,7 @@ export component SnapshotsSection inherits Section {
                             // The snapshot's name, as it is typed.
                             accessible-label: @tr("Name");
                             text: name;
-                            font-size: Theme.font-xs;
+                            font-size: Theme.list-text;
                             height: snapshot-box.height - 2px;
                             cross-axis-self-alignment: center;
                             horizontal-stretch: 1;
@@ -190,8 +194,8 @@ export component SnapshotsSection inherits Section {
                             // Said by the control it names.
                             accessible-role: none;
                             text: name;
-                            color: snapshot-box.part != "" ? Theme.text : Theme.text-secondary;
-                            font-size: Theme.font-xs;
+                            color: snapshot-box.part != "" ? Theme.text : Theme.list-fg;
+                            font-size: Theme.list-text;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             overflow: elide;
@@ -241,21 +245,30 @@ export component SnapshotsSection inherits Section {
             }
         }
     }
-    if root.snapshot-names.length == 0: Text {
-        // Snapshots: the list when there are none
-        text: @tr("None yet.");
-        max-height: self.preferred-height;
-        font-size: Theme.font-xs;
-        color: Theme.text-muted;
-        wrap: word-wrap;
+    if root.snapshot-names.length == 0: HorizontalLayout {
+        padding-left: Theme.mac ? Theme.space-2 : 0px;
+        padding-right: Theme.mac ? Theme.space-2 : 0px;
+        Text {
+            // Snapshots: the list when there are none
+            text: @tr("None yet.");
+            max-height: self.preferred-height;
+            font-size: Theme.mac ? Theme.font-xs : Theme.list-text;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
     }
-    Rectangle { height: Theme.space-1; }
-    take-button := PanelButton {
-        // Snapshots: take a snapshot of the edit as it is
-        text: @tr("Take");
-        icon: @image-url("../icons/plus.svg");
-        enabled: root.selected >= 0;
-        clicked => { root.snapshot-taken(); }
+    if !Theme.mac: Rectangle { height: Theme.space-1; }
+    // Under macOS the heading's "+" takes one instead.
+    if !Theme.mac: HorizontalLayout {
+        padding-left: Theme.mac ? Theme.space-2 : 0px;
+        padding-right: Theme.mac ? Theme.space-2 : 0px;
+        take-button := PanelButton {
+            // Snapshots: take a snapshot of the edit as it is
+            text: @tr("Take");
+            icon: @image-url("../icons/plus.svg");
+            enabled: root.selected >= 0;
+            clicked => { root.snapshot-taken(); }
+        }
     }
 }
 
@@ -271,6 +284,7 @@ export component HistorySection inherits Section {
     callback reset-asked();
 
     title: @tr("HISTORY");
+    title-flat: @tr("History");
     action: root.resettable ? @tr("Reset to Original") : "";
     action-clicked => { root.reset-asked(); }
     icon: @image-url("../icons/undo-2.svg");
@@ -291,9 +305,9 @@ export component HistorySection inherits Section {
             history-list := VerticalLayout {
                 spacing: 1px;
                 for row[i] in root.history-rows: Rectangle {
-                    height: Theme.control-height - 8px;
-                    border-radius: Theme.radius-sm;
-                    background: i == root.history-current ? Theme.selection
+                    height: Theme.list-row;
+                    border-radius: Theme.list-radius;
+                    background: i == root.history-current ? Theme.row-on
                         : history-row.has-hover ? Theme.hover : transparent;
                     animate background { duration: Theme.quick; }
                     history-row := TouchArea {
@@ -337,9 +351,9 @@ export component HistorySection inherits Section {
                             // current state's exports sit above its row
                             // and are as live as it is.
                             color: row.undone ? Theme.text-muted
-                                : i == root.history-current ? Theme.text
-                                : history-row.has-hover ? Theme.text : Theme.text-secondary;
-                            font-size: Theme.font-xs;
+                                : i == root.history-current ? Theme.on-row
+                                : history-row.has-hover ? Theme.text : Theme.list-fg;
+                            font-size: Theme.list-text;
                             font-italic: row.exported;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
@@ -347,7 +361,7 @@ export component HistorySection inherits Section {
                         }
                         if row.exported: Text {
                             text: row.time;
-                            color: Theme.text-muted;
+                            color: i == root.history-current ? Theme.on-row-muted : Theme.text-muted;
                             font-size: Theme.font-xs;
                             vertical-alignment: center;
                         }
@@ -356,11 +370,15 @@ export component HistorySection inherits Section {
             }
         }
     }
-    if root.history-rows.length == 0: Text {
-        text: @tr("No changes yet.");
-        max-height: self.preferred-height;
-        font-size: Theme.font-xs;
-        color: Theme.text-muted;
-        wrap: word-wrap;
+    if root.history-rows.length == 0: HorizontalLayout {
+        padding-left: Theme.mac ? Theme.space-2 : 0px;
+        padding-right: Theme.mac ? Theme.space-2 : 0px;
+        Text {
+            text: @tr("No changes yet.");
+            max-height: self.preferred-height;
+            font-size: Theme.list-text;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
     }
 }
