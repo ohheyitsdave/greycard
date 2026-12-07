@@ -1,0 +1,23 @@
+# Decisions
+
+Where the design contradicted itself or the code. All settled on 2 December 2026 as proposed; the tokens carry the value under **Holds**.
+
+| # | What | Design | Code before | Holds |
+|---|---|---|---|---|
+| D1 | The grid's heading | 20 px | 17 px | 20 px (`title-large`) |
+| D2 | Accent in the dark theme | `accent` #0a6fe6, `accent-text` #5aa9ff | #0a72ee, #409cff | One accent in both themes; link text 5.5:1 on `card` instead of 4.8:1 |
+| D3 | Sidebar, light | #e8e8ec (Library), #f4f4f6 (Loupe panel), #eeeef1 (cards) | #eeeef1 | #eeeef1 for both side panels |
+| D4 | Spacing off the 4 px grid | 10 px (side panels, between cards), 14 px (toolbar) | mixed, as numbers | Kept as `inset-panel` and `inset-toolbar`; no other exceptions |
+| D5 | `text-tertiary` dark on `card` | #93939b | #93939b | 4.4:1, just under 4.5:1; now #9a9aa2 (4.8:1) |
+| D6 | Radii | 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 px | 4 / 6 / 10 as tokens, 8 as a number | 4 / 6 / 8 / 10 / full; 5 → 6; 7, 9, 11 were half heights → full |
+| D7 | Menus (Fit ▾, Import ▾, Auto ▾) | not designed | Slint's default | Shadow `menu` after macOS; a menu component is still to come |
+| D8 | Button heights in the toolbar | Fit 24, Export… 26 | 24 | All text buttons 24 |
+| D9 | Slider row | 32 (switches design), 34 (cards design) | 34 | 32 |
+| D10 | Settings sheet | switches | checkboxes | Switches there, checkboxes in cards and lists |
+| D11 | Reset in a card's heading | shown on hover over the card | shown on hover over the heading | Always shown while the card is edited, `text-tertiary`, `text` on hover |
+| D12 | Name under a grid tile | 11.5 px | 11 px | 11 px (`caption`) |
+| D13 | Histogram, light | white ground | dark ground | Dark in both themes (`scope`) |
+| D14 | Shadow `lift` | light 0.25 (cards) and 0.28 (Loupe), dark 0.55 | light 0.35, dark 0.5 | light 0.25, dark 0.55 |
+| D15 | Curves: reset one channel | not provided | removed; the heading's reset resets the whole curve | A "Reset" link at the end of the channels' row |
+| D16 | Theme names | — | macOS, macOS Light | Studio, Studio Light: selectable on every system, no trademark in the name (3 December) |
+| D17 | Sidebar | Roots as a group; Metadata in the sidebar | — | Roots chosen from the folder name's menu; actions as + and … in headings; Metadata to a right-hand info panel (not built yet) |

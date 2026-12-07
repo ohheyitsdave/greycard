@@ -785,3 +785,4 @@ in its section; the roadmap and the changelog only point at it.
 - [§771. A share's bare mount point](notes/771-a-share-s-bare-mount-point.md) (2026-11-29)
 - [§772. A pass that says what it placed, and a local disk given time](notes/772-a-pass-that-says-what-it-placed.md) (2026-11-29)
 - [§773. Text on the pixel grid](notes/773-text-on-the-pixel-grid.md) (2026-11-29)
+- [§774. The Studio themes and their tokens](notes/774-the-studio-themes-and-their-tokens.md) (2026-12-03)

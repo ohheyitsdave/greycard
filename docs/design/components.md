@@ -1,0 +1,174 @@
+# Components
+
+The Studio themes' components. Live previews are in the design system artifact; values are the tokens of `tokens.json`.
+
+## Toolbar
+
+The title bar and toolbar in one: window buttons, view, title and the window-wide actions in a 52 px bar.
+
+**Left to right**, gaps of `inset-toolbar` (14 px):
+1. Window buttons, on the Mac only (macOS draws them, on the bar's middle line); on Windows and Linux the toolbar sits under the system's title bar
+2. Sidebar on/off: icon button `toolbar-button`
+3. Library / Loupe: segmented control at window size
+4. Title, centred: in the Library the folder name (`headline`) with its path below (`caption`); in the Loupe the file name (`headline`), the folder after it in `text-tertiary` regular, exposure and camera below (`caption`)
+5. Undo, Redo: icon buttons, `space-0` apart
+6. Fit ▾ (Library: Import ▾): grey `control` button
+7. Export…: the window's one primary button
+
+**Rules**
+- Only actions for the whole window; what concerns one card belongs in the card.
+- Exactly one primary button.
+- Ground `toolbar`, a `line` hairline below.
+
+Code: `app.slint`, height `Theme.toolbar-height`; the window buttons in `panel/traffic_lights.rs`.
+
+## Button
+
+Buttons at one height (`control-height`, 24 px) and three weights: primary, grey, plain; plus the link.
+
+| Kind | When | Looks |
+|---|---|---|
+| Primary | The one main action of a window or sheet (Export…) | `accent`, text `on-accent` `body-medium` |
+| Grey | An action with a menu, or a secondary one (Fit ▾, Auto ▾, Import ▾) | `control`, hover `control-hover` |
+| Plain (icon) | Tools: Undo, Redo, dropper, sidebar | no ground, icon `text-secondary`; hover `control-hover` |
+| Link | A card's one quick action (Auto), or a way on (Fit this camera's look…) | `accent-text`, `callout-medium` |
+
+**Rules**
+- Button text is `body` (13 px), never 11 px.
+- Disabled is 40 % opacity and keeps its place.
+- Plain icon buttons are 30 × 28 in the toolbar, 24 × 24 elsewhere.
+
+Code: `PanelButton` in `controls.slint` (`flat`, `segment`).
+
+## Segmented
+
+A segmented control chooses between equal options, exactly one of which holds; none of them is "off".
+
+Two sizes:
+- **Window** (Library / Loupe, Cull/Develop/Crop/Masks/Retouch): options `control-height` 24 px, text `body-medium` 13 px.
+- **In a card** (Display curve, Parametric/Point, scopes): options `segment-height` 22 px, text `callout` 12 px. Each option has at least 10 px either side of its words.
+
+Both: inner margin `space-0`, outer corners `radius-group`, options `radius-md`, every option `medium`. The control is 26 px (card) or 28 px (window) tall.
+
+The chosen option lies on `segment-on` with the `lift` shadow, text `text`; the others `text-secondary`.
+
+**Not for** on/off (use a checkbox) or more than five options (use a menu). Exception: the Settings sheet's theme row has six options and writes them at 11 px until it becomes a menu.
+
+Code: `Segmented` in `controls.slint` (`large` for the window size); the chosen option `Theme.seg-on`.
+
+## TextTabs
+
+Words as tabs, for a second level of choice inside a card when a segmented control already sits above.
+
+Example: Curves has Parametric/Point as a segmented control and below it the channels RGB, Red, Green … as text tabs. Two segmented controls stacked would be too heavy.
+
+- Text `callout` 12 px, not chosen `text-secondary`
+- Chosen `accent-text`, semibold, a 2 px `accent` line below
+- Gap `space-4` 16 px
+- A `Reset` link at the row's end resets the chosen tab only (in Curves, the channel)
+
+Code: `TextTabs` in `controls.slint`.
+
+## Checkbox
+
+The checkbox turns an option within a card or list on and off (As shot, Subfolders, the camera profile's options).
+
+- Box `checkbox` 14 px, `radius-sm`, 1.5 px border `text-tertiary`
+- Checked: `accent` with a white check
+- Box before the words, `space-2` apart; words `body` in `text`
+- Disabled: 45 % opacity
+
+Whole sections are switched by the status dot in the card heading, not by a checkbox. Switches appear only in the Settings sheet.
+
+Code: `Toggle` and `Switch` in `controls.slint` draw this checkbox under Studio; `Toggle { as-switch: true }` keeps the switch.
+
+## StatusDot
+
+The status dot before a card title says whether the section is edited, and a click on it switches the section on and off.
+
+| State | Looks |
+|---|---|
+| Untouched | empty ring `text-tertiary` |
+| Edited and on | `accent` with a white check |
+| Edited, but off | `accent` ring; title `text-tertiary`, body at 45 % |
+
+It shows on folded cards too. A click on the dot switches; a click elsewhere on the heading folds.
+
+Code: the card heading in `Section` (`controls.slint`).
+
+## Card
+
+The inspector card holds one develop step: a heading with status dot, title and chevron, its sliders below.
+
+**Measures**
+- Ground `card`, corners `radius-lg` 10 px, no border, no shadow
+- Inner margin left/right `space-3`, bottom `space-3`
+- Heading `card-header` 36 px: dot, title (`headline`), link, reset, chevron `icon-small` in `text-tertiary`
+- Gap between cards `inset-panel` 10 px
+
+**Heading**
+- Chevron at the right: folded (›) or open (⌄)
+- A link (Auto) for the card's one quick action
+- Reset only while the card is edited, then always shown: `text-tertiary` at rest, `text` under the pointer. It resets the whole section.
+
+**Foot**: a setting of the view rather than the picture (Display curve) stands under a `line` hairline, on one row with its label.
+
+**Not in the card**: second reset buttons below that do what the heading's does. A reset of only a part (Curves' chosen channel) is a `Reset` link at the end of the row it belongs to.
+
+Code: `Section` in `controls.slint`, ground `Theme.section-card`.
+
+## Slider
+
+A slider row: label, track, value. Blue shows what has changed.
+
+**Measures**: row `slider-row`; columns 82 px · the rest · 60 px, 10 px apart; track `track-height` 4 px; knob `knob-size` 14 px, white with `lift`.
+
+**Text**: label `body` in `text-secondary`; value `callout` with tabular figures, `text-tertiary` at the default, `text` once moved. Values keep one format per card (EV to two places, contrast `1.00`, tint signed to three places).
+
+**Fill**: at the default the track is grey. Moved, `accent` runs from the default to the value: from the middle for exposure and highlights, from the left edge for a strength from 0, on the track's own scale (a logarithmic one too). A 2 × 8 px tick in `text-tertiary` marks a default that is not at an end.
+
+**Tinted tracks** (temperature, tint, saturation) show their gradient instead of a fill, and no tick.
+
+Code: `EditSlider` in `controls.slint`.
+
+## Sidebar
+
+The left sidebar arranges sources and history in flat groups with one heading, one row and at most one blue row.
+
+**Structure**
+- Library: Open folder…, then the folder name (`headline`) with "in Lightroom ⌄" (`caption`), whose menu chooses and manages the roots; then Folders, Collections, Export queue. No Roots group (it stays only while no folder was ever opened). Metadata belongs in a right-hand info panel (not built yet).
+- Loupe: Navigator, Folders (folded, the open folder named in its heading), Presets, Snapshots, History.
+- At the foot Settings, Help, Report as icon buttons under a hairline.
+
+**Group heading** (`sidebar-head`, 30 px)
+- Name `caption-strong` in `text-tertiary`, on the rows' left edge (`space-2`)
+- At the right at most one extra: a count (`caption`), a checkbox (Subfolders), action icons, or a link at 11 px
+- Chevron `icon-small` in `text-tertiary`: always for a folded group (›), only under the pointer for an open one (⌄). A click on the heading folds.
+
+**Rows**
+- `list-row` 28 px, `radius-md`, inner margin `space-2`, text `body` in `text`; count at the right `caption` in `text-tertiary`, tabular figures
+- Hover `control-hover`; a row's actions (the bin) appear only then
+- Chosen `accent` with `on-accent`, count `on-accent-muted`. At most one chosen row in the sidebar: what the window shows (Library: the open folder; Loupe: the current history step)
+- Folder tree: 16 px deeper per level (`icon-small` + `space-1`), a triangle before; the open folder always marked
+
+**Actions**: no full-width grey buttons. A "+" in the heading adds (collection, preset, snapshot), a "…" opens a menu (import, sync). Icon buttons 20 px, icon `icon-small` in `text-tertiary`, `text` on `control-hover` under the pointer.
+
+**Empty**: one line in `caption`, `text-tertiary` ("None yet."), no explanations.
+
+**Hairline** `line` only where the subject changes: in the Library after Folders, in the Loupe after Navigator and Folders.
+
+Ground `sidebar`, inner margin 12 px at the top, `inset-panel` elsewhere.
+
+Code: `presets.slint`, `history.slint`, `collections.slint`, `folders.slint`, `roots.slint`, `recent.slint`; headings in `Section` (`flat`, `add-words`, `more-words`, `flat-note`) and `HeadIcon` in `controls.slint`.
+
+## Tile
+
+A grid tile shows a photo on a plate with its file name below.
+
+- Plate `plate`, `radius-group` 8 px; the photo fitted inside (portrait or landscape), 2 px corners
+- Chosen: a 2 px `accent` ring around the plate, not the photo; name `accent-text`
+- Name `caption`, centred, `text-secondary`
+- All tiles of a row the same size; 4:3 under Studio; the grid starts on the heading's left edge
+- In the filmstrip a name too long is cut at its start ("…9071464.ORF"), where camera names differ
+
+Code: `panel/grid.slint` and `panel/strip.slint`; placement `cells::place_aspect` in Rust.

@@ -20,6 +20,20 @@
 - Working space is linear Rec.2020 (`color::WORKING_SPACE`); white balance is
   applied as gains in camera space before the matrix.
 
+## The Studio themes
+- The design system is `docs/design/` (values in `tokens.json`); the
+  claude.ai page of it is updated from there, never the other way.
+- Sites under a Studio theme (`Theme.mac`) name tokens of
+  `ui/theme.slint`, never a number or a colour; strokes up to 2 px
+  aside. `tests/studio_tokens.rs` holds this, and
+  `tests/design_tokens.rs` holds `theme.slint` to `tokens.json` (§774).
+- A value the design system lacks goes into it first, then into
+  `theme.slint`, then to its site.
+- A visible change is looked at in Studio and Studio Light, and
+  Charcoal stays as it was.
+- A new screen or a changed layout is drawn on the design canvas and
+  agreed before it is built.
+
 ## Before finishing a change
 - `cargo test`, `cargo clippy --all-targets`, `cargo fmt`. All three clean.
 - Every pipeline op gets a CPU reference with a test. GPU implementations are
