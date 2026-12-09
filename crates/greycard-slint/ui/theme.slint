@@ -106,9 +106,13 @@ export global LabelColumn {
     out property <length> least: Theme.mac ? 90px : 68px;
     out property <length> most: 116px;
     out property <length> masks-least: 100px;
+    // The width from which a wider panel widens the column too: under
+    // Studio the panel's default, so its tracks keep the room the
+    // larger labels took (as long as master's within a few px).
+    property <length> grows-from: Theme.mac ? 334px : 320px;
     out property <length> width: max(
         masks ? masks-least : 0px,
-        clamp(least + panel-width - 320px, least, most));
+        clamp(least + panel-width - grows-from, least, most));
 }
 
 // How many of a list's names a menu shows. Slint's menus (1.19)
@@ -462,7 +466,7 @@ export global Theme {
     // What encloses several things: a segmented row, a grid tile, a scope.
     out property <length> radius-group: 8px;
     // The side panels' inset and the gap between two cards.
-    out property <length> inset-panel: 10px;
+    out property <length> inset-panel: 8px;
     // The toolbar's inset and the gap between its groups.
     out property <length> inset-toolbar: 14px;
     out property <length> card-header: 36px;
@@ -481,13 +485,18 @@ export global Theme {
     out property <length> status-dot: 16px;
     out property <length> knob-size: 14px;
     out property <length> track-height: 4px;
-    out property <length> scope-height: 144px;
+    out property <length> scope-height: 128px;
     out property <length> icon-small: 12px;
     // A check in a checkbox, a menu's chevron.
     out property <length> icon-xs: 10px;
     // The grid's status bar under Studio, and the tile-size slider in it.
     out property <length> status-bar: 34px;
     out property <length> size-slider: 120px;
+    // The click targets of a list (as Charcoal's lists have them): a
+    // row's mark or action (a preset's star, its bin), and an icon
+    // button (a heading's + and …, the snapshots' icons).
+    out property <length> row-action: 22px;
+    out property <length> icon-button: 24px;
     // A left-pane heading's row: every group's, open or folded.
     out property <length> sidebar-head: 30px;
 

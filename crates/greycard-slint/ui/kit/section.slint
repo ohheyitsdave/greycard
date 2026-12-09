@@ -15,15 +15,15 @@ component HeadIcon inherits Rectangle {
     in property <image> icon;
     in property <string> words;
     callback clicked();
-    width: 20px;
+    width: Theme.icon-button;
     accessible-role: button;
     accessible-label: root.words;
     accessible-action-default => { root.clicked(); }
     Rectangle {
         x: 0;
         y: (parent.height - self.height) / 2;
-        width: 20px;
-        height: 20px;
+        width: Theme.icon-button;
+        height: Theme.icon-button;
         border-radius: Theme.radius-sm;
         background: ta.pressed ? Theme.control-pressed : ta.has-hover ? Theme.control-hover : transparent;
         Image {
@@ -344,10 +344,10 @@ export component Section inherits VerticalLayout {
             // so every group's heading keeps one rhythm.
             padding-top: Theme.mac && root.flat ? 0px : Theme.space-2;
             padding-bottom: Theme.mac && root.flat ? 0px : Theme.space-2;
-            padding-left: Theme.mac ? (root.flat ? Theme.space-2 : Theme.space-3) : 0px;
+            padding-left: Theme.mac ? Theme.space-2 : 0px;
             // A flat heading's right margin is the spacing before its
             // last item, the row's height (below).
-            padding-right: Theme.mac ? (root.flat ? 0px : Theme.space-3) : Theme.space-1;
+            padding-right: Theme.mac ? (root.flat ? 0px : Theme.space-2) : Theme.space-1;
             Rectangle {
                 horizontal-stretch: 1;
                 HorizontalLayout {
@@ -652,9 +652,9 @@ export component Section inherits VerticalLayout {
             // letters.
             padding: Theme.mac && root.flat ? 2px : Theme.space-2;
             padding-top: Theme.mac && root.flat ? 2px : Theme.mac ? 0px : Theme.space-2;
-            padding-bottom: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-3 : Theme.space-2;
-            padding-left: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-3) : Theme.space-2 - 2px;
-            padding-right: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-3) : Theme.space-2 - 2px;
+            padding-bottom: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-2 : Theme.space-2;
+            padding-left: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-2) : Theme.space-2 - 2px;
+            padding-right: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-2) : Theme.space-2 - 2px;
             x: parent.shut >= 1 ? -100000px : 0;
             y: 0;
             width: 100%;

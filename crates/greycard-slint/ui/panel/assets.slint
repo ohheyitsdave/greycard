@@ -4,7 +4,7 @@
 
 import { Theme } from "../theme.slint";
 import { LookRow, ProfileRow } from "../structs.slint";
-import { Section, EditSlider, Steps, PanelButton, ScrollPane, Toggle } from "../controls.slint";
+import { Section, EditSlider, Steps, PanelButton, ScrollPane, Toggle, TipArea } from "../controls.slint";
 
 export component CameraSection inherits Section {
     in-out property <bool> collapsed-camera;
@@ -213,11 +213,14 @@ export component CameraSection inherits Section {
             font-weight: Theme.weight-medium;
             vertical-alignment: center;
             horizontal-stretch: 1;
-            folder-touch := TouchArea {
+            // The whole note at the pointer after a rest: what goes in the
+            // folder, and where it is.
+            folder-touch := TipArea {
+                words: root.camera-profile-note;
                 mouse-cursor: MouseCursor.pointer;
                 accessible-role: button;
                 accessible-label: folder-link.text;
-                accessible-description: root.camera-profile-folder;
+                accessible-description: root.camera-profile-note;
                 accessible-action-default => { root.camera-profile-folder-opened(); }
                 clicked => { root.camera-profile-folder-opened(); }
             }

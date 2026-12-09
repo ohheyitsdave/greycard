@@ -18,7 +18,7 @@ component SnapshotIcon inherits Rectangle {
     /// rested on the icon for a moment (`TipArea`). The label stays
     /// the screen reader's, with the name in it.
     in property <string> words;
-    width: Theme.control-height - 4px;
+    width: Theme.mac ? Theme.icon-button : Theme.control-height - 4px;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }

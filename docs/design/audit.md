@@ -11,6 +11,7 @@ Where the code still differs from the system, as of 7 December 2026. The Studio 
 - **Sheets** (Settings, Export, Import, Lightroom, Match and the small dialogs) as `Sheet`: titles `title`, text 13 px, notes and file lists 11 px, the Settings sheet's headings in sentence case and its categories as a sidebar's list. Layouts unchanged.
 - **Inspector lists** (Look, Camera profile): no ground of their own in the card, the chosen row a check and its words rather than a fill.
 - **Folder tree**: half the sidebar's height at most; the open folder's row scrolled to, as before (§693).
+- **Room as in Charcoal**: a slider's track 152 px against 160 at the default panel, the first card where Charcoal's first section starts, a list's star and bin 22 px and icon buttons 24 px (D18).
 - **Components** as specified: segmented controls, cards, status dots, checkboxes, sliders, sidebar headings, the toolbar.
 
 ## Open

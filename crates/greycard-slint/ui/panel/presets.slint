@@ -267,7 +267,7 @@ export component PresetsSection inherits Section {
                         // Under Studio the bin before the star, the star
                         // last, in the column the folders' counts end in.
                         if Theme.mac: Rectangle {
-                            width: Theme.icon;
+                            width: Theme.row-action;
                             accessible-role: button;
                             accessible-label: @tr("Remove {}", row.text);
                             accessible-action-default => { root.confirm-remove = row.index; }
@@ -293,7 +293,7 @@ export component PresetsSection inherits Section {
                         // under the pointer otherwise, and a click
                         // either way.
                         favorite-star := Rectangle {
-                            width: Theme.mac ? Theme.icon : Theme.control-height - 6px;
+                            width: Theme.mac ? Theme.row-action : Theme.control-height - 6px;
                             accessible-role: button;
                             accessible-label: row.favorite ? PresetWords.remove-favorite : PresetWords.add-favorite;
                             // Its key, for automation: the preset's place

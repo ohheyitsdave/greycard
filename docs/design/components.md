@@ -108,9 +108,9 @@ The inspector card holds one develop step: a heading with status dot, title and 
 
 **Measures**
 - Ground `card`, corners `radius-lg` 10 px, no border, no shadow
-- Inner margin left/right `space-3`, bottom `space-3`
+- Inner margin left/right `space-2`, bottom `space-2`: with `inset-panel` round it, a card's rows are as wide as Charcoal's (about 300 px in a 334 px panel)
 - Heading `card-header` 36 px: dot, title (`headline`), link, reset, chevron `icon-small` in `text-tertiary`
-- Gap between cards `inset-panel` 10 px
+- Gap between cards `inset-panel` 8 px
 - The inspector: `inset-panel` round the scope, the tabs and the cards alike, one edge down the panel; `inset-panel` between the scope and the tabs, and the tabs and the first card; the scroll bar over the right margin
 
 **Heading**
@@ -130,7 +130,7 @@ Code: `Section` in `controls.slint`, ground `Theme.section-card`.
 
 A slider row: label, track, value. Blue shows what has changed.
 
-**Measures**: row `slider-row`; columns 82 px · the rest · 60 px, 10 px apart; track `track-height` 4 px; knob `knob-size` 14 px, white with `lift`.
+**Measures**: row `slider-row`; columns label (`LabelColumn`, 90 px at the default panel, wider with a wider one) · the track · value 60 px, 8 px apart. The track stays within a few px of Charcoal's (152 against 160 px at the default panel): a short track makes fine adjustments twitchy; track `track-height` 4 px; knob `knob-size` 14 px, white with `lift`.
 
 **Text**: label `body` in `text-secondary`; value `callout` with tabular figures, `text-tertiary` at the default, `text` once moved. Values keep one format per card (EV to two places, contrast `1.00`, tint signed to three places).
 
@@ -160,10 +160,10 @@ The left sidebar arranges sources and history in flat groups with one heading, o
 - Chosen `accent` with `on-accent`, count `on-accent-muted`. At most one chosen row in the sidebar: what the window shows (Library: the open folder; Loupe: the current history step)
 - Folder tree: 16 px deeper per level (`icon-small` + `space-1`), a triangle before; the open folder always marked
 - Groups in a list (Presets: Favorites and the user's groups) are its tree, as the folders' years are: the triangle first (`icon-small`), the group's name in the rows' own `body` and colour, never a heading's; its presets one step in (`icon-small` + `space-1`), a preset in no group where a group's name is
-- A row's marks at the end (a favorite's star, a count) end in one column; a row's action (the bin) comes before them, only under the pointer
+- A row's marks at the end (a favorite's star, a count) end in one column; a row's action (the bin) comes before them, only under the pointer. Star and bin each `row-action` 22 px wide, as Charcoal's: the click targets do not shrink
 - The rows, a chosen row's fill too, end short of the scroll bar: the list keeps its band clear
 
-**Actions**: no full-width grey buttons. A "+" in the heading adds (collection, preset, snapshot), a "…" opens a menu (import, sync). Icon buttons 20 px, icon `icon-small` in `text-tertiary`, `text` on `control-hover` under the pointer.
+**Actions**: no full-width grey buttons. A "+" in the heading adds (collection, preset, snapshot), a "…" opens a menu (import, sync). Icon buttons `icon-button` 24 px, icon `icon-small` in `text-tertiary`, `text` on `control-hover` under the pointer.
 
 **Empty**: one line in `caption`, `text-tertiary` ("None yet."), no explanations.
 

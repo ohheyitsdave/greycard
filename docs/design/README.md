@@ -15,7 +15,8 @@ The design system of greycard's two Studio themes, **Studio** (dark) and **Studi
 5. **Every function has a visible way in.** Hover may tidy up (a delete icon in a row), but is never the only way to a function.
 6. **One primary button per window or sheet.**
 7. **Light and dark are built alike.** Only colours change, never sizes or structure.
-8. **No free values.** A size or colour the system lacks goes into the system first, then into the code.
+8. **The picture and the controls keep their room.** A slider's track and a list's click targets are as large as in Charcoal, and the inspector's head no taller, so a 768 px laptop loses nothing to the theme.
+9. **No free values.** A size or colour the system lacks goes into the system first, then into the code.
 
 ## Type
 
@@ -47,7 +48,7 @@ Three text levels on five surfaces, one accent.
 
 ## Spacing
 
-The 4 px grid of `theme.slint` (`space-1` 4 to `space-5` 24) plus two named insets from the design: `inset-panel` 10 px for the side panels and between cards, `inset-toolbar` 14 px in the toolbar. `space-0` 2 px only as a segmented control's inner margin.
+The 4 px grid of `theme.slint` (`space-1` 4 to `space-5` 24) plus two named insets from the design: `inset-panel` 8 px for the side panels and between cards, `inset-toolbar` 14 px in the toolbar. `space-0` 2 px only as a segmented control's inner margin.
 
 ## Radii
 
@@ -55,7 +56,7 @@ The 4 px grid of `theme.slint` (`space-1` 4 to `space-5` 24) plus two named inse
 
 ## Sizes
 
-Toolbar 52 · toolbar icon button 28 · button, field, segment option 24 · segment option in a card 22 · list row 28 · sidebar heading 30 · card heading 36 · slider row 32 · checkbox and slider knob 14 · status dot 16 · track 4. All are tokens under **Size**.
+Toolbar 52 · toolbar icon button 28 · button, field, segment option 24 · segment option in a card 22 · list row 28 · sidebar heading 30 · card heading 36 · slider row 32 · checkbox and slider knob 14 · status dot 16 · track 4 · scope 128 · click targets: a row's star or bin 22, an icon button 24. All are tokens under **Size**.
 
 ## Icons
 
