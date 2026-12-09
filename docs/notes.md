@@ -839,3 +839,4 @@ in its section; the roadmap and the changelog only point at it.
 - [§825. HEIC and HEIF through the system's decoder](notes/825-heic-and-heif-through-the-systems-decoder.md) (2026-12-06)
 - [§826. The generative remove on a Mac's unified memory](notes/826-the-generative-remove-on-a-macs-unified-memory.md) (2026-12-06)
 - [§835. The Studio themes and their tokens](notes/835-the-studio-themes-and-their-tokens.md) (2026-12-03)
+- [§836. Native menus under a UI scale](notes/836-native-menus-under-a-ui-scale.md) (2026-12-08)

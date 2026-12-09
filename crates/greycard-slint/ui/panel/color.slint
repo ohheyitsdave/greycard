@@ -2,7 +2,7 @@
 // white, the grading wheels and the tint.
 
 import { Theme } from "../theme.slint";
-import { Section, EditSlider, Steps, Toggle, PanelButton, Segmented, CurveEditor, Swatches } from "../controls.slint";
+import { Section, EditSlider, Steps, Toggle, PanelButton, Segmented, CurveEditor, Swatches, NativeMenu } from "../controls.slint";
 import { WheelPoint, WheelGuide } from "../structs.slint";
 
 // The mixer's eight bands, red round to magenta, in words: what a
@@ -104,7 +104,7 @@ export component WhiteBalanceSection inherits Section {
             clicked => { root.wb-auto(); }
             menu(x, y) => {
                 root.menu-opening();
-                mac-presets.show({ x: x, y: y });
+                mac-presets.show({ x: NativeMenu.at(mac-presets.absolute-position.x, x), y: NativeMenu.at(mac-presets.absolute-position.y, y) });
             }
             property <bool> want: root.presets-shown;
             changed want => {
@@ -112,11 +112,15 @@ export component WhiteBalanceSection inherits Section {
                     root.presets-shown = false;
                     if (self.has-menu && self.enabled) {
                         root.menu-opening();
-                        mac-presets.show({ x: self.width - self.chevron-w, y: self.height });
+                        mac-presets.show({ x: NativeMenu.at(mac-presets.absolute-position.x, self.width - self.chevron-w), y: NativeMenu.at(mac-presets.absolute-position.y, self.height) });
                     }
                 }
             }
             mac-presets := ContextMenuArea {
+                // At the button's corner, where the menu's place is measured
+                // from; a child with no place of its own sits at its middle.
+                x: 0;
+                y: 0;
                 width: 0px;
                 height: 0px;
                 enabled: false;
@@ -278,7 +282,7 @@ export component WhiteBalanceSection inherits Section {
             clicked => { root.wb-auto(); }
             menu(x, y) => {
                 root.menu-opening();
-                presets.show({ x: x, y: y });
+                presets.show({ x: NativeMenu.at(presets.absolute-position.x, x), y: NativeMenu.at(presets.absolute-position.y, y) });
             }
             // Raised from Rust, for a snapshot of the menu open.
             property <bool> want: root.presets-shown;
@@ -287,11 +291,15 @@ export component WhiteBalanceSection inherits Section {
                     root.presets-shown = false;
                     if (self.has-menu && self.enabled) {
                         root.menu-opening();
-                        presets.show({ x: self.width - self.chevron-w, y: self.height });
+                        presets.show({ x: NativeMenu.at(presets.absolute-position.x, self.width - self.chevron-w), y: NativeMenu.at(presets.absolute-position.y, self.height) });
                     }
                 }
             }
             presets := ContextMenuArea {
+                // At the button's corner, where the menu's place is measured
+                // from; a child with no place of its own sits at its middle.
+                x: 0;
+                y: 0;
                 width: 0px;
                 height: 0px;
                 enabled: false;

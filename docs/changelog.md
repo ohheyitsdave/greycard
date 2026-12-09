@@ -40,6 +40,14 @@ design note behind it.
   and the filmstrip lies between them, under the picture.
   ([§835](https://github.com/jessolmstead/greycard/blob/master/docs/notes/835-the-studio-themes-and-their-tokens.md))
 
+### Fixes
+
+- A menu opened from a button (Fit, Import…, Help, Sort, and others) opens
+  under the button's corner, not half the button's width to the right; and
+  on a Mac and on Windows, where it was asked for under a UI scale other
+  than 100 %, where at 90 % the Fit menu opened past the window's right edge
+  ([§836](https://github.com/jessolmstead/greycard/blob/master/docs/notes/836-native-menus-under-a-ui-scale.md)).
+
 ## 0.14.0, 2026-12-06
 
 The develop moves further onto the graphics card: the profiled denoise,

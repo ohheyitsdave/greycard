@@ -11,7 +11,7 @@
 // moves it into a group or out; one on a group's header renames it.
 
 import { Theme, MenuFit } from "../theme.slint";
-import { Tips, TipArea, Section, PanelButton, ScrollPane } from "../controls.slint";
+import { Tips, TipArea, Section, PanelButton, ScrollPane, NativeMenu } from "../controls.slint";
 import { PresetRow } from "../structs.slint";
 
 // The list's new words, in one place for their review. The group
@@ -94,7 +94,7 @@ export component PresetsSection inherits Section {
     add-words: Theme.mac ? @tr("Save preset") : "";
     added => { if (root.selected >= 0) { root.preset-save-open(); } }
     more-words: Theme.mac ? @tr("More") : "";
-    more(x, y) => { more-menu.show({ x: x - root.absolute-position.x, y: y - root.absolute-position.y }); }
+    more(x, y) => { more-menu.show({ x: NativeMenu.at(more-menu.absolute-position.x, x - root.absolute-position.x), y: NativeMenu.at(more-menu.absolute-position.y, y - root.absolute-position.y) }); }
     collapsed <=> root.collapsed-presets;
     shares: true;
     body-spacing: Theme.space-1;
@@ -198,8 +198,8 @@ export component PresetsSection inherits Section {
                                 root.menu-favorite = row.favorite;
                                 root.menu-header = row.header;
                                 menu.show({
-                                    x: self.absolute-position.x + self.mouse-x - box.absolute-position.x,
-                                    y: self.absolute-position.y + self.mouse-y - box.absolute-position.y,
+                                    x: NativeMenu.at(menu.absolute-position.x, self.absolute-position.x + self.mouse-x - box.absolute-position.x),
+                                    y: NativeMenu.at(menu.absolute-position.y, self.absolute-position.y + self.mouse-y - box.absolute-position.y),
                                 });
                             }
                         }

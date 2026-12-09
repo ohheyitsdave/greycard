@@ -4,7 +4,7 @@
 
 import { Theme, MenuFit } from "../theme.slint";
 import { Thumb, ThumbCell, FilterChip, FacetRow, FacetRange, FolderTile, SortMenu, GridHead, GridPlace } from "../structs.slint";
-import { ButtonKeys, NameTip, PanelButton, ScrollBand, SizeSlider, ThumbBadges, ThumbMarks, ThumbStack, ThumbTag, TipArea, Typing } from "../controls.slint";
+import { ButtonKeys, NameTip, PanelButton, ScrollBand, SizeSlider, ThumbBadges, ThumbMarks, ThumbStack, ThumbTag, TipArea, Typing, NativeMenu } from "../controls.slint";
 import { FilterBar, HeaderRanges, SortButton } from "filter.slint";
 import { LoadingCard } from "loading.slint";
 
@@ -346,7 +346,7 @@ export component GridSheet inherits Rectangle {
     function open-tile-menu(i: int, x: length, y: length) {
         root.focus-keys();
         root.menu-tile = i;
-        tile-menu.show({ x: x - tile-menu.absolute-position.x, y: y - tile-menu.absolute-position.y });
+        tile-menu.show({ x: NativeMenu.at(tile-menu.absolute-position.x, x - tile-menu.absolute-position.x), y: NativeMenu.at(tile-menu.absolute-position.y, y - tile-menu.absolute-position.y) });
     }
     callback grid-wheel(length, bool);
     callback grid-relay();
@@ -635,12 +635,16 @@ export component GridSheet inherits Rectangle {
                         clicked => {
                             root.focus-keys();
                             if (root.archive-choices.length > 1) {
-                                archive-menu.show({ x: 0, y: self.height });
+                                archive-menu.show({ x: NativeMenu.at(archive-menu.absolute-position.x, 0), y: NativeMenu.at(archive-menu.absolute-position.y, self.height) });
                             } else {
                                 root.archive-pressed(0);
                             }
                         }
                         archive-menu := ContextMenuArea {
+                            // At the button's corner, where the menu's place is measured
+                            // from; a child with no place of its own sits at its middle.
+                            x: 0;
+                            y: 0;
                             width: 0px;
                             height: 0px;
                             enabled: false;
@@ -672,9 +676,13 @@ export component GridSheet inherits Rectangle {
                         icon: @image-url("../icons/folder-open.svg");
                         clicked => {
                             root.focus-keys();
-                            rejects-menu.show({ x: 0, y: self.height });
+                            rejects-menu.show({ x: NativeMenu.at(rejects-menu.absolute-position.x, 0), y: NativeMenu.at(rejects-menu.absolute-position.y, self.height) });
                         }
                         rejects-menu := ContextMenuArea {
+                            // At the button's corner, where the menu's place is measured
+                            // from; a child with no place of its own sits at its middle.
+                            x: 0;
+                            y: 0;
                             width: 0px;
                             height: 0px;
                             enabled: false;

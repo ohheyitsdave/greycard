@@ -4,6 +4,21 @@
 
 import { Theme, ScrollBars, LabelColumn } from "theme.slint";
 
+/// Where to ask a native menu for, so it opens at `at` from its menu
+/// area at `abs` in the window. Muda's menus (macOS, Windows) read the
+/// window's logical pixels as the system's points, where one of ours is
+/// the UI scale's share of one (§377): under a UI scale other than 100
+/// a menu far from the window's corner opens off where it was asked,
+/// below 100 out past the window's right. The ask, in points. Linux's
+/// menus are Slint's own, in our pixels.
+export global NativeMenu {
+    in-out property <int> ui-scale: 100;
+    public pure function at(abs: length, at: length) -> length {
+        return Platform.os == OperatingSystemType.linux || self.ui-scale <= 0 ? at
+            : (abs + at) * self.ui-scale / 100 - abs;
+    }
+}
+
 // The window's one hover text, written by whatever has rested under the
 // pointer (a `TipArea`) and drawn by the window over everything: it
 // watches `serial`, which moves on every show and every hide, so the

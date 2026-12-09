@@ -10,7 +10,7 @@ import { Theme, ScrollBars, LabelColumn, MenuFit } from "theme.slint";
 // The theme's name, the label column, and the menus' fit are read on
 // the Rust side's tests.
 export { Theme, ScrollBars, LabelColumn, MenuFit } from "theme.slint";
-import { Tips, EdgeArrow, PanelButton, Segmented, Typing, SliderKeys, ButtonKeys, Folds, ScrollPane, DragEdge, HeldKeys, SectionStack, SectionSlot, SectionDrag } from "controls.slint";
+import { Tips, EdgeArrow, PanelButton, Segmented, Typing, SliderKeys, ButtonKeys, Folds, ScrollPane, DragEdge, HeldKeys, SectionStack, SectionSlot, SectionDrag, NativeMenu } from "controls.slint";
 // The typed numbers are read on the Rust side (`entry.rs`).
 export { Typing, TypedNumber, SliderKeys, ButtonKeys } from "controls.slint";
 import { CacheLine, GridHead, GridPlace, StripPlace, StripSpan, LightroomRoot, ReportLine, Pt, ScopeMark, WheelPoint, WheelGuide, Thumb, ThumbCell, MaskBox, MaskPick, PersonBox, CompareTile, FilterChip, FacetRow, FacetRange, FacetChip, RootChip, CollectionChip, CollectionChoice, CollectionHeld, SortMenu, RecentFolder, FolderRow, FolderTile, HistoryRow, SectionResets, LookRow, ProfileRow, MatchGroup, CarryRow, PresetRow, KeyRow, BindRow, ModelLine, KeywordChip, FrameTexts, FrameMarks, QueueRow, Panes, TabPanes } from "structs.slint";
@@ -3103,6 +3103,8 @@ export component App inherits Window {
     in-out property <string> ui-scale: "100";
     in-out property <int> ui-scale-percent: 100;
     in property <int> ui-scale-started: 100;
+    // The native menus' scale, as the window started at (`NativeMenu`).
+    changed ui-scale-started => { NativeMenu.ui-scale = self.ui-scale-started; }
     in property <bool> ui-scale-by-hand: false;
     callback ui-scale-changed();
     // The Settings sheet's theme row: the palette by name (`Theme`),
@@ -3412,6 +3414,7 @@ export component App inherits Window {
         MenuFit.window-height = root.height;
     }
     init => {
+        NativeMenu.ui-scale = root.ui-scale-started;
         root.ceilings();
         LabelColumn.panel-width = root.right-w;
         LabelColumn.masks = root.shown-tab == "Masks";
@@ -4442,17 +4445,27 @@ export component App inherits Window {
                     clicked => { root.reset-view(); }
                     menu(x, y) => {
                         keys.focus();
-                        bar-zoom-menu.show({ x: x, y: y });
+                        bar-zoom-menu.show({
+                            x: NativeMenu.at(bar-zoom-menu.absolute-position.x, x),
+                            y: NativeMenu.at(bar-zoom-menu.absolute-position.y, y),
+                        });
                     }
                     property <bool> asked: root.zoom-menu-shown && Theme.mac;
                     changed asked => {
                         if (self.asked) {
                             root.zoom-menu-shown = false;
                             keys.focus();
-                            bar-zoom-menu.show({ x: self.width - self.chevron-w, y: self.height });
+                            bar-zoom-menu.show({
+                                x: NativeMenu.at(bar-zoom-menu.absolute-position.x, self.width - self.chevron-w),
+                                y: NativeMenu.at(bar-zoom-menu.absolute-position.y, self.height),
+                            });
                         }
                     }
                     bar-zoom-menu := ContextMenuArea {
+                        // At the button's corner, where the menu's place is measured
+                        // from; a child with no place of its own sits at its middle.
+                        x: 0;
+                        y: 0;
                         width: 0px;
                         height: 0px;
                         enabled: false;
@@ -4492,10 +4505,14 @@ export component App inherits Window {
                         if (root.import-running) {
                             root.import-stop();
                         } else {
-                            bar-import-menu.show({ x: 0, y: self.height });
+                            bar-import-menu.show({ x: NativeMenu.at(bar-import-menu.absolute-position.x, 0), y: NativeMenu.at(bar-import-menu.absolute-position.y, self.height) });
                         }
                     }
                     bar-import-menu := ContextMenuArea {
+                        // At the button's corner, where the menu's place is measured
+                        // from; a child with no place of its own sits at its middle.
+                        x: 0;
+                        y: 0;
                         width: 0px;
                         height: 0px;
                         enabled: false;
@@ -6012,17 +6029,21 @@ export component App inherits Window {
                     // closes.
                     menu(x, y) => {
                         keys.focus();
-                        zoom-menu.show({ x: x, y: y });
+                        zoom-menu.show({ x: NativeMenu.at(zoom-menu.absolute-position.x, x), y: NativeMenu.at(zoom-menu.absolute-position.y, y) });
                     }
                     property <bool> asked: root.zoom-menu-shown && !Theme.mac;
                     changed asked => {
                         if (self.asked) {
                             root.zoom-menu-shown = false;
                             keys.focus();
-                            zoom-menu.show({ x: self.width - self.chevron-w, y: self.height });
+                            zoom-menu.show({ x: NativeMenu.at(zoom-menu.absolute-position.x, self.width - self.chevron-w), y: NativeMenu.at(zoom-menu.absolute-position.y, self.height) });
                         }
                     }
                     zoom-menu := ContextMenuArea {
+                        // At the button's corner, where the menu's place is measured
+                        // from; a child with no place of its own sits at its middle.
+                        x: 0;
+                        y: 0;
                         width: 0px;
                         height: 0px;
                         enabled: false;
@@ -6641,10 +6662,14 @@ export component App inherits Window {
                             if (root.import-running) {
                                 root.import-stop();
                             } else {
-                                import-menu.show({ x: 0, y: self.height });
+                                import-menu.show({ x: NativeMenu.at(import-menu.absolute-position.x, 0), y: NativeMenu.at(import-menu.absolute-position.y, self.height) });
                             }
                         }
                         import-menu := ContextMenuArea {
+                            // At the button's corner, where the menu's place is measured
+                            // from; a child with no place of its own sits at its middle.
+                            x: 0;
+                            y: 0;
                             width: 0px;
                             height: 0px;
                             enabled: false;
@@ -7083,16 +7108,20 @@ export component App inherits Window {
                 accessible-label: @tr("Help menu");
                 clicked => {
                     keys.focus();
-                    help-menu.show({ x: 0, y: self.height });
+                    help-menu.show({ x: NativeMenu.at(help-menu.absolute-position.x, 0), y: NativeMenu.at(help-menu.absolute-position.y, self.height) });
                 }
                 property <bool> asked: root.help-menu-shown;
                 changed asked => {
                     if (self.asked) {
                         root.help-menu-shown = false;
-                        help-menu.show({ x: 0, y: self.height });
+                        help-menu.show({ x: NativeMenu.at(help-menu.absolute-position.x, 0), y: NativeMenu.at(help-menu.absolute-position.y, self.height) });
                     }
                 }
                 help-menu := ContextMenuArea {
+                    // At the button's corner, where the menu's place is measured
+                    // from; a child with no place of its own sits at its middle.
+                    x: 0;
+                    y: 0;
                     width: 0px;
                     height: 0px;
                     enabled: false;

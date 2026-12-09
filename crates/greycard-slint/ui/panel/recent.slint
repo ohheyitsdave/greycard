@@ -6,6 +6,7 @@
 
 import { Theme, MenuFit } from "../theme.slint";
 import { RecentFolder, RootChip } from "../structs.slint";
+import { NativeMenu } from "../controls.slint";
 
 // The name: the folder's own, the root it is under after it, and a
 // chevron for the list it opens. With nothing open and a list to
@@ -175,7 +176,7 @@ export component RecentMenu inherits Rectangle {
 
     /// Open the list at (x, y), the window's logical pixels.
     public function open(x: length, y: length) {
-        area.show({ x: x - self.absolute-position.x, y: y - self.absolute-position.y });
+        area.show({ x: NativeMenu.at(area.absolute-position.x, x - self.absolute-position.x), y: NativeMenu.at(area.absolute-position.y, y - self.absolute-position.y) });
     }
 
     area := ContextMenuArea {

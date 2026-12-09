@@ -1,5 +1,6 @@
 import { CollectionChoice, CollectionHeld } from "../structs.slint";
 import { MenuFit } from "../theme.slint";
+import { NativeMenu } from "../controls.slint";
 
 // The frame menu: what a right-click over a frame in the strip, the
 // grid or the viewport offers, on the whole selection. Slint's own
@@ -169,7 +170,7 @@ export component FrameMenu inherits Rectangle {
 
     /// Open the menu at (x, y), the window's logical pixels.
     public function open(x: length, y: length) {
-        area.show({ x: x - self.absolute-position.x, y: y - self.absolute-position.y });
+        area.show({ x: NativeMenu.at(area.absolute-position.x, x - self.absolute-position.x), y: NativeMenu.at(area.absolute-position.y, y - self.absolute-position.y) });
     }
 
     area := ContextMenuArea {

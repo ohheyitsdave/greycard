@@ -5,7 +5,7 @@
 
 import { LineEdit } from "std-widgets.slint";
 import { Theme, LabelColumn } from "../theme.slint";
-import { Tips, TipArea, Section, EditSlider, Steps, Toggle, PanelButton, Segmented, Typing, ScrollPane, ButtonKeys } from "../controls.slint";
+import { Tips, TipArea, Section, EditSlider, Steps, Toggle, PanelButton, Segmented, Typing, ScrollPane, ButtonKeys, NativeMenu } from "../controls.slint";
 
 // The list: Global, then each mask with its switch, the chosen one
 // with its bin; then New mask. It never scrolls with the sections
@@ -49,7 +49,7 @@ export component AdjustmentsList inherits Section {
         if (i == 0 && !root.mask-held) { return; }
         root.focus-keys();
         root.menu-row = i;
-        menu.show({ x: x - frame.absolute-position.x, y: y - frame.absolute-position.y });
+        menu.show({ x: NativeMenu.at(menu.absolute-position.x, x - frame.absolute-position.x), y: NativeMenu.at(menu.absolute-position.y, y - frame.absolute-position.y) });
     }
 
     // The height between the panel's tab bar and its footer. How many
@@ -1132,7 +1132,7 @@ export component AdjustmentsSection inherits Section {
                                     root.landscape-menu-shown = false;
                                     if (root.landscape-menu-wanted()) {
                                         root.menu-opening();
-                                        landscape-menu.show({ x: 0, y: landscape-button.height });
+                                        landscape-menu.show({ x: NativeMenu.at(landscape-menu.absolute-position.x, 0), y: NativeMenu.at(landscape-menu.absolute-position.y, landscape-button.height) });
                                     }
                                 }
                             }
@@ -1140,6 +1140,10 @@ export component AdjustmentsSection inherits Section {
                             icon: @image-url("../icons/mountain.svg");
                             clicked => { root.find-landscape(root.shape-mode); }
                             landscape-menu := ContextMenuArea {
+                                // At the button's corner, where the menu's place is measured
+                                // from; a child with no place of its own sits at its middle.
+                                x: 0;
+                                y: 0;
                                 width: 0px;
                                 height: 0px;
                                 enabled: false;
@@ -1171,7 +1175,7 @@ export component AdjustmentsSection inherits Section {
                                 if (self.want) {
                                     root.parts-menu-shown = false;
                                     root.menu-opening();
-                                    parts-menu.show({ x: 0, y: self.height });
+                                    parts-menu.show({ x: NativeMenu.at(parts-menu.absolute-position.x, 0), y: NativeMenu.at(parts-menu.absolute-position.y, self.height) });
                                 }
                             }
                             text: @tr("People");
@@ -1179,9 +1183,13 @@ export component AdjustmentsSection inherits Section {
                             primary: root.placing == "Part";
                             clicked => {
                                 root.menu-opening();
-                                parts-menu.show({ x: 0, y: self.height });
+                                parts-menu.show({ x: NativeMenu.at(parts-menu.absolute-position.x, 0), y: NativeMenu.at(parts-menu.absolute-position.y, self.height) });
                             }
                             parts-menu := ContextMenuArea {
+                                // At the button's corner, where the menu's place is measured
+                                // from; a child with no place of its own sits at its middle.
+                                x: 0;
+                                y: 0;
                                 width: 0px;
                                 height: 0px;
                                 enabled: false;

@@ -8,7 +8,7 @@
 // and touches no frame.
 
 import { Theme } from "../theme.slint";
-import { Section, ScrollPane } from "../controls.slint";
+import { Section, ScrollPane, NativeMenu } from "../controls.slint";
 import { CollectionChip } from "../structs.slint";
 
 component CollectionRow inherits Rectangle {
@@ -140,7 +140,7 @@ export component CollectionsSection inherits Section {
         root.menu-smart = c.smart;
         root.menu-capture = c.capture;
         root.menu-forgettable = c.smart ? 0 : root.forgettable(c.id);
-        menu.show({ x: x - list.absolute-position.x, y: y - list.absolute-position.y });
+        menu.show({ x: NativeMenu.at(menu.absolute-position.x, x - list.absolute-position.x), y: NativeMenu.at(menu.absolute-position.y, y - list.absolute-position.y) });
     }
 
     list := VerticalLayout {

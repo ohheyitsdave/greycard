@@ -4,7 +4,7 @@
 import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { FilterChip, FacetRow, FacetRange, SortMenu } from "../structs.slint";
-import { NameTip, PanelButton, RangeSlider, Typing } from "../controls.slint";
+import { NameTip, PanelButton, RangeSlider, Typing, NativeMenu } from "../controls.slint";
 
 // A chip of the filter: a pill that says what it asks and how many
 // frames it would leave. A chip that leads nowhere is dimmed rather
@@ -310,7 +310,7 @@ export component SortButton inherits PanelButton {
     changed want => {
         if (self.want) {
             root.sort-shown = false;
-            sort-menu.show({ x: 0, y: self.height });
+            sort-menu.show({ x: NativeMenu.at(sort-menu.absolute-position.x, 0), y: NativeMenu.at(sort-menu.absolute-position.y, self.height) });
         }
     }
     // A picture and no words, so the header's row keeps its chips at
@@ -325,9 +325,13 @@ export component SortButton inherits PanelButton {
     accessible-label: root.sort.tip;
     clicked => {
         root.released();
-        sort-menu.show({ x: 0, y: self.height });
+        sort-menu.show({ x: NativeMenu.at(sort-menu.absolute-position.x, 0), y: NativeMenu.at(sort-menu.absolute-position.y, self.height) });
     }
     sort-menu := ContextMenuArea {
+        // At the button's corner, where the menu's place is measured
+        // from; a child with no place of its own sits at its middle.
+        x: 0;
+        y: 0;
         width: 0px;
         height: 0px;
         enabled: false;

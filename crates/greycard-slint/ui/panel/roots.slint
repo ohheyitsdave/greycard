@@ -5,7 +5,7 @@
 // path, a new name for it, and taking it out.
 
 import { Theme } from "../theme.slint";
-import { Section, SectionDrag } from "../controls.slint";
+import { Section, SectionDrag, NativeMenu } from "../controls.slint";
 import { RootChip } from "../structs.slint";
 
 // A row: what it names, how many files at its right, muted, or
@@ -409,7 +409,7 @@ export component RootsSection inherits Section {
         root.focus-keys();
         root.menu-path = path;
         root.menu-archive = archive;
-        menu.show({ x: x - list.absolute-position.x, y: y - list.absolute-position.y });
+        menu.show({ x: NativeMenu.at(menu.absolute-position.x, x - list.absolute-position.x), y: NativeMenu.at(menu.absolute-position.y, y - list.absolute-position.y) });
     }
 
     list := VerticalLayout {
