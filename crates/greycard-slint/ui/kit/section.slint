@@ -296,7 +296,9 @@ export component Section inherits VerticalLayout {
             root.show-opened();
         }
     }
-    // Under Studio the inspector's sections are cards, 10 px apart.
+    // Under Studio the inspector's sections lie flat on the panel,
+    // `inset-panel` apart: a tinted header strip each, no card round
+    // the body, so the picture keeps the window's weight.
     if Theme.mac && !root.flat: Rectangle { height: Theme.inset-panel; }
     // The header, in one look in both panes: chevron, icon, and title
     // in `Theme.text`, and under the pointer the hover's fill, as a
@@ -304,12 +306,8 @@ export component Section inherits VerticalLayout {
     // raised box round the body and stays above it as it folds away,
     // and the whole row takes the press.
     Rectangle {
-        border-radius: Theme.mac && !root.flat ? 0px : Theme.radius-sm;
-        border-top-left-radius: Theme.mac && !root.flat ? Theme.radius-lg : Theme.radius-sm;
-        border-top-right-radius: Theme.mac && !root.flat ? Theme.radius-lg : Theme.radius-sm;
-        border-bottom-left-radius: Theme.mac && !root.flat ? (root.collapsed ? Theme.radius-lg : 0px) : Theme.radius-sm;
-        border-bottom-right-radius: Theme.mac && !root.flat ? (root.collapsed ? Theme.radius-lg : 0px) : Theme.radius-sm;
-        background: Theme.mac && !root.flat ? Theme.section-card
+        border-radius: Theme.radius-sm;
+        background: Theme.mac && !root.flat ? (root.lit ? Theme.control : Theme.section-head)
             : root.lit && !(Theme.mac && root.flat) ? Theme.hover : transparent;
         animate background { duration: Theme.quick; }
         // A Mac sidebar's groups: a hairline over each heading, where
@@ -468,9 +466,9 @@ export component Section inherits VerticalLayout {
                     // Said by its button, which it names.
                     accessible-role: none;
                     text: root.action;
-                    // Under Studio a link: the card's one quick action.
-                    color: Theme.mac ? (action-area.has-hover ? Theme.accent-hover : Theme.accent-text)
-                        : action-area.has-hover ? Theme.text : Theme.text-secondary;
+                    // An action, not a choice: grey, the text's under the
+                    // pointer; blue is what is chosen (Studio too, D20).
+                    color: action-area.has-hover ? Theme.text : Theme.text-secondary;
                     // A left-pane heading's at its words' size (11 px).
                     font-size: Theme.mac && !root.flat ? Theme.font-sm : Theme.font-xs;
                     font-weight: Theme.mac ? Theme.weight-medium : Theme.weight-regular;
@@ -599,12 +597,9 @@ export component Section inherits VerticalLayout {
         clip: true;
         property <bool> shut-or-empty: root.collapsed || root.empty;
         property <bool> line-only: self.shut-or-empty && self.height <= 1px;
-        background: self.line-only ? (Theme.mac ? transparent : Theme.border) : Theme.mac ? (root.flat ? transparent : Theme.section-card) : Theme.raised;
+        background: self.line-only ? (Theme.mac ? transparent : Theme.border) : Theme.mac ? transparent : Theme.raised;
         border-color: Theme.border;
         border-width: self.line-only || Theme.mac ? 0px : 1px;
-        // Under Studio the card's foot: the header is its top.
-        border-bottom-left-radius: Theme.mac && !root.flat && !self.line-only ? Theme.radius-lg : 0px;
-        border-bottom-right-radius: Theme.mac && !root.flat && !self.line-only ? Theme.radius-lg : 0px;
         // Never under the line it folds to.
         property <length> least: 1px;
         property <length> full: self.shut-or-empty ? 0px : body.preferred-height;
@@ -651,7 +646,8 @@ export component Section inherits VerticalLayout {
             // wide as before the box, so a button's words keep their
             // letters.
             padding: Theme.mac && root.flat ? 2px : Theme.space-2;
-            padding-top: Theme.mac && root.flat ? 2px : Theme.mac ? 0px : Theme.space-2;
+            // Under Studio a step down from the header strip.
+            padding-top: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-1 : Theme.space-2;
             padding-bottom: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-2 : Theme.space-2;
             padding-left: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-2) : Theme.space-2 - 2px;
             padding-right: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-2) : Theme.space-2 - 2px;

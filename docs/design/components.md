@@ -33,7 +33,8 @@ Buttons at one height (`control-height`, 24 px) and three weights: primary, grey
 | Primary | The one main action of a window or sheet (Export…) | `accent`, text `on-accent` `body-medium` |
 | Grey | An action with a menu, or a secondary one (Fit ▾, Auto ▾, Import ▾) | `control`, hover `control-hover` |
 | Plain (icon) | Tools: Undo, Redo, dropper, sidebar | no ground, icon `text-secondary`; hover `control-hover` |
-| Link | A card's one quick action (Auto), or a way on (Fit this camera's look…) | `accent-text`, `callout-medium` |
+| Link | A way on (Fit this camera's look…, Open profiles folder) | `accent-text`, `callout-medium` |
+| Action | A section's one quick action (Auto), a part's reset (Reset) | `text-secondary`, `text` under the pointer, `callout-medium`: an action, not a choice, so not blue |
 
 **Rules**
 - Button text is `body` (13 px), never 11 px.
@@ -71,7 +72,7 @@ Example: Curves has Parametric/Point as a segmented control and below it the cha
 - Text `callout` 12 px, not chosen `text-secondary`
 - Chosen `accent-text`, semibold, a 2 px `accent` line below
 - Gap `space-4` 16 px
-- A `Reset` link at the row's end resets the chosen tab only (in Curves, the channel)
+- A `Reset` action at the row's end resets the chosen tab only (in Curves, the channel), which its hover text names (Reset Red)
 
 Code: `TextTabs` in `controls.slint`.
 
@@ -104,25 +105,29 @@ Code: the card heading in `Section` (`controls.slint`).
 
 ## Card
 
-The inspector card holds one develop step: a heading with status dot, title and chevron, its sliders below.
+The inspector's section for one develop step: a heading with status dot, title and chevron, its sliders below. Despite the name it is no card: the sections lie flat on the panel, and a tinted strip behind each heading is what marks where one begins (D19).
 
 **Measures**
-- Ground `card`, corners `radius-lg` 10 px, no border, no shadow
-- Inner margin left/right `space-2`, bottom `space-2`: with `inset-panel` round it, a card's rows are as wide as Charcoal's (about 300 px in a 334 px panel)
+- Heading strip `section-head` (a veil a step off the panel), corners `radius-sm`; under the pointer `control`. No ground, border or shadow round the body: it lies on the panel's own ground
+- Inner margin left/right `space-2`, top `space-1`, bottom `space-2`: a section's rows are as wide as Charcoal's (about 300 px in a 334 px panel)
 - Heading `card-header` 36 px: dot, title (`headline`), link, reset, chevron `icon-small` in `text-tertiary`
-- Gap between cards `inset-panel` 8 px
-- The inspector: `inset-panel` round the scope, the tabs and the cards alike, one edge down the panel; `inset-panel` between the scope and the tabs, and the tabs and the first card; the scroll bar over the right margin
+- Gap between sections `inset-panel` 8 px: it sets them apart, with the heading strip
+- The inspector: `inset-panel` round the scope, the tabs and the sections alike, one edge down the panel; `inset-panel` between the scope and the tabs, and the tabs and the first section; the scroll bar within the right margin, 2 px in from the edge and at most 4 px wide, clear of the heading strips
 
 **Heading**
 - Chevron at the right: folded (›) or open (⌄)
-- A link (Auto) for the card's one quick action, only while the card is open
+- An action (Auto) for the section's one quick action, grey, only while the section is open
 - Reset only while the card is edited and open, then always shown: `text-tertiary` at rest, `text` under the pointer. It resets the whole section. A folded card shows neither Reset nor its link: its status dot says whether it is on.
 
 **Foot**: a setting of the view rather than the picture (Display curve) stands under a `line` hairline, on one row with its label.
 
 **A list in the card** (Look, Camera profile): no ground or outline of its own; rows `radius-sm`, `control-hover` under the pointer; the chosen row a check (`icon-small`, `accent-text`) at its end and its words `body-medium`, never a fill.
 
-**Not in the card**: second reset buttons below that do what the heading's does. A reset of only a part (Curves' chosen channel) is a `Reset` link at the end of the row it belongs to.
+**Not in the card**: second reset buttons below that do what the heading's does. A reset of only a part (Curves' chosen channel) is a grey `Reset` at the end of the row it belongs to.
+
+**Scope readout**: the numbers under the pointer stand on the `scope` ground with a `scope-line` edge, over the marks, in `scope-text-strong`.
+
+**A field with nothing to show** (Curves' In and Out with no point chosen) shows a dash, not an empty box.
 
 Code: `Section` in `controls.slint`, ground `Theme.section-card`.
 
@@ -156,7 +161,7 @@ The left sidebar arranges sources and history in flat groups with one heading, o
 
 **Rows**
 - `list-row` 28 px, `radius-md`, inner margin `space-2`, text `body` in `text`; count at the right `caption` in `text-tertiary`, tabular figures
-- Hover `control-hover`; a row's actions (the bin) appear only then
+- Hover `control-hover`; a row's actions (the bin) appear only then, and its menu (right-click) has each of them too, so none is reached by hover alone
 - Chosen `accent` with `on-accent`, count `on-accent-muted`. At most one chosen row in the sidebar: what the window shows (Library: the open folder; Loupe: the current history step)
 - Folder tree: 16 px deeper per level (`icon-small` + `space-1`), a triangle before; the open folder always marked
 - Groups in a list (Presets: Favorites and the user's groups) are its tree, as the folders' years are: the triangle first (`icon-small`), the group's name in the rows' own `body` and colour, never a heading's; its presets one step in (`icon-small` + `space-1`), a preset in no group where a group's name is

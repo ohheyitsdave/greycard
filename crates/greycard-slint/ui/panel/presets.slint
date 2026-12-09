@@ -147,6 +147,14 @@ export component PresetsSection inherits Section {
                     title: PresetWords.remove-from-group;
                     activated => { root.ungrouped(root.menu-index); root.menu-done(); }
                 }
+                // Under Studio the bin shows at the pointer only: the
+                // menu is its way in that is always there.
+                if Theme.mac && !root.menu-header: MenuSeparator { }
+                if Theme.mac && !root.menu-header: MenuItem {
+                    // A preset's menu: remove the preset, asked first
+                    title: @tr("Remove...");
+                    activated => { root.confirm-remove = root.menu-index; root.menu-done(); }
+                }
             }
         }
         ScrollPane {

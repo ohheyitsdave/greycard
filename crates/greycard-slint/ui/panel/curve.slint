@@ -1,7 +1,7 @@
 // The CURVES section: the parametric curve and the point curves.
 
 import { Theme } from "../theme.slint";
-import { Section, EditSlider, Steps, PanelButton, Segmented, TextTabs, CurveEditor, ValueField } from "../controls.slint";
+import { Section, EditSlider, Steps, PanelButton, Segmented, TextTabs, CurveEditor, ValueField, TipArea } from "../controls.slint";
 
 export component CurvesSection inherits Section {
     in-out property <bool> curves-enabled;
@@ -71,7 +71,13 @@ export component CurvesSection inherits Section {
         }
         channel-reset := Rectangle {
             accessible-role: button;
-            accessible-label: @tr("Reset");
+            // The curve's chosen channel, by the name its tab shows.
+            property <string> channel: root.curve-channel == "Red" ? @tr("Red")
+                : root.curve-channel == "Green" ? @tr("Green")
+                : root.curve-channel == "Blue" ? @tr("Blue") : root.curve-channel;
+            // Point curve (Studio): reset the chosen channel; {} is its name
+            property <string> words: @tr("Reset {}", self.channel);
+            accessible-label: self.words;
             accessible-action-default => { root.curve-reset(); }
             width: channel-reset-words.preferred-width;
             height: 22px;
@@ -80,13 +86,17 @@ export component CurvesSection inherits Section {
                 accessible-role: none;
                 y: 0;
                 height: 18px;
+                // The words short, so the row of channels keeps its room;
+                // which channel it resets is said at the pointer.
                 text: @tr("Reset");
-                color: channel-reset-area.has-hover ? Theme.accent-hover : Theme.accent-text;
+                // An action, not a choice: grey, as the heading's Auto.
+                color: channel-reset-area.has-hover ? Theme.text : Theme.text-secondary;
                 font-size: Theme.font-sm;
                 font-weight: Theme.weight-medium;
                 vertical-alignment: center;
             }
-            channel-reset-area := TouchArea {
+            channel-reset-area := TipArea {
+                words: channel-reset.words;
                 mouse-cursor: MouseCursor.pointer;
                 clicked => { root.curve-reset(); }
             }
@@ -131,7 +141,9 @@ export component CurvesSection inherits Section {
             boxed: true;
             enabled: root.curves-enabled && root.curve-selected >= 0;
             label: @tr("Point in");
-            shown: root.curve-selected >= 0 ? root.curve-point-in : "";
+            // Under Studio a dash with no point chosen: an empty box
+            // read as broken.
+            shown: root.curve-selected >= 0 ? root.curve-point-in : Theme.mac ? "–" : "";
             committed(typed) => { root.curve-typed("in", typed); }
         }
         Rectangle { width: Theme.space-2; }
@@ -148,7 +160,7 @@ export component CurvesSection inherits Section {
             boxed: true;
             enabled: root.curves-enabled && root.curve-selected >= 0;
             label: @tr("Point out");
-            shown: root.curve-selected >= 0 ? root.curve-point-out : "";
+            shown: root.curve-selected >= 0 ? root.curve-point-out : Theme.mac ? "–" : "";
             committed(typed) => { root.curve-typed("out", typed); }
         }
         if Theme.mac: Rectangle { horizontal-stretch: 1; }

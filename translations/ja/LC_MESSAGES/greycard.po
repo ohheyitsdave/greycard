@@ -1083,6 +1083,11 @@ msgstr "選択した写真を削除..."
 msgid "Delete rejects folder..."
 msgstr "除外フォルダーを削除..."
 
+#. Point curve (Studio): reset the chosen channel; {} is its name
+#: crates/greycard-slint/ui/panel/curve.slint
+msgid "Reset {}"
+msgstr "{}をリセット"
+
 #: crates/greycard-slint/ui/panel/curve.slint
 msgid "CURVES"
 msgstr "トーンカーブ"
@@ -2696,6 +2701,11 @@ msgstr "グループ名を変更..."
 #: crates/greycard-slint/ui/panel/presets.slint
 msgid "Remove from group"
 msgstr "グループから外す"
+
+#. A preset's menu (Studio): remove the preset, asked first
+#: crates/greycard-slint/ui/panel/presets.slint
+msgid "Remove..."
+msgstr "削除..."
 
 #: crates/greycard-slint/ui/panel/presets.slint
 msgid "Group name"

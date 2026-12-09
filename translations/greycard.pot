@@ -1073,6 +1073,11 @@ msgstr ""
 msgid "Delete rejects folder..."
 msgstr ""
 
+#. Point curve (Studio): reset the chosen channel; {} is its name
+#: crates/greycard-slint/ui/panel/curve.slint
+msgid "Reset {}"
+msgstr ""
+
 #: crates/greycard-slint/ui/panel/curve.slint
 msgid "CURVES"
 msgstr ""
@@ -2682,6 +2687,11 @@ msgstr ""
 
 #: crates/greycard-slint/ui/panel/presets.slint
 msgid "Remove from group"
+msgstr ""
+
+#. A preset's menu (Studio): remove the preset, asked first
+#: crates/greycard-slint/ui/panel/presets.slint
+msgid "Remove..."
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/presets.slint

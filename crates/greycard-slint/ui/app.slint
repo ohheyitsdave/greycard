@@ -4941,13 +4941,14 @@ export component App inherits Window {
         if root.shown-tab == "Masks": list-foot := Rectangle { height: 1px; background: Theme.border; }
         // Named so the tests find the view's own edges.
         panel-view := ScrollPane {
-            // Under Studio the bar lies over the cards' right margin, as
-            // the left pane's over its own, so the margin is the
-            // panel's on both sides.
-            band-width: Theme.mac ? Theme.space-1 + Theme.space-2 - 1px : ScrollBars.band;
-            bar-track-inset: Theme.mac ? Theme.space-1 + 1px : 2px;
-            bar-thumb-inset: Theme.mac ? Theme.space-1 + 1px : 4px;
-            bar-most: Theme.mac ? Theme.space-2 - 2px : 1000px;
+            // Under Studio the bar lies within the sections' right margin
+            // (`inset-panel`), as a Mac's overlay bar does: 2 px in from
+            // the edge and 4 px at its widest, so it never touches a
+            // section's heading strip.
+            band-width: Theme.mac ? Theme.inset-panel : ScrollBars.band;
+            bar-track-inset: Theme.mac ? Theme.space-0 : 2px;
+            bar-thumb-inset: Theme.mac ? Theme.space-0 : 4px;
+            bar-most: Theme.mac ? Theme.space-1 : 1000px;
             content-y <=> root.panel-scroll;
             keep-in-reach: !root.right-hidden;
             // A scroll as the sections' reach leaves it: the

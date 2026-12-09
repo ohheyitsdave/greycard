@@ -8,8 +8,8 @@ The design system of greycard's two Studio themes, **Studio** (dark) and **Studi
 
 ## Principles
 
-1. **The photo first.** The interface is grey and quiet so colour can be judged. Surfaces, not borders: cards have neither an outline nor a shadow, and hairlines (`line`) only separate groups.
-2. **Blue means changed or chosen.** `accent` is for the chosen row, a set dot, the fill of a moved slider. Otherwise only the one primary button is blue, and links are `accent-text`. Nothing is blue for decoration.
+1. **The photo first.** The interface is grey and quiet so colour can be judged. Surfaces, not borders, and no boxes: the inspector's sections lie flat on the panel, a tinted heading strip and a gap marking where each begins; nothing has an outline or a shadow but a lifted knob or segment, and hairlines (`line`) only separate groups.
+2. **Blue means changed or chosen.** `accent` is for the chosen row, a set dot, the fill of a moved slider. Otherwise only the one primary button is blue, and a link that leads on (Fit this camera's look…) is `accent-text`; an action in a heading or at a row's end (Auto, Reset) is grey, `text-secondary`, `text` under the pointer. Nothing is blue for decoration.
 3. **One reading size: 13 px.** Everything read or clicked is `body`. 12 px (`callout`) only for numeric values and segments inside cards. 11 px (`caption`) only for metadata and sidebar headings, never for something clicked.
 4. **Same row, same height.** Things side by side share a height from the size tokens, and their text sits on one line.
 5. **Every function has a visible way in.** Hover may tidy up (a delete icon in a row), but is never the only way to a function.
@@ -52,7 +52,7 @@ The 4 px grid of `theme.slint` (`space-1` 4 to `space-5` 24) plus two named inse
 
 ## Radii
 
-`radius-sm` 4 (checkbox) · `radius-md` 6 (button, field, row, segment option) · `radius-group` 8 (what encloses several things: segmented control, tile, histogram) · `radius-lg` 10 (card) · `radius-full` (dot, knob, track). An inner corner is smaller than the outer corner around it.
+`radius-sm` 4 (checkbox) · `radius-md` 6 (button, field, row, segment option) · `radius-group` 8 (what encloses several things: segmented control, tile, the scope) · `radius-lg` 10 (sheets) · `radius-full` (dot, knob, track). An inner corner is smaller than the outer corner around it.
 
 ## Sizes
 

@@ -385,6 +385,9 @@ export global Theme {
     out property <color> scope-line: #ffffff24;
     // A section's card in the Studio inspector, header and body one.
     out property <color> section-card: !mac ? now.raised : light ? #ffffff : #2e2e32;
+    // A section's header strip in the Studio inspector: a veil a step
+    // off the panel, the one thing that marks where a section begins.
+    out property <color> section-head: !mac ? now.raised : light ? #0000000d : #ffffff0f;
     // The pressed option of a segmented control under Studio: a card
     // on its track, as the design has it.
     out property <color> seg-on: !mac ? now.raised : light ? #ffffff : #ffffff2e;
