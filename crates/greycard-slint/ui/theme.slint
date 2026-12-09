@@ -373,6 +373,12 @@ export global Theme {
     // The histogram's ground under Studio: darker than the panel, or
     // white in daylight, as the design has it.
     out property <color> hist: !mac ? now.base : light ? #1c1c1e : #121214;
+    // What lies on the scope's ground under Studio: its row of views,
+    // the same under Studio Light, where the ground is dark too.
+    out property <color> scope-text: #a6a6ae;
+    out property <color> scope-text-strong: #f3f3f6;
+    out property <color> scope-segment-on: #ffffff2e;
+    out property <color> scope-line: #ffffff24;
     // A section's card in the Studio inspector, header and body one.
     out property <color> section-card: !mac ? now.raised : light ? #ffffff : #2e2e32;
     // The pressed option of a segmented control under Studio: a card
@@ -438,6 +444,7 @@ export global Theme {
     out property <int> weight-semibold: 600;
 
     // Spacing scale.
+    out property <length> space-0: 2px;
     out property <length> space-1: 4px;
     out property <length> space-2: 8px;
     out property <length> space-3: 12px;
@@ -461,12 +468,26 @@ export global Theme {
     out property <length> card-header: 36px;
     out property <length> slider-row: 32px;
     out property <length> segment-height: 22px;
+    // The toolbar's icon buttons: 28 px high, 30 px wide.
     out property <length> toolbar-button: 28px;
+    out property <length> toolbar-button-width: 30px;
+    // A toolbar button with words (Export), and one option of the
+    // toolbar's view pair (Library, Develop).
+    out property <length> toolbar-action: 96px;
+    out property <length> view-segment: 108px;
+    // The room the window's traffic lights take at the toolbar's start.
+    out property <length> traffic-lights: 84px;
     out property <length> checkbox: 14px;
     out property <length> status-dot: 16px;
     out property <length> knob-size: 14px;
-    out property <length> scope-height: 104px;
+    out property <length> track-height: 4px;
+    out property <length> scope-height: 144px;
     out property <length> icon-small: 12px;
+    // A check in a checkbox, a menu's chevron.
+    out property <length> icon-xs: 10px;
+    // The grid's status bar under Studio, and the tile-size slider in it.
+    out property <length> status-bar: 34px;
+    out property <length> size-slider: 120px;
     // A left-pane heading's row: every group's, open or folded.
     out property <length> sidebar-head: 30px;
 

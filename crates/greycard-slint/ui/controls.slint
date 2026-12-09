@@ -232,17 +232,17 @@ export component Switch inherits Rectangle {
     if Theme.mac: Rectangle {
         x: 0;
         y: (parent.height - self.height) / 2;
-        width: 14px;
-        height: 14px;
-        border-radius: 4px;
+        width: Theme.checkbox;
+        height: Theme.checkbox;
+        border-radius: Theme.radius-sm;
         border-width: root.shown ? 0px : 1.5px;
         border-color: !root.enabled ? Theme.border : Theme.text-muted;
         background: !root.enabled ? (root.shown ? Theme.text-muted : transparent) : root.shown ? Theme.accent : transparent;
         if root.shown: Image {
             source: @image-url("icons/check.svg");
-            colorize: #ffffff;
-            width: 10px;
-            height: 10px;
+            colorize: Theme.on-accent;
+            width: Theme.icon-xs;
+            height: Theme.icon-xs;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
         }
@@ -618,7 +618,7 @@ export component Section inherits VerticalLayout {
         }
     }
     // Under Studio the inspector's sections are cards, 10 px apart.
-    if Theme.mac && !root.flat: Rectangle { height: 10px; }
+    if Theme.mac && !root.flat: Rectangle { height: Theme.inset-panel; }
     // The header, in one look in both panes: chevron, icon, and title
     // in `Theme.text`, and under the pointer the hover's fill, as a
     // button's, not the accent, which is what is chosen. It heads a
@@ -698,9 +698,9 @@ export component Section inherits VerticalLayout {
                         }
                         if self.edited && self.lit-on: Image {
                             source: @image-url("icons/check.svg");
-                            colorize: #ffffff;
-                            width: 10px;
-                            height: 10px;
+                            colorize: Theme.on-accent;
+                            width: Theme.icon-xs;
+                            height: Theme.icon-xs;
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
                         }
@@ -775,7 +775,9 @@ export component Section inherits VerticalLayout {
                     height: 100%;
                 }
             }
-            if root.action != "": Rectangle {
+            // Under Studio only while the card is open: folded, its
+            // sliders out of sight, the quick action has nothing to show.
+            if root.action != "" && !(Theme.mac && root.collapsed): Rectangle {
                 width: action-text.preferred-width + 2 * Theme.space-1;
                 border-radius: Theme.radius-sm;
                 background: action-area.pressed ? Theme.pressed : action-area.has-hover ? Theme.hover : transparent;
@@ -805,7 +807,9 @@ export component Section inherits VerticalLayout {
             // room is the header's: its touch area is switched off, so
             // the header's row under it takes the press.
             if root.has-reset: reset-slot := Rectangle {
-                property <bool> live: root.reset-live && !root.superseded;
+                // Under Studio only while the card is open, as its Auto.
+                property <bool> live: root.reset-live && !root.superseded
+                    && !(Theme.mac && root.collapsed);
                 // Shown whenever the section has something to reset:
                 // never at the pointer only (the design system's rule).
                 property <bool> showing: self.live;
@@ -876,7 +880,7 @@ export component Section inherits VerticalLayout {
             if Theme.mac && root.flat && root.more-words != "": more-icon := HeadIcon {
                 icon: @image-url("icons/more-horizontal.svg");
                 words: root.more-words;
-                clicked => { root.more(self.absolute-position.x, self.absolute-position.y + self.height / 2 + 10px); }
+                clicked => { root.more(self.absolute-position.x, self.absolute-position.y + self.height / 2 + self.width / 2); }
             }
             if Theme.mac: Image {
                 source: @image-url("icons/chevron-down.svg");
@@ -1905,7 +1909,7 @@ export component EditSlider inherits Rectangle {
             x: root.default-fraction * track.width - 1px;
             y: (parent.height - self.height) / 2;
             width: 2px;
-            height: 8px;
+            height: 2 * Theme.track-height;
             border-radius: 1px;
             background: Theme.text-muted;
         }
@@ -2501,17 +2505,17 @@ export component Toggle inherits Rectangle {
         if root.box: Rectangle {
             x: 0;
             y: 0;
-            width: 14px;
-            height: 14px;
-            border-radius: 4px;
+            width: Theme.checkbox;
+            height: Theme.checkbox;
+            border-radius: Theme.radius-sm;
             border-width: root.checked ? 0px : 1.5px;
             border-color: !root.enabled ? Theme.border : Theme.text-muted;
             background: !root.enabled ? (root.checked ? Theme.text-muted : transparent) : root.checked ? Theme.accent : transparent;
             if root.checked: Image {
                 source: @image-url("icons/check.svg");
-                colorize: #ffffff;
-                width: 10px;
-                height: 10px;
+                colorize: Theme.on-accent;
+                width: Theme.icon-xs;
+                height: Theme.icon-xs;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
             }
@@ -2825,6 +2829,16 @@ export component Segmented inherits Rectangle {
     in property <bool> rounded: true;
     in property <bool> bordered: true;
     in property <bool> padded: true;
+    /// Under Studio, drawn as an outline on no ground: a row that is
+    /// not one of its neighbours' kind, as the Loupe's Cull beside the
+    /// four tabs.
+    in property <bool> outlined: false;
+    /// Under Studio, the options on no ground of their own: a row that
+    /// already sits on one, as the scope's views in the scope's box.
+    in property <bool> grounded: true;
+    /// Under Studio, drawn for the scope's dark ground in either theme
+    /// (`Theme.scope-text` and the rest).
+    in property <bool> on-scope: false;
     /// Whether Tab stops on it: one stop for the row, as a radio
     /// group's, where Left and Right move the choice at once. A click
     /// never gives it the keys, so the window's arrows stay the
@@ -2844,13 +2858,17 @@ export component Segmented inherits Rectangle {
     /// Whether it has the keys.
     out property <bool> focused: root.keys-here;
     height: !Theme.mac ? Theme.control-height
-        : (root.large ? Theme.control-height : Theme.segment-height) + (root.padded ? 4px : 0px);
+        : (root.large ? Theme.control-height : Theme.segment-height) + (root.padded ? 2 * Theme.space-0 : 0px);
     border-radius: !root.rounded ? 0px : Theme.mac ? Theme.radius-group : Theme.radius-md;
-    background: Theme.control-off;
+    background: Theme.mac && (root.outlined || !root.grounded) ? transparent : Theme.control-off;
     // With the keys and no option of its own to ring (`at` below), the
-    // ring goes round the row. macOS draws the row with no outline.
-    border-width: root.keys-here && root.at < 0 ? 2px : root.bordered && !Theme.mac ? 1px : 0px;
-    border-color: root.keys-here && root.at < 0 ? Theme.focus-ring : Theme.border;
+    // ring goes round the row. macOS draws the row with no outline, an
+    // `outlined` one aside.
+    border-width: root.keys-here && root.at < 0 ? 2px
+        : Theme.mac ? (root.outlined ? 1px : 0px)
+        : root.bordered ? 1px : 0px;
+    border-color: root.keys-here && root.at < 0 ? Theme.focus-ring
+        : Theme.mac && root.outlined ? Theme.border-strong : Theme.border;
     opacity: root.enabled ? 1 : 0.45;
     // The current option's place among the first eight, -1 for none:
     // Slint has no loop to look with, and no row has more than five.
@@ -2939,7 +2957,8 @@ export component Segmented inherits Rectangle {
             property <bool> on: option == root.current;
             property <bool> usable: root.why-not[i] == "";
             border-radius: !root.rounded ? 0px : Theme.mac ? Theme.radius-md : Theme.radius-sm;
-            background: on ? (Theme.mac ? Theme.seg-on : Theme.raised) : (t.has-hover && root.enabled && usable ? Theme.control-hover : transparent);
+            background: on ? (!Theme.mac ? Theme.raised : root.on-scope ? Theme.scope-segment-on : Theme.seg-on)
+                : (t.has-hover && root.enabled && usable ? (Theme.mac && root.on-scope ? Theme.scope-line : Theme.control-hover) : transparent);
             animate background { duration: Theme.quick; }
             drop-shadow-color: on ? Theme.knob-shadow : transparent;
             drop-shadow-blur: 2px;
@@ -2963,7 +2982,9 @@ export component Segmented inherits Rectangle {
                 // Said once, by its radio button.
                 accessible-role: none;
                 text: i < root.labels.length ? root.labels[i] : option;
-                color: !usable ? Theme.text-muted : on ? Theme.text : Theme.text-secondary;
+                color: !usable ? Theme.text-muted
+                    : Theme.mac && root.on-scope ? (on ? Theme.scope-text-strong : Theme.scope-text)
+                    : on ? Theme.text : Theme.text-secondary;
                 font-size: !Theme.mac || root.dense ? Theme.font-xs : root.large ? Theme.font-md : Theme.font-sm;
                 font-weight: on || (Theme.mac && !root.dense) ? Theme.weight-medium : Theme.weight-regular;
                 horizontal-alignment: center;
@@ -3951,6 +3972,9 @@ export component ScrollPane {
     // presses. The content pads clear of it, unless it lays the band
     // over a margin of its own (the left pane's, §669).
     in property <length> band-width: ScrollBars.band;
+    /// The ground the list lies on, for the fade at its foot while more
+    /// of it lies below; transparent for none.
+    in property <color> fade-into: transparent;
     // Where the bar down the right edge draws in its band, as
     // `ScrollBand` takes them.
     in property <length> bar-track-inset: 2px;
@@ -4001,6 +4025,15 @@ export component ScrollPane {
         // At the input event itself, before an animated wheel moves it.
         flicked => { root.user-scrolls += 1; }
         @children
+    }
+    // At the foot, while more of the list lies below, a fade into the
+    // ground it lies on: the last row in sight reads as cut by the
+    // edge, and as going on, not as cut by what comes next.
+    if root.fade-into != transparent && flick.content-y > 1px - root.max-y: Rectangle {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: Theme.list-row;
+        background: @linear-gradient(180deg, root.fade-into.with-alpha(0) 0%, root.fade-into 100%);
     }
     ScrollBand {
         x: parent.width - self.width;

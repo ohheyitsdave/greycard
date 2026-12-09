@@ -13,7 +13,7 @@ use std::path::Path;
 
 /// The design system's tokens the code names otherwise, by the
 /// property of `Theme` that holds each.
-const PROPERTY: [(&str, &str); 52] = [
+const PROPERTY: [(&str, &str); 67] = [
     // Colours.
     ("window", "base"),
     ("sheet", "sheet"),
@@ -23,12 +23,17 @@ const PROPERTY: [(&str, &str); 52] = [
     ("card", "section-card"),
     ("plate", "plate"),
     ("scope", "hist"),
+    ("scope-text", "scope-text"),
+    ("scope-text-strong", "scope-text-strong"),
+    ("scope-segment-on", "scope-segment-on"),
+    ("scope-line", "scope-line"),
     ("field", "control-off"),
     ("control", "control"),
     ("control-hover", "control-hover"),
     ("control-pressed", "control-pressed"),
     ("segment-on", "seg-on"),
     ("line", "border"),
+    ("line-strong", "border-strong"),
     ("track", "track"),
     ("text", "text"),
     ("text-secondary", "text-secondary"),
@@ -43,6 +48,7 @@ const PROPERTY: [(&str, &str); 52] = [
     ("yellow", "warn-yellow"),
     ("green", "ok-green"),
     // Spacing.
+    ("space-0", "space-0"),
     ("space-1", "space-1"),
     ("space-2", "space-2"),
     ("space-3", "space-3"),
@@ -58,6 +64,10 @@ const PROPERTY: [(&str, &str); 52] = [
     // Sizes.
     ("toolbar-height", "toolbar-height"),
     ("toolbar-button", "toolbar-button"),
+    ("toolbar-button-width", "toolbar-button-width"),
+    ("toolbar-action", "toolbar-action"),
+    ("view-segment", "view-segment"),
+    ("traffic-lights", "traffic-lights"),
     ("control-height", "control-height"),
     ("segment-height", "segment-height"),
     ("list-row", "list-row"),
@@ -67,8 +77,13 @@ const PROPERTY: [(&str, &str); 52] = [
     ("checkbox", "checkbox"),
     ("status-dot", "status-dot"),
     ("knob-size", "knob-size"),
+    ("track-height", "track-height"),
     ("icon", "icon"),
     ("icon-small", "icon-small"),
+    ("icon-xs", "icon-xs"),
+    ("status-bar", "status-bar"),
+    ("size-slider", "size-slider"),
+    ("scope-height", "scope-height"),
     // The text styles, by their size.
     ("title-large", "title-large"),
 ];
@@ -88,13 +103,11 @@ const STYLE_SIZE: [(&str, &str); 8] = [
 /// Tokens of the design system with no property of their own: drawn
 /// by the system (the window buttons), a stroke or a shape rather than
 /// a measure, or a shadow, which `theme.slint` holds as its colour only.
-const NOT_IN_CODE: [&str; 9] = [
+const NOT_IN_CODE: [&str; 7] = [
     "traffic-red",
     "traffic-yellow",
     "traffic-green",
-    "space-0",
     "radius-full",
-    "track-height",
     "lift",
     "photo",
     "menu",

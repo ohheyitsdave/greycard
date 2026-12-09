@@ -1578,7 +1578,7 @@ export component GridSheet inherits Rectangle {
         // and the cells' size, where the header had them. Not in the
         // lightbox, whose bar has the size.
         if Theme.mac && !root.lightbox: Rectangle {
-            height: 34px;
+            height: Theme.status-bar;
             background: Theme.bar;
             Rectangle { y: 0; height: 1px; background: Theme.border; }
             HorizontalLayout {
@@ -1606,7 +1606,7 @@ export component GridSheet inherits Rectangle {
                     vertical-alignment: center;
                 }
                 SizeSlider {
-                    width: 120px;
+                    width: Theme.size-slider;
                     y: (parent.height - self.height) / 2;
                     label: @tr("Tile size");
                     words: @tr("Tile size");

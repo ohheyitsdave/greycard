@@ -98,14 +98,14 @@ export component FolderName inherits Rectangle {
                 font-size: Theme.font-xs;
                 vertical-alignment: center;
                 overflow: elide;
-                min-width: 24px;
+                min-width: Theme.space-5;
             }
             if root.has-list || root.root-name != "": VerticalLayout {
                 alignment: center;
                 Image {
                     source: @image-url("../icons/chevron-down.svg");
-                    width: 10px;
-                    height: 10px;
+                    width: Theme.icon-xs;
+                    height: Theme.icon-xs;
                     colorize: ta.has-hover ? Theme.text : Theme.text-muted;
                 }
             }

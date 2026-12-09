@@ -14,7 +14,7 @@ Where the design contradicted itself or the code. All settled on 2 December 2026
 | D8 | Button heights in the toolbar | Fit 24, Export… 26 | 24 | All text buttons 24 |
 | D9 | Slider row | 32 (switches design), 34 (cards design) | 34 | 32 |
 | D10 | Settings sheet | switches | checkboxes | Switches there, checkboxes in cards and lists |
-| D11 | Reset in a card's heading | shown on hover over the card | shown on hover over the heading | Always shown while the card is edited, `text-tertiary`, `text` on hover |
+| D11 | Reset in a card's heading | shown on hover over the card | shown on hover over the heading | Always shown while the card is edited and open, `text-tertiary`, `text` on hover; a folded card shows no reset and no Auto (9 December) |
 | D12 | Name under a grid tile | 11.5 px | 11 px | 11 px (`caption`) |
 | D13 | Histogram, light | white ground | dark ground | Dark in both themes (`scope`) |
 | D14 | Shadow `lift` | light 0.25 (cards) and 0.28 (Loupe), dark 0.55 | light 0.35, dark 0.5 | light 0.25, dark 0.55 |

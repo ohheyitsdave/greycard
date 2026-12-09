@@ -390,12 +390,12 @@ export component LensSection inherits Section {
     // name is set as a mask card's heading is,
     // so its three rows read as one group.
     Text {
-        text: @tr("Purple").to-uppercase();
+        text: Theme.mac ? @tr("Purple") : @tr("Purple").to-uppercase();
         accessible-label: @tr("Purple");
         color: root.lens-defringe ? Theme.text-secondary : Theme.text-muted;
         font-size: Theme.font-xs;
         font-weight: Theme.weight-semibold;
-        letter-spacing: 0.8px;
+        letter-spacing: Theme.mac ? 0px : 0.8px;
         vertical-alignment: center;
         horizontal-alignment: left;
     }
@@ -442,12 +442,12 @@ export component LensSection inherits Section {
     }
     Rectangle { height: Theme.space-3; }
     Text {
-        text: @tr("Green").to-uppercase();
+        text: Theme.mac ? @tr("Green") : @tr("Green").to-uppercase();
         accessible-label: @tr("Green");
         color: root.lens-defringe ? Theme.text-secondary : Theme.text-muted;
         font-size: Theme.font-xs;
         font-weight: Theme.weight-semibold;
-        letter-spacing: 0.8px;
+        letter-spacing: Theme.mac ? 0px : 0.8px;
         vertical-alignment: center;
         horizontal-alignment: left;
     }

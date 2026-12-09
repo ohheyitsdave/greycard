@@ -482,6 +482,16 @@ msgstr "Curva tonale del profilo"
 msgid "Show all cameras"
 msgstr "Mostra tutte le fotocamere"
 
+#. The camera profiles section, with no DCP file in the profiles folder yet
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "No profiles yet."
+msgstr "Ancora nessun profilo."
+
+#. The camera profiles section: the link that opens the folder DCP files go in
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "Open profiles folder"
+msgstr "Apri la cartella dei profili"
+
 #: crates/greycard-slint/ui/panel/assets.slint
 msgid "LOOK"
 msgstr "LOOK"
@@ -565,6 +575,10 @@ msgstr "raccolta avanzata"
 #: crates/greycard-slint/ui/panel/collections.slint
 msgid "COLLECTIONS"
 msgstr "RACCOLTE"
+
+#: crates/greycard-slint/ui/panel/collections.slint
+msgid "Collections"
+msgstr "Raccolte"
 
 #. A collection's menu: show it in capture order rather than hand order
 #: crates/greycard-slint/ui/panel/collections.slint
@@ -1759,6 +1773,10 @@ msgstr "CARTELLE"
 msgid "With subfolders"
 msgstr "Con sottocartelle"
 
+#: crates/greycard-slint/ui/panel/folders.slint
+msgid "Subfolders"
+msgstr "Sottocartelle"
+
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Copy settings"
 msgstr "Copia impostazioni"
@@ -2023,6 +2041,10 @@ msgid "SNAPSHOTS"
 msgstr "ISTANTANEE"
 
 #: crates/greycard-slint/ui/panel/history.slint
+msgid "Snapshots"
+msgstr "Istantanee"
+
+#: crates/greycard-slint/ui/panel/history.slint
 msgid "Restore {}"
 msgstr "Ripristina {}"
 
@@ -2056,6 +2078,10 @@ msgstr "Crea"
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "HISTORY"
 msgstr "CRONOLOGIA"
+
+#: crates/greycard-slint/ui/panel/history.slint
+msgid "History"
+msgstr "Cronologia"
 
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "No changes yet."
@@ -2637,6 +2663,10 @@ msgstr[1] ""
 msgid "NAVIGATOR"
 msgstr "NAVIGATORE"
 
+#: crates/greycard-slint/ui/panel/navigator.slint
+msgid "Navigator"
+msgstr "Navigatore"
+
 #: crates/greycard-slint/ui/panel/overwrite-sheet.slint
 msgid "Overwrite writes over this file:"
 msgstr "Sovrascrivi scrive sopra questo file:"
@@ -2725,6 +2755,11 @@ msgstr "Il resoconto continua sotto: scorri per il resto."
 #: crates/greycard-slint/ui/panel/recent.slint
 msgid "Recently opened"
 msgstr "Aperte di recente"
+
+#. The left pane's folder menu (macOS): a submenu of each root's own menu
+#: crates/greycard-slint/ui/panel/recent.slint
+msgid "Manage roots"
+msgstr "Gestisci radici"
 
 #. Recently opened: the root a folder is under, 'in Archive'
 #: crates/greycard-slint/ui/panel/recent.slint
@@ -2840,6 +2875,20 @@ msgstr "Coda di esportazione"
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "ROOTS"
 msgstr "RADICI"
+
+#: crates/greycard-slint/ui/panel/roots.slint
+msgid "Roots"
+msgstr "Radici"
+
+#. A Mac sidebar heading's "…": the presets' Import and Sync
+#: crates/greycard-slint/ui/panel/presets.slint
+msgid "More"
+msgstr "Altro"
+
+#. The macOS header search's hint, the short form of the filter bar's
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "Name, keyword, camera"
+msgstr "Nome, parola chiave, fotocamera"
 
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "Use as an archive"
@@ -9537,6 +9586,31 @@ msgstr "Verifica..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "la pagina della release è aperta nel browser: {url}"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Adjustments"
+msgstr "Regolazioni"
+
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "Black & white"
+msgstr "Bianco e nero"
+
+#: crates/greycard-slint/ui/panel/cull.slint
+msgid "Culling"
+msgstr "Cernita"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Mask"
+msgstr "Maschera"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Perspective"
+msgstr "Prospettiva"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Rotate"
+msgstr "Rotazione"
+
 
 #, fuzzy
 #~ msgid "The edit's picture could not be made"

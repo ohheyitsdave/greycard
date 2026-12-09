@@ -474,6 +474,16 @@ msgstr "配置文件色调曲线"
 msgid "Show all cameras"
 msgstr "显示所有相机"
 
+#. The camera profiles section, with no DCP file in the profiles folder yet
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "No profiles yet."
+msgstr "还没有配置文件。"
+
+#. The camera profiles section: the link that opens the folder DCP files go in
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "Open profiles folder"
+msgstr "打开配置文件文件夹"
+
 #: crates/greycard-slint/ui/panel/assets.slint
 msgid "LOOK"
 msgstr "风格"
@@ -556,6 +566,10 @@ msgstr "智能收藏夹"
 
 #: crates/greycard-slint/ui/panel/collections.slint
 msgid "COLLECTIONS"
+msgstr "收藏夹"
+
+#: crates/greycard-slint/ui/panel/collections.slint
+msgid "Collections"
 msgstr "收藏夹"
 
 #. A collection's menu: show it in capture order rather than hand order
@@ -1745,6 +1759,10 @@ msgstr "文件夹"
 msgid "With subfolders"
 msgstr "包含子文件夹"
 
+#: crates/greycard-slint/ui/panel/folders.slint
+msgid "Subfolders"
+msgstr "子文件夹"
+
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Copy settings"
 msgstr "拷贝设置"
@@ -2000,6 +2018,10 @@ msgid "SNAPSHOTS"
 msgstr "快照"
 
 #: crates/greycard-slint/ui/panel/history.slint
+msgid "Snapshots"
+msgstr "快照"
+
+#: crates/greycard-slint/ui/panel/history.slint
 msgid "Restore {}"
 msgstr "恢复 {}"
 
@@ -2032,6 +2054,10 @@ msgstr "拍摄快照"
 
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "HISTORY"
+msgstr "历史记录"
+
+#: crates/greycard-slint/ui/panel/history.slint
+msgid "History"
 msgstr "历史记录"
 
 #: crates/greycard-slint/ui/panel/history.slint
@@ -2605,6 +2631,10 @@ msgstr[0] "输入的内容将用于所选的全部 {n} 张照片；灰显的词�
 msgid "NAVIGATOR"
 msgstr "导航器"
 
+#: crates/greycard-slint/ui/panel/navigator.slint
+msgid "Navigator"
+msgstr "导航器"
+
 #: crates/greycard-slint/ui/panel/overwrite-sheet.slint
 msgid "Overwrite writes over this file:"
 msgstr "“覆盖”会写在此文件上："
@@ -2690,6 +2720,11 @@ msgstr "报告在下方继续：滚动查看其余部分。"
 #: crates/greycard-slint/ui/panel/recent.slint
 msgid "Recently opened"
 msgstr "最近打开"
+
+#. The left pane's folder menu (macOS): a submenu of each root's own menu
+#: crates/greycard-slint/ui/panel/recent.slint
+msgid "Manage roots"
+msgstr "管理根文件夹"
 
 #. Recently opened: the root a folder is under, 'in Archive'
 #: crates/greycard-slint/ui/panel/recent.slint
@@ -2805,6 +2840,20 @@ msgstr "导出队列"
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "ROOTS"
 msgstr "根文件夹"
+
+#: crates/greycard-slint/ui/panel/roots.slint
+msgid "Roots"
+msgstr "根文件夹"
+
+#. A Mac sidebar heading's "…": the presets' Import and Sync
+#: crates/greycard-slint/ui/panel/presets.slint
+msgid "More"
+msgstr "更多"
+
+#. The macOS header search's hint, the short form of the filter bar's
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "Name, keyword, camera"
+msgstr "名称、关键字、相机"
 
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "Use as an archive"
@@ -9034,6 +9083,31 @@ msgstr "正在检查..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "已在浏览器中打开发布页面：{url}"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Adjustments"
+msgstr "调整"
+
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "Black & white"
+msgstr "黑白"
+
+#: crates/greycard-slint/ui/panel/cull.slint
+msgid "Culling"
+msgstr "选片"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Mask"
+msgstr "蒙版"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Perspective"
+msgstr "透视"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Rotate"
+msgstr "旋转"
+
 
 #, fuzzy
 #~ msgid "The edit's picture could not be made"

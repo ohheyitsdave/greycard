@@ -1696,7 +1696,8 @@ export component App inherits Window {
     }
     pure function left-shown(name: string) -> bool {
         return name == "folders" ? root.folder-tree-shown
-            : name == "roots" || name == "collections" || name == "queue" || name == "metadata" ? root.grid-open
+            : name == "roots" ? root.grid-open && !root.roots-in-menu
+            : name == "collections" || name == "queue" || name == "metadata" ? root.grid-open
             : name == "presets" || name == "snapshots" || name == "history"
                 ? !root.grid-open && !root.cull-mode && !root.frozen
             : false;
@@ -1710,6 +1711,18 @@ export component App inherits Window {
             : i >= 6 && root.left-shown(root.left-name(i - 6)) ? root.left-name(i - 6)
             : i >= 7 && root.left-shown(root.left-name(i - 7)) ? root.left-name(i - 7)
             : "";
+    }
+    // Under Studio the room over a section's heading that sets the
+    // sidebar's groups apart, as a Mac's are, with no hairline: none
+    // over the first on show, nor between two folded ones.
+    pure function left-open(name: string) -> bool {
+        return name == "metadata" ? !root.collapsed-metadata
+            : name == "roots" ? !root.collapsed-roots
+            : root.share-open(name);
+    }
+    pure function left-spaced(i: int) -> bool {
+        return root.left-before(i) != ""
+            && (root.left-open(root.left-before(i)) || root.left-open(root.left-name(i)));
     }
     pure function left-shown-count() -> int {
         return (root.left-shown(root.left-name(0)) ? 1 : 0) + (root.left-shown(root.left-name(1)) ? 1 : 0)
@@ -2430,6 +2443,10 @@ export component App inherits Window {
     in-out property <string> camera-profile: "embedded";
     in property <[ProfileRow]> camera-profile-rows;
     in property <string> camera-profile-note;
+    /// The profiles' folder while there is no profile in it, for the
+    /// Studio themes' short note and its link; empty otherwise.
+    in property <string> camera-profile-folder;
+    callback camera-profile-folder-opened();
     in property <string> camera-profile-warning;
     in property <bool> camera-profiles-any;
     // Every camera's profiles listed: a view of the list, kept in the
@@ -4311,14 +4328,16 @@ export component App inherits Window {
             }
             if Theme.mac: HorizontalLayout {
                 // Clear of the traffic lights where they stand here.
-                padding-left: root.unified-titlebar ? 84px : Theme.space-3;
+                padding-left: root.unified-titlebar ? Theme.traffic-lights : Theme.space-3;
                 padding-right: Theme.space-3;
                 spacing: Theme.space-3;
                 alignment: stretch;
                 // The left pane away and back, as F7 does over the grid.
                 PanelButton {
-                    width: Theme.control-height + 4px;
+                    width: Theme.toolbar-button-width;
                     y: (parent.height - self.height) / 2;
+                    // The toolbar's height for every control on it, the view pair's.
+                    height: Theme.toolbar-button;
                     flat: true;
                     icon: @image-url("icons/panel-left.svg");
                     accessible-label: @tr("Show panel");
@@ -4330,10 +4349,10 @@ export component App inherits Window {
                     }
                 }
                 Rectangle {
-                    width: 2 * 108px + 6px;
+                    width: 2 * Theme.view-segment + 3 * Theme.space-0;
                     background: Theme.control-off;
-                    border-radius: Theme.radius-md + 2px;
-                    height: Theme.control-height + 4px;
+                    border-radius: Theme.radius-group;
+                    height: Theme.toolbar-button;
                     y: (parent.height - self.height) / 2;
                     HorizontalLayout {
                         padding: 2px;
@@ -4416,7 +4435,8 @@ export component App inherits Window {
                     alignment: center;
                     PanelButton {
                         y: (parent.height - self.height) / 2;
-                        width: Theme.control-height + 6px;
+                        height: Theme.toolbar-button;
+                        width: Theme.toolbar-button-width;
                         flat: true;
                         icon: @image-url("icons/rotate-ccw.svg");
                         words: @tr("Undo");
@@ -4426,7 +4446,8 @@ export component App inherits Window {
                     }
                     PanelButton {
                         y: (parent.height - self.height) / 2;
-                        width: Theme.control-height + 6px;
+                        height: Theme.toolbar-button;
+                        width: Theme.toolbar-button-width;
                         flat: true;
                         icon: @image-url("icons/rotate-cw.svg");
                         words: @tr("Redo");
@@ -4439,6 +4460,7 @@ export component App inherits Window {
                 // has them: the panel's foot's button, moved here.
                 if !root.grid-open: PanelButton {
                     y: (parent.height - self.height) / 2;
+                    height: Theme.toolbar-button;
                     text: @tr("zoom" => "Fit");
                     icon: @image-url("icons/maximize.svg");
                     has-menu: true;
@@ -4496,6 +4518,7 @@ export component App inherits Window {
                 // its Stop while a card import runs.
                 if root.grid-open: PanelButton {
                     y: (parent.height - self.height) / 2;
+                    height: Theme.toolbar-button;
                     text: root.import-running ? (root.import-stopping ? @tr("Stopping...") : @tr("Stop import"))
                         : root.lr-running ? @tr("Importing the catalog...") : @tr("Import...");
                     icon: @image-url("icons/camera.svg");
@@ -4531,11 +4554,12 @@ export component App inherits Window {
                     }
                 }
                 Rectangle {
-                    width: 96px;
+                    width: Theme.toolbar-action;
                     PanelButton {
                         x: parent.width - self.width;
                         width: parent.width;
                         y: (parent.height - self.height) / 2;
+                        height: Theme.toolbar-button;
                         text: root.export-under-way ? @tr("Stop export") : @tr("Export...");
                         primary: !root.export-under-way;
                         enabled: root.export-under-way || (!root.busy && root.selected >= 0 && !root.culling);
@@ -4761,10 +4785,14 @@ export component App inherits Window {
         // lone Cull tab would be a mode switch posing as a bar.
         // In its place, over a frame, a line saying why.
         tabs := HorizontalLayout {
-            padding-left: Theme.mac ? Theme.inset-toolbar : Theme.space-1;
-            padding-right: Theme.mac ? Theme.inset-toolbar : Theme.space-1;
-            padding-top: root.frozen && root.selected < 0 ? 0 : Theme.space-2;
-            spacing: Theme.space-2;
+            padding-left: Theme.mac ? Theme.inset-panel : Theme.space-1;
+            padding-right: Theme.mac ? Theme.inset-panel : Theme.space-1;
+            // Under Studio the gap between two cards, as the cards
+            // below have.
+            padding-top: root.frozen && root.selected < 0 ? 0 : Theme.mac ? Theme.inset-panel : Theme.space-2;
+            // Under Studio Cull stands apart from the four tabs, an
+            // outline on its own, as the mode it is.
+            spacing: Theme.mac ? Theme.inset-toolbar : Theme.space-2;
             if root.frozen && root.selected >= 0: frozen-note := Text {
                 text: @tr("Queued for export, shown as it will export. Edit it from its folder.");
                 color: Theme.text-muted;
@@ -4775,7 +4803,10 @@ export component App inherits Window {
                 large: true;
                 // The panel's Tab is the window's: no stop here.
                 tab-stop: false;
-                width: 40px;
+                width: Theme.mac ? self.preferred-width : 40px;
+                horizontal-stretch: 0;
+                label-margin: Theme.mac ? Theme.space-3 : 0px;
+                outlined: true;
                 options: ["Cull"];
                 // The Loupe's mode button at the top of the develop panel
                 labels: [@tr("Cull")];
@@ -4868,6 +4899,13 @@ export component App inherits Window {
         if root.shown-tab == "Masks": list-foot := Rectangle { height: 1px; background: Theme.border; }
         // Named so the tests find the view's own edges.
         panel-view := ScrollPane {
+            // Under Studio the bar lies over the cards' right margin, as
+            // the left pane's over its own, so the margin is the
+            // panel's on both sides.
+            band-width: Theme.mac ? Theme.space-1 + Theme.space-2 - 1px : ScrollBars.band;
+            bar-track-inset: Theme.mac ? Theme.space-1 + 1px : 2px;
+            bar-thumb-inset: Theme.mac ? Theme.space-1 + 1px : 4px;
+            bar-most: Theme.mac ? Theme.space-2 - 2px : 1000px;
             content-y <=> root.panel-scroll;
             keep-in-reach: !root.right-hidden;
             // A scroll as the sections' reach leaves it: the
@@ -4959,10 +4997,12 @@ export component App inherits Window {
             min-height: root.shown-tab == "Masks" ? 0px : 50px;
             panel-sections := VerticalLayout {
                 alignment: start;
-                // Under Studio the design's 12 px round the cards.
-                padding: Theme.mac ? Theme.space-3 : Theme.space-1;
+                // Under Studio the side panels' margin round the cards,
+                // the scope's and the tabs' above: one edge down the
+                // panel, the bar over the right one (`band-width`).
+                padding: Theme.mac ? Theme.inset-panel : Theme.space-1;
                 // Clear of the scroll bar's band, however wide it is.
-                padding-right: max(Theme.mac ? Theme.space-3 : Theme.space-1, ScrollBars.band + 2px);
+                padding-right: Theme.mac ? Theme.inset-panel : max(Theme.space-1, ScrollBars.band + 2px);
                 padding-top: Theme.mac ? 0px : Theme.space-1;
                 if root.shown-tab == "Cull": cull-stack := SectionStack {
                     view: "cull";
@@ -5293,6 +5333,8 @@ export component App inherits Window {
                             camera-profile <=> root.camera-profile;
                             camera-profile-rows: root.camera-profile-rows;
                             camera-profile-note: root.camera-profile-note;
+                            camera-profile-folder: root.camera-profile-folder;
+                            camera-profile-folder-opened => { root.camera-profile-folder-opened(); }
                             camera-profile-warning: root.camera-profile-warning;
                             camera-profiles-any: root.camera-profiles-any;
                             camera-profiles-all <=> root.camera-profiles-all;
@@ -6592,7 +6634,10 @@ export component App inherits Window {
                 VerticalLayout {
                     vertical-stretch: 0;
                     spacing: 2px;
-                    PanelButton {
+                    // Under Studio not in the Loupe with a folder open:
+                    // the folder's name above is its menu, and the
+                    // Library has the button.
+                    if !Theme.mac || root.grid-open || root.open-folder-name == "": PanelButton {
                         // File menu
                         text: @tr("Open folder...");
                         icon: @image-url("icons/folder-open.svg");
@@ -6726,6 +6771,9 @@ export component App inherits Window {
                     }
                     for section[i] in root.left-order: SectionSlot {
                         index: i;
+                        if Theme.mac && root.left-shown(section) && root.left-spaced(i): Rectangle {
+                            height: Theme.space-3;
+                        }
                         drag: left-stack.state;
                         consider(at, top) => { left-stack.consider(at, top); }
                         fills: true;
@@ -6742,7 +6790,7 @@ export component App inherits Window {
                         resize-evened => { root.share-even(root.share-index(root.left-before(i)), root.share-index(section)); }
                         // The library's roots, with the grid: a row a root.
                         if section == "roots" && root.grid-open && !root.roots-in-menu: RootsSection {
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
  flat: true;
                             reorderable: left-stack.movable;
                             reorder-started => { left-stack.start(i); }
@@ -6772,14 +6820,20 @@ export component App inherits Window {
                         // Its share of the pane's height (see `share-folders`):
                         // the section's own bounds, its weight, how it lies now.
                         if section == "folders" && root.folder-tree-shown: Rectangle {
+                            // Under Studio half the pane at most, so a deep
+                            // tree leaves the lists under it in sight; the
+                            // open folder's row is scrolled to (`bring-in`).
+                            property <length> most: Theme.mac
+                                ? max(folders-section.min-height, left-sections-view.visible-height / 2)
+                                : folders-section.max-height;
                             min-height: folders-section.min-height;
-                            preferred-height: folders-section.preferred-height;
-                            max-height: folders-section.max-height;
+                            preferred-height: min(folders-section.preferred-height, self.most);
+                            max-height: min(folders-section.max-height, self.most);
                             min-width: folders-section.min-width;
                             preferred-width: folders-section.preferred-width;
                             vertical-stretch: root.share-folders;
-                            property <length> grown: self.height - folders-section.preferred-height;
-                            property <length> room: folders-section.max-height - self.height;
+                            property <length> grown: self.height - self.preferred-height;
+                            property <length> room: self.max-height - self.height;
                             // Told only when a gap asks (a hover, a press, or a release): a
                             // handler on the height itself would lay the section out
                             // as it is made, and its fold would then move as its list
@@ -6787,7 +6841,7 @@ export component App inherits Window {
                             property <int> asked: root.share-ask;
                             changed asked => { root.share-laid(0, self.grown, self.room); }
                             folders-section := FoldersSection {
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
  flat: true;
                                 reorderable: left-stack.movable;
                                 reorder-started => { left-stack.start(i); }
@@ -6829,7 +6883,7 @@ export component App inherits Window {
                             property <int> asked: root.share-ask;
                             changed asked => { root.share-laid(1, self.grown, self.room); }
                             collections-section := CollectionsSection {
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
  flat: true;
                                 reorderable: left-stack.movable;
                                 reorder-started => { left-stack.start(i); }
@@ -6856,7 +6910,7 @@ export component App inherits Window {
                         // roots, since it is no folder; with nothing to fold,
                         // so folding one never hides the one way into its view.
                         if section == "queue" && root.grid-open: queue-header := QueueHeader {
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
                             reorderable: left-stack.movable;
                             reorder-started => { left-stack.start(i); }
                             reorder-moved(x, y) => { left-stack.move(x, y); }
@@ -6875,7 +6929,7 @@ export component App inherits Window {
                         // the roots, folders, and collections at first, which
                         // say where the user is; this says what is chosen there.
                         if section == "metadata" && root.grid-open: MetaSection {
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
  flat: true;
  flat-inset: Theme.space-2;
                             reorderable: left-stack.movable;
@@ -6924,7 +6978,7 @@ export component App inherits Window {
                             changed asked => { root.share-laid(2, self.grown, self.room); }
                             presets-section := PresetsSection {
  flat: true;
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
                                 reorderable: left-stack.movable;
                                 reorder-started => { left-stack.start(i); }
                                 reorder-moved(x, y) => { left-stack.move(x, y); }
@@ -6986,7 +7040,7 @@ export component App inherits Window {
                             changed asked => { root.share-laid(3, self.grown, self.room); }
                             snapshots-section := SnapshotsSection {
  flat: true;
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
                                 reorderable: left-stack.movable;
                                 reorder-started => { left-stack.start(i); }
                                 reorder-moved(x, y) => { left-stack.move(x, y); }
@@ -7025,7 +7079,7 @@ export component App inherits Window {
                             changed asked => { root.share-laid(4, self.grown, self.room); }
                             history-section := HistorySection {
  flat: true;
- ruled: i > 0 && root.left-order[i - 1] == "folders";
+ ruled: false;
                                 reorderable: left-stack.movable;
                                 reorder-started => { left-stack.start(i); }
                                 reorder-moved(x, y) => { left-stack.move(x, y); }

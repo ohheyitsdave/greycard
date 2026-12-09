@@ -478,6 +478,16 @@ msgstr "프로필 톤 곡선"
 msgid "Show all cameras"
 msgstr "모든 카메라 표시"
 
+#. The camera profiles section, with no DCP file in the profiles folder yet
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "No profiles yet."
+msgstr "아직 프로필이 없습니다."
+
+#. The camera profiles section: the link that opens the folder DCP files go in
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "Open profiles folder"
+msgstr "프로필 폴더 열기"
+
 #: crates/greycard-slint/ui/panel/assets.slint
 msgid "LOOK"
 msgstr "룩"
@@ -560,6 +570,10 @@ msgstr "스마트 컬렉션"
 
 #: crates/greycard-slint/ui/panel/collections.slint
 msgid "COLLECTIONS"
+msgstr "컬렉션"
+
+#: crates/greycard-slint/ui/panel/collections.slint
+msgid "Collections"
 msgstr "컬렉션"
 
 #. A collection's menu: show it in capture order rather than hand order
@@ -1749,6 +1763,10 @@ msgstr "폴더"
 msgid "With subfolders"
 msgstr "하위 폴더 포함"
 
+#: crates/greycard-slint/ui/panel/folders.slint
+msgid "Subfolders"
+msgstr "하위 폴더"
+
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Copy settings"
 msgstr "설정 복사"
@@ -2004,6 +2022,10 @@ msgid "SNAPSHOTS"
 msgstr "스냅숏"
 
 #: crates/greycard-slint/ui/panel/history.slint
+msgid "Snapshots"
+msgstr "스냅숏"
+
+#: crates/greycard-slint/ui/panel/history.slint
 msgid "Restore {}"
 msgstr "{} 복원"
 
@@ -2036,6 +2058,10 @@ msgstr "만들기"
 
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "HISTORY"
+msgstr "작업 내역"
+
+#: crates/greycard-slint/ui/panel/history.slint
+msgid "History"
 msgstr "작업 내역"
 
 #: crates/greycard-slint/ui/panel/history.slint
@@ -2613,6 +2639,10 @@ msgstr[0] ""
 msgid "NAVIGATOR"
 msgstr "탐색기"
 
+#: crates/greycard-slint/ui/panel/navigator.slint
+msgid "Navigator"
+msgstr "탐색기"
+
 #: crates/greycard-slint/ui/panel/overwrite-sheet.slint
 msgid "Overwrite writes over this file:"
 msgstr "'덮어쓰기'는 다음 파일을 덮어씁니다:"
@@ -2698,6 +2728,11 @@ msgstr "보고서가 아래에 이어집니다. 스크롤하여 나머지를 보
 #: crates/greycard-slint/ui/panel/recent.slint
 msgid "Recently opened"
 msgstr "최근에 연 항목"
+
+#. The left pane's folder menu (macOS): a submenu of each root's own menu
+#: crates/greycard-slint/ui/panel/recent.slint
+msgid "Manage roots"
+msgstr "루트 폴더 관리"
 
 #. Recently opened: the root a folder is under, 'in Archive'
 #: crates/greycard-slint/ui/panel/recent.slint
@@ -2813,6 +2848,20 @@ msgstr "내보내기 대기열"
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "ROOTS"
 msgstr "루트 폴더"
+
+#: crates/greycard-slint/ui/panel/roots.slint
+msgid "Roots"
+msgstr "루트 폴더"
+
+#. A Mac sidebar heading's "…": the presets' Import and Sync
+#: crates/greycard-slint/ui/panel/presets.slint
+msgid "More"
+msgstr "더 보기"
+
+#. The macOS header search's hint, the short form of the filter bar's
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "Name, keyword, camera"
+msgstr "이름, 키워드, 카메라"
 
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "Use as an archive"
@@ -9195,6 +9244,31 @@ msgstr "확인 중..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "브라우저에서 릴리스 페이지를 열었습니다: {url}"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Adjustments"
+msgstr "조정"
+
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "Black & white"
+msgstr "흑백"
+
+#: crates/greycard-slint/ui/panel/cull.slint
+msgid "Culling"
+msgstr "선별"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Mask"
+msgstr "마스크"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Perspective"
+msgstr "원근 보정"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Rotate"
+msgstr "회전"
+
 
 #, fuzzy
 #~ msgid "The edit's picture could not be made"

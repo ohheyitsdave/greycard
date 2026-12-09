@@ -1,6 +1,6 @@
 # §835. The Studio themes and their tokens (2026-12-03)
 
-0.14.0 adds two themes, Studio and Studio Light, made after the Mac:
+0.14.1 adds two themes, Studio and Studio Light, made after the Mac:
 its greys and blue, cards for the develop sections, a toolbar that is
 the title bar on the Mac. They were built over a week of reviews
 against a design canvas, and most of what the reviews found was not a
@@ -29,9 +29,12 @@ checked against renders of the earlier tree, pixel for pixel, for
 Charcoal and Light.
 
 **Two tests hold it.** `crates/greycard-slint/tests/studio_tokens.rs`
-scans the Slint files for a length or a colour written out in the
-branch a Studio theme takes, as `tests/untranslated.rs` scans for
-words outside `@tr`. A stroke's width (up to 2 px) passes; a size, a
+scans the Slint files for a length or a colour written out where
+only a Studio theme draws: the branch of a `Theme.mac ? … : …` it
+takes, and the element under an `if` that holds only under one
+(`if Theme.mac && …`, or a bool bound to `Theme.mac && …`, as the
+checkbox's `box` is), as `tests/untranslated.rs` scans for words
+outside `@tr`. A stroke's width (up to 2 px) passes; a size, a
 gap, a radius or a colour fails with its file and line.
 `tests/design_tokens.rs` reads `docs/design/tokens.json` and
 `theme.slint` and fails where a token's value differs, dark or light,

@@ -90,7 +90,7 @@ export component WhiteBalanceSection inherits Section {
         }
         Toggle {
             label: @tr("As shot");
-            min-width: as-shot-words.preferred-width + Theme.space-2 + 30px;
+            min-width: as-shot-words.preferred-width + Theme.space-2 + Theme.checkbox + Theme.space-4;
             horizontal-stretch: 0;
             enabled: !root.monochrome;
             checked <=> root.as-shot;
@@ -180,7 +180,7 @@ export component WhiteBalanceSection inherits Section {
             // White balance: the dropper's button, click something neutral
             words: @tr("Neutral");
             accessible-label: @tr("Neutral");
-            width: 28px;
+            width: Theme.toolbar-button;
             enabled: !root.monochrome;
             flat: root.picking != "White";
             primary: root.picking == "White";
@@ -193,7 +193,7 @@ export component WhiteBalanceSection inherits Section {
             icon: @image-url("../icons/pipette.svg");
             words: @tr("Neutral");
             accessible-label: @tr("Neutral");
-            width: 28px;
+            width: Theme.toolbar-button;
             enabled: !root.monochrome;
             flat: root.picking != "White";
             primary: root.picking == "White";

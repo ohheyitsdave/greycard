@@ -150,9 +150,13 @@ export component PresetsSection inherits Section {
             }
         }
         ScrollPane {
+            fade-into: Theme.mac ? Theme.surface : transparent;
             // A row scrolled from under a resting pointer takes its word along.
             changed content-y => { Tips.show("", 0, 0); }
             preset-list := VerticalLayout {
+                // Under Studio the rows end short of the scroll bar, as
+                // the folders' do.
+                padding-right: Theme.mac ? Theme.scrollbar-band : 0px;
                 spacing: 1px;
                 for row in root.rows: Rectangle {
                     height: Theme.list-row;
@@ -212,15 +216,19 @@ export component PresetsSection inherits Section {
                             }
                         }
                     }
+                    // Under Studio a group is a branch of the list's tree,
+                    // as a year is in the folders': its triangle first,
+                    // its name in a row's words, its presets one step in,
+                    // a preset in no group where a group's name is.
                     if row.header: HorizontalLayout {
                         padding-left: Theme.space-1;
-                        padding-right: Theme.space-1 + Theme.scrollbar-band;
-                        spacing: Theme.space-1;
+                        padding-right: Theme.mac ? Theme.space-2 : Theme.space-1 + Theme.scrollbar-band;
+                        spacing: Theme.mac ? Theme.space-0 : Theme.space-1;
                         Image {
                             source: @image-url("../icons/chevron-down.svg");
                             colorize: preset-row.has-hover ? Theme.text : Theme.text-muted;
-                            width: Theme.icon;
-                            height: Theme.icon;
+                            width: Theme.mac ? Theme.icon-small : Theme.icon;
+                            height: Theme.mac ? Theme.icon-small : Theme.icon;
                             y: (parent.height - self.height) / 2;
                             transform-rotation: row.folded ? -90deg : 0deg;
                         }
@@ -228,20 +236,23 @@ export component PresetsSection inherits Section {
                             // Said by the row, which it names.
                             accessible-role: none;
                             text: row.group == "" ? PresetWords.favorites : row.text;
-                            color: preset-row.has-hover ? Theme.text : Theme.text-secondary;
-                            font-size: Theme.body-or-xs;
-                            font-weight: Theme.weight-semibold;
+                            color: preset-row.has-hover ? Theme.text : Theme.mac ? Theme.list-fg : Theme.text-secondary;
+                            font-size: Theme.mac ? Theme.list-text : Theme.body-or-xs;
+                            font-weight: Theme.mac ? Theme.weight-regular : Theme.weight-semibold;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             overflow: elide;
                         }
                     }
                     if !row.header: HorizontalLayout {
-                        padding-left: row.under ? Theme.space-2 + Theme.icon : Theme.space-2;
+                        padding-left: Theme.mac
+                            ? Theme.space-1 + Theme.icon-small + Theme.space-0 + (row.under ? Theme.icon-small + Theme.space-1 : 0px)
+                            : row.under ? Theme.space-2 + Theme.icon : Theme.space-2;
                         // Clears the scroll bar's band so an
                         // overflowing list never lets the bin's hit
-                        // area sit under it.
-                        padding-right: Theme.space-1 + Theme.scrollbar-band;
+                        // area sit under it. Under Studio the band is
+                        // the list's, past the row.
+                        padding-right: Theme.mac ? Theme.space-2 : Theme.space-1 + Theme.scrollbar-band;
                         spacing: Theme.space-1;
                         Text {
                             // Said by the row, which it names.
@@ -253,11 +264,36 @@ export component PresetsSection inherits Section {
                             horizontal-stretch: 1;
                             overflow: elide;
                         }
+                        // Under Studio the bin before the star, the star
+                        // last, in the column the folders' counts end in.
+                        if Theme.mac: Rectangle {
+                            width: Theme.icon;
+                            accessible-role: button;
+                            accessible-label: @tr("Remove {}", row.text);
+                            accessible-action-default => { root.confirm-remove = row.index; }
+                            Image {
+                                source: @image-url("../icons/trash-2.svg");
+                                colorize: preset-bin-studio.has-hover || root.confirm-remove == row.index ? Theme.text : Theme.text-muted;
+                                // Under Studio at the pointer only, as a Mac list's
+                                // row actions are.
+                                opacity: !Theme.mac || preset-row.has-hover || preset-bin-studio.has-hover
+                                    || root.confirm-remove == row.index ? 1 : 0;
+                                width: Theme.icon;
+                                height: Theme.icon;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            preset-bin-studio := TipArea {
+                                words: @tr("Remove");
+                                mouse-cursor: MouseCursor.pointer;
+                                clicked => { root.confirm-remove = row.index; }
+                            }
+                        }
                         // The star: filled for a favorite, outlined
                         // under the pointer otherwise, and a click
                         // either way.
                         favorite-star := Rectangle {
-                            width: Theme.control-height - 6px;
+                            width: Theme.mac ? Theme.icon : Theme.control-height - 6px;
                             accessible-role: button;
                             accessible-label: row.favorite ? PresetWords.remove-favorite : PresetWords.add-favorite;
                             // Its key, for automation: the preset's place
@@ -288,7 +324,7 @@ export component PresetsSection inherits Section {
                                 clicked => { root.favorite-toggled(row.index); }
                             }
                         }
-                        Rectangle {
+                        if !Theme.mac: Rectangle {
                             width: Theme.control-height - 6px;
                             accessible-role: button;
                             accessible-label: @tr("Remove {}", row.text);

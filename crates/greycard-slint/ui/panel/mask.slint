@@ -725,11 +725,11 @@ export component AdjustmentsSection inherits Section {
                     padding: Theme.space-2;
                     spacing: Theme.space-2;
                     Text {
-                        text: root.component-heading.to-uppercase();
+                        text: Theme.mac ? root.component-heading : root.component-heading.to-uppercase();
                         color: Theme.text-secondary;
                         font-size: Theme.font-xs;
                         font-weight: Theme.weight-semibold;
-                        letter-spacing: 0.8px;
+                        letter-spacing: Theme.mac ? 0px : 0.8px;
                         overflow: elide;
                     }
                     if root.has-feather: feather-slider := EditSlider {

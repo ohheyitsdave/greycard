@@ -469,6 +469,16 @@ msgstr ""
 msgid "Show all cameras"
 msgstr ""
 
+#. The camera profiles section, with no DCP file in the profiles folder yet
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "No profiles yet."
+msgstr ""
+
+#. The camera profiles section: the link that opens the folder DCP files go in
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "Open profiles folder"
+msgstr ""
+
 #: crates/greycard-slint/ui/panel/assets.slint
 msgid "LOOK"
 msgstr ""

@@ -16,6 +16,9 @@ export component CameraSection inherits Section {
     /// grouped under their cameras' names, this camera's first.
     in property <[ProfileRow]> camera-profile-rows;
     in property <string> camera-profile-note;
+    /// The profiles' folder while it holds none; empty otherwise.
+    in property <string> camera-profile-folder;
+    callback camera-profile-folder-opened();
     in property <string> camera-profile-warning;
     /// Whether the profile directory holds any profile, for the switch.
     in property <bool> camera-profiles-any;
@@ -39,7 +42,9 @@ export component CameraSection inherits Section {
     collapsed <=> root.collapsed-camera;
     if root.raw-input: profile-box := Rectangle {
         border-radius: Theme.radius-md;
-        background: Theme.mac ? Theme.control-off : Theme.base;
+        // Under Studio a list in the card, as a sidebar's is: no ground
+        // of its own, which made it read as a field to type in.
+        background: Theme.mac ? transparent : Theme.base;
         border-width: Theme.mac ? 0px : 1px;
         border-color: Theme.border;
         // The whole list up to twelve rows, the rest a scroll away, so
@@ -50,13 +55,18 @@ export component CameraSection inherits Section {
         height: min(profile-list.preferred-height, self.cap);
         ScrollPane {
             profile-list := VerticalLayout {
-                padding: 2px;
+                // Under Studio none: the rows' own margin sets their words
+                // in from the card's, as a sidebar's rows have theirs.
+                padding: Theme.mac ? 0px : 2px;
                 spacing: 2px;
                 for row in root.camera-profile-rows: Rectangle {
                     property <bool> on: !row.heading && row.name == root.camera-profile;
                     height: Theme.control-height;
                     border-radius: Theme.radius-sm;
-                    background: on ? (Theme.mac ? Theme.seg-on : Theme.raised) : (profile-row.has-hover ? Theme.hover : transparent);
+                    // Under Studio the chosen row its check and its words,
+                    // not a fill: the pointer's fill stays the pointer's.
+                    background: on && !Theme.mac ? Theme.raised
+                    : (profile-row.has-hover ? (Theme.mac ? Theme.control-hover : Theme.hover) : transparent);
                     animate background { duration: Theme.quick; }
                     profile-row := TouchArea {
                         mouse-cursor: MouseCursor.pointer;
@@ -139,6 +149,17 @@ export component CameraSection inherits Section {
                             horizontal-stretch: 1;
                             overflow: elide;
                         }
+                        if Theme.mac && on: Rectangle {
+                            width: Theme.icon-small;
+                            Image {
+                                source: @image-url("../icons/check.svg");
+                                colorize: Theme.accent-text;
+                                width: Theme.icon-small;
+                                height: Theme.icon-small;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
                     }
                 }
             }
@@ -165,11 +186,42 @@ export component CameraSection inherits Section {
         font-size: Theme.font-xs;
         wrap: word-wrap;
     }
-    if root.raw-input && root.camera-profile-note != "": Text {
+    // Under Studio, with no profile yet, one short line and a way to
+    // the folder, not the folder's whole path over two lines.
+    if root.raw-input && root.camera-profile-note != "" && !(Theme.mac && root.camera-profile-folder != ""): Text {
         text: root.camera-profile-note;
         color: Theme.text-muted;
         font-size: Theme.font-xs;
         wrap: word-wrap;
+    }
+    if root.raw-input && Theme.mac && root.camera-profile-folder != "": HorizontalLayout {
+        spacing: Theme.space-1;
+        Text {
+            // The camera profiles section, with no DCP file in the
+            // profiles folder yet
+            text: @tr("No profiles yet.");
+            color: Theme.text-muted;
+            font-size: Theme.font-xs;
+            vertical-alignment: center;
+        }
+        folder-link := Text {
+            // The camera profiles section: the link that opens the folder
+            // DCP files go in
+            text: @tr("Open profiles folder");
+            color: folder-touch.has-hover ? Theme.text : Theme.accent-text;
+            font-size: Theme.font-xs;
+            font-weight: Theme.weight-medium;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            folder-touch := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                accessible-role: button;
+                accessible-label: folder-link.text;
+                accessible-description: root.camera-profile-folder;
+                accessible-action-default => { root.camera-profile-folder-opened(); }
+                clicked => { root.camera-profile-folder-opened(); }
+            }
+        }
     }
     if !root.raw-input: Text {
         text: root.source-note;
@@ -221,17 +273,21 @@ export component LookSection inherits Section {
     // body they were fitted for when any was.
     Rectangle {
         border-radius: Theme.radius-md;
-        background: Theme.mac ? Theme.control-off : Theme.base;
+        // Under Studio a list in the card, as a sidebar's is: no ground
+        // of its own, which made it read as a field to type in.
+        background: Theme.mac ? transparent : Theme.base;
         border-width: Theme.mac ? 0px : 1px;
         border-color: Theme.border;
         VerticalLayout {
-            padding: 2px;
+            padding: Theme.mac ? 0px : 2px;
             spacing: 2px;
             for row in root.look-rows: Rectangle {
                 property <bool> on: !row.heading && row.name == root.look-name;
                 height: Theme.control-height;
                 border-radius: Theme.radius-sm;
-                background: on ? (Theme.mac ? Theme.seg-on : Theme.raised) : (look-row.has-hover ? Theme.hover : transparent);
+                // Under Studio the chosen row its check and its words.
+                background: on && !Theme.mac ? Theme.raised
+                    : (look-row.has-hover ? (Theme.mac ? Theme.control-hover : Theme.hover) : transparent);
                 animate background { duration: Theme.quick; }
                 look-row := TouchArea {
                     mouse-cursor: MouseCursor.pointer;
@@ -333,6 +389,17 @@ export component LookSection inherits Section {
                         color: Theme.text-muted;
                         font-size: Theme.font-xs;
                         vertical-alignment: center;
+                    }
+                    if Theme.mac && on: Rectangle {
+                        width: Theme.icon-small;
+                        Image {
+                            source: @image-url("../icons/check.svg");
+                            colorize: Theme.accent-text;
+                            width: Theme.icon-small;
+                            height: Theme.icon-small;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
                     }
                 }
             }

@@ -478,6 +478,16 @@ msgstr "プロファイルのトーンカーブ"
 msgid "Show all cameras"
 msgstr "すべてのカメラを表示"
 
+#. The camera profiles section, with no DCP file in the profiles folder yet
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "No profiles yet."
+msgstr "プロファイルはまだありません。"
+
+#. The camera profiles section: the link that opens the folder DCP files go in
+#: crates/greycard-slint/ui/panel/assets.slint
+msgid "Open profiles folder"
+msgstr "プロファイルフォルダーを開く"
+
 #: crates/greycard-slint/ui/panel/assets.slint
 msgid "LOOK"
 msgstr "ルック"
@@ -560,6 +570,10 @@ msgstr "スマートコレクション"
 
 #: crates/greycard-slint/ui/panel/collections.slint
 msgid "COLLECTIONS"
+msgstr "コレクション"
+
+#: crates/greycard-slint/ui/panel/collections.slint
+msgid "Collections"
 msgstr "コレクション"
 
 #. A collection's menu: show it in capture order rather than hand order
@@ -1748,6 +1762,10 @@ msgstr "フォルダー"
 msgid "With subfolders"
 msgstr "サブフォルダーを含む"
 
+#: crates/greycard-slint/ui/panel/folders.slint
+msgid "Subfolders"
+msgstr "サブフォルダー"
+
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Copy settings"
 msgstr "設定をコピー"
@@ -2003,6 +2021,10 @@ msgid "SNAPSHOTS"
 msgstr "スナップショット"
 
 #: crates/greycard-slint/ui/panel/history.slint
+msgid "Snapshots"
+msgstr "スナップショット"
+
+#: crates/greycard-slint/ui/panel/history.slint
 msgid "Restore {}"
 msgstr "{}を復元"
 
@@ -2035,6 +2057,10 @@ msgstr "作成"
 
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "HISTORY"
+msgstr "ヒストリー"
+
+#: crates/greycard-slint/ui/panel/history.slint
+msgid "History"
 msgstr "ヒストリー"
 
 #: crates/greycard-slint/ui/panel/history.slint
@@ -2614,6 +2640,10 @@ msgstr[0] ""
 msgid "NAVIGATOR"
 msgstr "ナビゲーター"
 
+#: crates/greycard-slint/ui/panel/navigator.slint
+msgid "Navigator"
+msgstr "ナビゲーター"
+
 #: crates/greycard-slint/ui/panel/overwrite-sheet.slint
 msgid "Overwrite writes over this file:"
 msgstr "「上書き」は次のファイルを上書きします："
@@ -2700,6 +2730,11 @@ msgstr "レポートは下に続きます。スクロールして残りを表示
 #: crates/greycard-slint/ui/panel/recent.slint
 msgid "Recently opened"
 msgstr "最近開いた項目"
+
+#. The left pane's folder menu (macOS): a submenu of each root's own menu
+#: crates/greycard-slint/ui/panel/recent.slint
+msgid "Manage roots"
+msgstr "ルートフォルダーを管理"
 
 #. Recently opened: the root a folder is under, 'in Archive'
 #: crates/greycard-slint/ui/panel/recent.slint
@@ -2816,6 +2851,20 @@ msgstr "書き出しキュー"
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "ROOTS"
 msgstr "ルートフォルダー"
+
+#: crates/greycard-slint/ui/panel/roots.slint
+msgid "Roots"
+msgstr "ルートフォルダー"
+
+#. A Mac sidebar heading's "…": the presets' Import and Sync
+#: crates/greycard-slint/ui/panel/presets.slint
+msgid "More"
+msgstr "その他"
+
+#. The macOS header search's hint, the short form of the filter bar's
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "Name, keyword, camera"
+msgstr "名前、キーワード、カメラ"
 
 #: crates/greycard-slint/ui/panel/roots.slint
 msgid "Use as an archive"
@@ -9206,6 +9255,31 @@ msgstr "確認中..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "ブラウザーでリリースページを開きました：{url}"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Adjustments"
+msgstr "補正"
+
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "Black & white"
+msgstr "白黒"
+
+#: crates/greycard-slint/ui/panel/cull.slint
+msgid "Culling"
+msgstr "選別"
+
+#: crates/greycard-slint/ui/panel/mask.slint
+msgid "Mask"
+msgstr "マスク"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Perspective"
+msgstr "遠近補正"
+
+#: crates/greycard-slint/ui/panel/crop.slint
+msgid "Rotate"
+msgstr "回転"
+
 
 #, fuzzy
 #~ msgid "The edit's picture could not be made"

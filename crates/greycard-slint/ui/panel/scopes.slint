@@ -57,14 +57,14 @@ export component PanelHead inherits VerticalLayout {
 
     // While the vectorscope shows, the shot's lines fold away to make
     // room for its circle; the file's name and the undo buttons stay.
-    property <bool> shot-folded: !root.culling && root.scope == "Vector";
+    // Under Studio every scope is one height, and nothing folds.
+    property <bool> shot-folded: !Theme.mac && !root.culling && root.scope == "Vector";
 
-    // Under Studio the design's inspector: 14 px all round, the file's
-    // name and the undo in the toolbar, the shot one line under the
-    // histogram.
-    padding-left: Theme.mac ? Theme.inset-toolbar : Theme.space-1;
-    padding-right: Theme.mac ? Theme.inset-toolbar : Theme.space-1;
-    padding-top: Theme.mac ? Theme.inset-toolbar : Theme.space-3;
+    // Under Studio the side panels' margin all round, the file's name,
+    // the shot and the undo in the toolbar.
+    padding-left: Theme.mac ? Theme.inset-panel : Theme.space-1;
+    padding-right: Theme.mac ? Theme.inset-panel : Theme.space-1;
+    padding-top: Theme.mac ? Theme.inset-panel : Theme.space-3;
     spacing: Theme.space-2;
     // The file and what it was shot at, as one
     // caption: the name, then the body and its
@@ -77,7 +77,9 @@ export component PanelHead inherits VerticalLayout {
     // next. The companion's line comes and goes
     // with it. The vectorscope folds them away
     // (`shot-folded`).
-    VerticalLayout {
+    // Under Studio none of it: the toolbar has the name, the shot and
+    // the undo, and an empty block here would take the gap below it.
+    if !Theme.mac: VerticalLayout {
         spacing: 2px;
         if !Theme.mac: HorizontalLayout {
             padding-left: Theme.space-1;
@@ -186,7 +188,17 @@ export component PanelHead inherits VerticalLayout {
     }
     // The scopes read the develop; in culling
     // there is none, and they are not shown.
-    if !root.culling: VerticalLayout {
+    // Under Studio the scope and its row are one instrument on the
+    // scope's dark ground, the row straight under the picture, in the
+    // scope's own colours under both themes: it reads as the scope's.
+    if !root.culling: Rectangle {
+        background: Theme.mac ? Theme.hist : transparent;
+        border-radius: Theme.mac ? Theme.radius-lg : 0px;
+        VerticalLayout {
+        padding-left: Theme.mac ? Theme.space-0 : 0px;
+        padding-right: Theme.mac ? Theme.space-0 : 0px;
+        padding-top: Theme.mac ? Theme.space-0 : 0px;
+        padding-bottom: Theme.mac ? Theme.space-1 : 0px;
         spacing: Theme.space-1;
         scope-box := Rectangle {
             // A waveform wants height to hold its trace apart; the
@@ -194,11 +206,14 @@ export component PanelHead inherits VerticalLayout {
             // the middle, 180 px across, with the shot's lines folded
             // away to make room for it, so the panel below moves by
             // tens of pixels when it is chosen rather than a hundred.
-            height: root.scope == "Vector" ? 180px
-                : (root.scope == "RGB" ? (Theme.mac ? Theme.scope-height : 84px) : 144px);
+            // Under Studio all four are one height, so nothing below
+            // moves at all.
+            height: Theme.mac ? Theme.scope-height
+                : root.scope == "Vector" ? 180px
+                : root.scope == "RGB" ? 84px : 144px;
             background: Theme.hist;
             border-radius: Theme.mac ? Theme.radius-group : 0px;
-            border-width: Theme.mac ? 1px : 0px;
+            border-width: 0px;
             border-color: Theme.border;
             clip: true;
             // What the scope's picture fills, and its marks are placed
@@ -297,7 +312,10 @@ export component PanelHead inherits VerticalLayout {
             }
         }
         HorizontalLayout {
-            spacing: Theme.space-1;
+            // Under Studio the views lie on the box's ground with no
+            // frame of their own, and Selection, a filter on them and
+            // not one of them, past a hairline.
+            spacing: Theme.mac ? Theme.space-2 : Theme.space-1;
             scope-row := Segmented {
                 // The panel's Tab is the window's: no stop here.
                 tab-stop: false;
@@ -309,8 +327,18 @@ export component PanelHead inherits VerticalLayout {
                 rounded: Theme.mac;
                 padded: Theme.mac;
                 bordered: false;
+                grounded: false;
+                on-scope: true;
                 current <=> root.scope;
                 selected(name) => { root.scope-changed(name); }
+            }
+            if Theme.mac: VerticalLayout {
+                padding-top: Theme.space-1;
+                padding-bottom: Theme.space-1;
+                Rectangle {
+                    width: 1px;
+                    background: Theme.scope-line;
+                }
             }
             // Selection: every bin weighed by the mask, so a skin mask
             // shows the skin cloud on the vectorscope and a face its
@@ -319,12 +347,14 @@ export component PanelHead inherits VerticalLayout {
                 property <bool> on: root.scope-selection && root.scope-mask-active;
                 horizontal-stretch: 0;
                 width: selection-label.preferred-width + 2 * Theme.space-2;
-                height: Theme.control-height;
+                // Under Studio as tall as the scopes' row, on no ground
+                // and with no frame, filled while on as a view is.
+                height: Theme.mac ? Theme.segment-height + 2 * Theme.space-0 : Theme.control-height;
                 border-width: Theme.mac ? 0px : 1px;
-                border-color: Theme.border;
-                border-radius: Theme.mac ? Theme.radius-md : 0px;
-                background: self.on ? (Theme.mac ? Theme.track : Theme.raised)
-                    : (selection-touch.has-hover && root.scope-mask-active ? Theme.hover : Theme.mac ? Theme.control-off : Theme.base);
+                border-color: Theme.mac ? Theme.border-strong : Theme.border;
+                border-radius: Theme.mac ? Theme.radius-group : 0px;
+                background: self.on ? (Theme.mac ? Theme.scope-segment-on : Theme.raised)
+                    : (selection-touch.has-hover && root.scope-mask-active ? (Theme.mac ? Theme.scope-line : Theme.hover) : Theme.mac ? transparent : Theme.base);
                 opacity: root.scope-mask-active ? 1 : 0.45;
                 animate background { duration: Theme.quick; }
                 selection-label := Text {
@@ -332,7 +362,7 @@ export component PanelHead inherits VerticalLayout {
                     accessible-role: none;
                     // Scopes: the button that reads the selected area only
                     text: @tr("Selection");
-                    color: parent.on ? Theme.text : Theme.text-secondary;
+                    color: Theme.mac ? (parent.on ? Theme.scope-text-strong : Theme.scope-text) : parent.on ? Theme.text : Theme.text-secondary;
                     font-size: Theme.callout-or-xs;
                     font-weight: parent.on ? Theme.weight-medium : Theme.weight-regular;
                     horizontal-alignment: center;
@@ -360,5 +390,6 @@ export component PanelHead inherits VerticalLayout {
                 }
             }
         }
+    }
     }
 }

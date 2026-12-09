@@ -1,8 +1,12 @@
 //! The Studio themes draw with the design system's tokens alone
 //! (`Theme` in `ui/theme.slint`, after the design system's
 //! `tokens.json`; §835): a scan of the Slint files for a length or a
-//! colour written out in a branch the Studio themes take, the `then`
-//! of a `Theme.mac ? … : …`. A stroke's width (0, 0.5, 1, 1.5 or 2 px)
+//! colour written out where only the Studio themes draw: the `then` of
+//! a `Theme.mac ? … : …` (the `else` of a `!Theme.mac ? … : …`), and
+//! the element under an `if` whose condition holds only under them
+//! (`if Theme.mac: …`, `if Theme.mac && …: …`). A bool bound to
+//! `Theme.mac` or `Theme.mac && …` counts as `Theme.mac` itself in its
+//! file. A stroke's width (0, 0.5, 1, 1.5 or 2 px)
 //! is no measure and passes; a size, a gap, a radius or a colour must
 //! be a token, so a value changes in one place and every site follows.
 //! `theme.slint` is where the tokens are written, and is not scanned.
@@ -24,24 +28,149 @@ struct Literal {
 fn studio_literals(source: &str) -> Vec<Literal> {
     let code = without_comments(source);
     let bytes = code.as_bytes();
+    let mut names = vec!["Theme.mac".to_string()];
+    for alias in studio_aliases(&code) {
+        names.push(format!("root.{alias}"));
+        names.push(alias);
+    }
     let mut found = Vec::new();
+    for name in &names {
+        for start in mentions(&code, name) {
+            let at = start + name.len();
+            let negated = start > 0 && bytes[start - 1] == b'!';
+            if let Some(then) = branch_start(bytes, at) {
+                let end = branch_end(bytes, then);
+                if negated {
+                    if bytes.get(end) == Some(&b':') {
+                        found.extend(literals_in(&code, end + 1, otherwise_end(bytes, end + 1)));
+                    }
+                } else {
+                    found.extend(literals_in(&code, then, end));
+                }
+            } else if !negated && let Some((from, to)) = studio_element(&code, start) {
+                found.extend(literals_in(&code, from, to));
+            }
+        }
+    }
+    found.sort_by_key(|l| l.line);
+    found.dedup();
+    found
+}
+
+/// Where `name` stands in `code` as a name of its own: not part of a
+/// longer one, nor a property's own declaration.
+fn mentions(code: &str, name: &str) -> Vec<usize> {
+    let bytes = code.as_bytes();
+    let part = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+    let mut out = Vec::new();
     let mut at = 0;
-    while let Some(i) = code[at..].find("Theme.mac") {
+    while let Some(i) = code[at..].find(name) {
         let start = at + i;
-        at = start + "Theme.mac".len();
-        if bytes
-            .get(at)
-            .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
-        {
+        at = start + name.len();
+        let before = start.checked_sub(1).map(|p| bytes[p]);
+        if before.is_some_and(|b| part(b) || b == b'.') || bytes.get(at).is_some_and(|&b| part(b)) {
             continue;
         }
-        let Some(then) = branch_start(bytes, at) else {
+        if code[at..].trim_start().starts_with(':') && !code[..start].trim_end().ends_with("if") {
+            continue;
+        }
+        out.push(start);
+    }
+    out
+}
+
+/// The bools of a file bound to `Theme.mac` or `Theme.mac && …`: true
+/// only under the Studio themes.
+fn studio_aliases(code: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, _) in code.match_indices("property <bool> ") {
+        let rest = &code[i + "property <bool> ".len()..];
+        let Some(colon) = rest.find(':') else {
             continue;
         };
-        let end = branch_end(bytes, then);
-        found.extend(literals_in(&code, then, end));
+        let name = rest[..colon].trim();
+        let Some(end) = rest[colon..].find(';') else {
+            continue;
+        };
+        let binding = rest[colon + 1..colon + end].trim();
+        let studio = binding == "Theme.mac"
+            || (binding.starts_with("Theme.mac")
+                && binding["Theme.mac".len()..].trim_start().starts_with("&&")
+                && !binding.contains("||"));
+        if studio
+            && !name.is_empty()
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            out.push(name.to_string());
+        }
     }
-    found
+    out
+}
+
+/// The element an `if` holds when its condition, which mentions the
+/// Studio name at `at`, holds only under the Studio themes: a
+/// conjunction with that name not negated. Its body's span, braces in.
+fn studio_element(code: &str, at: usize) -> Option<(usize, usize)> {
+    let head = code[..at].rfind([';', '{', '}']).map_or(0, |p| p + 1);
+    let lead = code[head..at].trim_start();
+    if !lead.starts_with("if ") {
+        return None;
+    }
+    let bytes = code.as_bytes();
+    let mut depth = 0i32;
+    let mut colon = at;
+    while colon < bytes.len() {
+        match bytes[colon] {
+            b'(' | b'[' => depth += 1,
+            b')' | b']' => depth -= 1,
+            b':' if depth == 0 => break,
+            b';' | b'{' | b'}' => return None,
+            _ => {}
+        }
+        colon += 1;
+    }
+    if code[head..colon].contains("||") {
+        return None;
+    }
+    let open = colon + code[colon..].find('{')?;
+    let mut depth = 0i32;
+    let mut end = open;
+    while end < bytes.len() {
+        match bytes[end] {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((open, end));
+                }
+            }
+            b'"' => {
+                end += 1;
+                while end < bytes.len() && bytes[end] != b'"' {
+                    end += usize::from(bytes[end] == b'\\') + 1;
+                }
+            }
+            _ => {}
+        }
+        end += 1;
+    }
+    None
+}
+
+/// Where the `else` that starts at `from` ends: the binding's end.
+fn otherwise_end(bytes: &[u8], from: usize) -> usize {
+    let mut depth = 0i32;
+    let mut at = from;
+    while at < bytes.len() {
+        match bytes[at] {
+            b'(' | b'[' => depth += 1,
+            b')' | b']' if depth > 0 => depth -= 1,
+            b')' | b']' | b';' | b'}' => return at,
+            _ => {}
+        }
+        at += 1;
+    }
+    at
 }
 
 /// Where the `then` of the conditional `Theme.mac` stands in begins:
@@ -245,8 +374,37 @@ fn the_scan_finds_a_studio_branch_s_literals_and_passes_the_rest() {
         found("border-width: Theme.mac ? 1.5px : 0;"),
         Vec::<String>::new()
     );
+    // Under an `if` only the Studio themes pass, the element and what
+    // it holds; under one the others pass too, nothing.
     assert_eq!(
-        found("if Theme.mac: Rectangle { height: 10px; }"),
+        found("if Theme.mac: Rectangle { height: 10px; Text { x: 3px; } }"),
+        ["10px", "3px"]
+    );
+    assert_eq!(
+        found("if Theme.mac && root.flat: Rectangle { width: 6px; }"),
+        ["6px"]
+    );
+    assert_eq!(
+        found("if !Theme.mac: Rectangle { height: 10px; }"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        found("if Theme.mac || wide: Rectangle { height: 10px; }"),
+        Vec::<String>::new()
+    );
+    // The other themes' branch of a negated condition is the Studio one.
+    assert_eq!(found("w: !Theme.mac ? 12px : 14px;"), ["14px"]);
+    // A bool bound to Theme.mac is Theme.mac.
+    assert_eq!(
+        found(
+            "property <bool> box: Theme.mac && !root.flat;\nif root.box: Rectangle { width: 14px; }\nr: box ? 4px : 2px;"
+        ),
+        ["14px", "4px"]
+    );
+    assert_eq!(
+        found(
+            "property <bool> wide: Theme.mac || root.flat;\nif root.wide: Rectangle { width: 14px; }"
+        ),
         Vec::<String>::new()
     );
     assert_eq!(found("// Theme.mac ? 40px\nx: 1;"), Vec::<String>::new());

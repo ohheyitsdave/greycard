@@ -156,7 +156,7 @@ export component CurvesSection inherits Section {
             icon: @image-url("../icons/pipette.svg");
             words: @tr("picker" => "Pick");
             accessible-label: @tr("picker" => "Pick");
-            width: 28px;
+            width: Theme.toolbar-button;
             flat: root.picking != "Curve";
             primary: root.picking == "Curve";
             enabled: root.curves-enabled;
