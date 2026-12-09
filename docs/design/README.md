@@ -4,7 +4,7 @@ The design system of greycard's two Studio themes, **Studio** (dark) and **Studi
 
 **Status.** A proposal, not yet taken up by the maintainer: it covers the Studio themes alone, and the other themes stay as they were, pixel for pixel.
 
-**Where it lives.** The source is the repository's `docs/design/` folder: `tokens.json` holds the values, this README the rules, `components.md` the components and `decisions.md` the record of conflicts settled. The artifact on claude.ai is a view of that folder and is updated from it; when the two differ, the repository wins. A test (`crates/greycard-slint/tests/design_tokens.rs`) holds `ui/theme.slint` to `tokens.json`, and another (`tests/studio_tokens.rs`) keeps numbers and colours out of the Studio branches of the Slint files (§835).
+**Where it lives.** The source is the repository's `docs/design/` folder: `tokens.json` holds the values, this README the rules, `components.md` the components and `decisions.md` the record of conflicts settled. The artifact on claude.ai is a view of that folder and is updated from it; when the two differ, the repository wins. A test (`crates/greycard-slint/tests/design_tokens.rs`) holds `ui/theme.slint` to `tokens.json`, and another (`tests/studio_tokens.rs`) keeps numbers and colours out of the Studio branches of the Slint files (§838).
 
 ## Principles
 

@@ -5,6 +5,42 @@ design note behind it.
 
 ## 0.14.1
 
+### Develop
+
+- Developing a picture is quicker: copies to and from the graphics card go a band at a time
+  ([§831](https://github.com/jessolmstead/greycard/blob/master/docs/notes/831-the-copies-to-and-from-the-gpu-in-bands.md)).
+- Clarity, Structure, chromatic aberration correction, and capture sharpening no longer corrupt now
+  and then on Windows under DX12 ([§828](https://github.com/jessolmstead/greycard/blob/master/docs/notes/828-gpu-dx12-uav-barrier-workaround.md)).
+- A Black & White picture in the viewport matches its export on a Mac and on Windows under DX12
+  ([§829](https://github.com/jessolmstead/greycard/blob/master/docs/notes/829-viewport-wide-mean-f16-rounding.md)).
+- Chromatic aberration correction at the edge of clipped highlights matches the reference on a Mac
+  and under DX12 ([§830](https://github.com/jessolmstead/greycard/blob/master/docs/notes/830-gpu-ca-green-interpolation-pin.md)).
+- `GREYCARD_SHADER_VARIANTS=off` draws the picture by one general shader, to tell whether a driver's
+  freeze comes from 0.14.0's per-edit shaders ([issue 472](https://github.com/jessolmstead/greycard/issues/472)).
+- A Heal's or Clone's source shows the repair's outline, so you can see what it covers before
+  placing it ([issue 467](https://github.com/jessolmstead/greycard/issues/467)).
+- Fujifilm X-Trans frames demosaic on the GPU, with the same result as before to the bit
+  ([§836](https://github.com/jessolmstead/greycard/blob/master/docs/notes/836-markesteijn-on-the-gpu.md), [pull request 478](https://github.com/jessolmstead/greycard/pull/478)).
+- AI denoise blends its result on every core, so a large frame finishes sooner
+  ([§835](https://github.com/jessolmstead/greycard/blob/master/docs/notes/835-the-learned-blend-on-every-core.md), [pull request 485](https://github.com/jessolmstead/greycard/pull/485)).
+
+### Camera match
+
+- A Fujifilm frame shot with Dynamic Range on Auto, where the camera chose 100%, now counts toward a
+  camera match ([§832](https://github.com/jessolmstead/greycard/blob/master/docs/notes/832-fujifilm-dr-auto-at-100-is-fixed.md)).
+
+### Export
+
+- An export carries the 35 mm equivalent focal length, so a viewer shows it for a crop-sensor camera
+  ([§837](https://github.com/jessolmstead/greycard/blob/master/docs/notes/837-focal-length-in-35mm-format-in-exports.md), [pull request 454](https://github.com/jessolmstead/greycard/pull/454)).
+
+### Install
+
+- The Windows installer asks where to install greycard, so it can go on another drive
+  ([issue 451](https://github.com/jessolmstead/greycard/issues/451)).
+- Choose where the AI models are kept in Settings, Models, and move the downloaded ones there
+  ([§833](https://github.com/jessolmstead/greycard/blob/master/docs/notes/833-choosing-where-the-models-are-kept.md)).
+
 ### Interface
 
 - **Studio** and **Studio Light** themes in Settings, Theme, made after
@@ -38,15 +74,46 @@ design note behind it.
   you read are 13 px, values 12, notes 11, after a design system of the
   themes' type, colours and measures. The panes run the window's height
   and the filmstrip lies between them, under the picture.
-  ([§835](https://github.com/jessolmstead/greycard/blob/master/docs/notes/835-the-studio-themes-and-their-tokens.md))
-
-### Fixes
-
+  ([§838](https://github.com/jessolmstead/greycard/blob/master/docs/notes/838-the-studio-themes-and-their-tokens.md))
 - A menu opened from a button (Fit, Import…, Help, Sort, and others) opens
   under the button's corner, not half the button's width to the right; and
   on a Mac and on Windows, where it was asked for under a UI scale other
   than 100 %, where at 90 % the Fit menu opened past the window's right edge
-  ([§836](https://github.com/jessolmstead/greycard/blob/master/docs/notes/836-native-menus-under-a-ui-scale.md)).
+  ([§839](https://github.com/jessolmstead/greycard/blob/master/docs/notes/839-native-menus-under-a-ui-scale.md)).
+- **Support greycard** in Settings, About opens the project's Ko-fi page.
+- The keyword suggestions show in Develop: at the foot of the panel the list opened out of view
+  ([discussion 59](https://github.com/jessolmstead/greycard/discussions/59)).
+
+### Library
+
+- The filter bar wraps in a narrow window, so every color label stays in view beside the search field
+  ([§834](https://github.com/jessolmstead/greycard/blob/master/docs/notes/834-the-grid-headers-filter-bar-wraps.md)).
+- A folder of HEIF files, a Fujifilm camera's `.HIF` among them, no longer hangs the window on a
+  slow drive: 0.14.0 opened every one at each redraw.
+- A Sony `.HIF` shows in the grid: its embedded preview is one libheif refuses, and the tile said
+  Unreadable ([issue 479](https://github.com/jessolmstead/greycard/issues/479)).
+- A file on a network share that gets no answer is left alone until it changes, not tried again on
+  every pass, so one slow folder no longer slows each pass
+  ([issue 329](https://github.com/jessolmstead/greycard/issues/329)).
+- A rejected camera JPEG that cannot be moved keeps its sidecars beside it, not moved away without it
+  ([pull request 410](https://github.com/jessolmstead/greycard/pull/410)).
+- A tile no longer stays on the hourglass, or on the camera's picture, after a paste or a save: an
+  older answer could land after the newer one.
+- The Kind chips in the filter bar work again; they showed disabled once a folder of one kind had
+  been open ([issue 449](https://github.com/jessolmstead/greycard/issues/449)).
+- A frame's location is no longer stripped by an older greycard sharing its folder: 0.13 opens such
+  a frame read-only. Update every machine that shares a folder
+  ([§827](https://github.com/jessolmstead/greycard/blob/master/docs/notes/827-the-fields-outside-the-states-take-a-level.md)).
+- A Lightroom catalog kept in a folder inside its pictures folder finds them, and a folder whose
+  earliest pictures were moved is no longer refused ([issue 497](https://github.com/jessolmstead/greycard/issues/497)).
+
+### Masks
+
+- With more than 16 masks, the viewport and an export on the processor sharpen by the same 16 as the
+  graphics card ([pull request 415](https://github.com/jessolmstead/greycard/pull/415)).
+- A **Depth** mask selects by distance, from a depth map a model estimates on your machine; the
+  model is a 1.3 GB download, offered when first used (issue 217,
+  [§770](https://github.com/jessolmstead/greycard/blob/master/docs/notes/770-a-depth-model.md)).
 
 ## 0.14.0, 2026-12-06
 
@@ -144,7 +211,7 @@ of them from contributors.
   [§783](https://github.com/jessolmstead/greycard/blob/master/docs/notes/783-a-camera-match-pair-under-the-cameras-grain.md)).
 - A Leica M11's five film styles are read, so **Fit this camera's
   look** fits one for each from an M11's own DNGs
-  ([§835](https://github.com/jessolmstead/greycard/blob/master/docs/notes/774-a-leica-m11s-film-style.md)).
+  ([§774](https://github.com/jessolmstead/greycard/blob/master/docs/notes/774-a-leica-m11s-film-style.md)).
 - **Fit this camera's look** draws up to 80 frames when too few line up with their JPEGs,
   where it gave up at 40 and wrote no look (discussion 247).
 - A camera match groups a body's frames whatever the case of its name in the file. Thanks to

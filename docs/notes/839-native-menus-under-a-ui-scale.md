@@ -1,4 +1,4 @@
-# §836. Native menus under a UI scale (2026-12-08)
+# §839. Native menus under a UI scale (2026-12-08)
 
 A UI scale other than 100 (Settings, Interface, §377) put the window's
 menus off where they were asked for on a Mac and on Windows. At 90 the
