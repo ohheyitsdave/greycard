@@ -2921,6 +2921,11 @@ msgstr "설정"
 msgid "APPEARANCE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Appearance"
+msgstr "모양"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Type and controls, on top of the system's own scaling."
 msgstr "글자와 컨트롤의 크기로, 시스템 배율 위에 적용됩니다."
@@ -2991,6 +2996,11 @@ msgstr "언어"
 msgid "WORKSPACE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Workspace"
+msgstr "작업 공간"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show actual pixels at 200% and above"
 msgstr "200% 이상에서 실제 픽셀 표시"
@@ -3010,9 +3020,19 @@ msgstr "섹션 순서 재설정"
 msgid "COLOR MANAGEMENT"
 msgstr "컬러 그레이딩"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Color management"
+msgstr "색상 관리"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "STARTUP"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Startup"
+msgstr "시작"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Start in"
@@ -3035,6 +3055,11 @@ msgstr "시작 보기"
 msgid "GRID"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Grid"
+msgstr "격자"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show the filter bar"
 msgstr "필터 막대 표시"
@@ -3049,6 +3074,11 @@ msgstr "휠로 크기 조절"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "SIDECARS"
+msgstr "사이드카"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Sidecars"
 msgstr "사이드카"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3166,6 +3196,11 @@ msgstr ""
 msgid "NETWORK FOLDERS"
 msgstr "네트워크 폴더"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Network folders"
+msgstr "네트워크 폴더"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Rescan network folders"
 msgstr ""
@@ -3187,6 +3222,11 @@ msgstr "분, 0이면 안 함"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "NEW EDITS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "New edits"
+msgstr "새 편집"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Lens corrections on new edits"
@@ -3227,6 +3267,11 @@ msgstr "제거한 기본 제공 프리셋을 복원합니다."
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "DEFAULTS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Defaults"
+msgstr "기본값"
 
 #. Edit in: the name an app goes by, blank for its own
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3286,12 +3331,22 @@ msgstr "저작권"
 msgid "DOWNLOADS"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Downloads"
+msgstr "다운로드"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset to defaults"
 msgstr "기본값으로 재설정"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "UPDATES"
+msgstr "업데이트"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Updates"
 msgstr "업데이트"
 
 #. About: the version row

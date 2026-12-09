@@ -2924,6 +2924,11 @@ msgstr "設定"
 msgid "APPEARANCE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Appearance"
+msgstr "外観"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Type and controls, on top of the system's own scaling."
 msgstr "文字とコントロールのサイズ。システムの拡大率に重ねて適用されます。"
@@ -2994,6 +2999,11 @@ msgstr "言語"
 msgid "WORKSPACE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Workspace"
+msgstr "ワークスペース"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show actual pixels at 200% and above"
 msgstr "200% 以上で実際のピクセルを表示"
@@ -3013,9 +3023,19 @@ msgstr "セクションの順序をリセット"
 msgid "COLOR MANAGEMENT"
 msgstr "カラーグレーディング"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Color management"
+msgstr "カラーマネジメント"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "STARTUP"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Startup"
+msgstr "起動"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Start in"
@@ -3038,6 +3058,11 @@ msgstr "起動時の表示"
 msgid "GRID"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Grid"
+msgstr "グリッド"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show the filter bar"
 msgstr "フィルターバーを表示"
@@ -3052,6 +3077,11 @@ msgstr "ホイールでサイズを変更"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "SIDECARS"
+msgstr "サイドカー"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Sidecars"
 msgstr "サイドカー"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3169,6 +3199,11 @@ msgstr ""
 msgid "NETWORK FOLDERS"
 msgstr "ネットワークフォルダー"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Network folders"
+msgstr "ネットワークフォルダー"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Rescan network folders"
 msgstr ""
@@ -3190,6 +3225,11 @@ msgstr "分ごと、0でしない"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "NEW EDITS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "New edits"
+msgstr "新しい編集"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Lens corrections on new edits"
@@ -3230,6 +3270,11 @@ msgstr "削除した組み込みプリセットを復元します。"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "DEFAULTS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Defaults"
+msgstr "デフォルト"
 
 #. Edit in: the name an app goes by, blank for its own
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3289,12 +3334,22 @@ msgstr "著作権"
 msgid "DOWNLOADS"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Downloads"
+msgstr "ダウンロード"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset to defaults"
 msgstr "初期設定に戻す"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "UPDATES"
+msgstr "アップデート"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Updates"
 msgstr "アップデート"
 
 #. About: the version row

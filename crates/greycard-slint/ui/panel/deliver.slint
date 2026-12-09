@@ -278,7 +278,7 @@ export component ExportSheet inherits Rectangle {
                     title := Text {
                         text: root.set-count > 1 ? @tr("Export {n} frame" | "Export {n} frames" % root.set-count) : @tr("Export");
                         font-size: Theme.font-lg;
-                        font-weight: Theme.weight-medium;
+                        font-weight: Theme.title-weight;
                         color: Theme.text;
                     }
                     Text {
@@ -286,12 +286,12 @@ export component ExportSheet inherits Rectangle {
                             ? @tr("{} and {n} other, each under its own edit" | "{} and {n} others, each under its own edit" % (root.set-count - 1), root.file-name)
                             : root.file-name;
                         wrap: word-wrap;
-                        font-size: Theme.font-sm;
+                        font-size: Theme.body-or-sm;
                         color: Theme.text-secondary;
                     }
                     HorizontalLayout {
                         spacing: Theme.space-2;
-                        preset-words := Text { accessible-role: none; text: @tr("Preset"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                        preset-words := Text { accessible-role: none; text: @tr("Preset"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                         presets := ComboBox {
                             accessible-label: preset-words.text;
                             horizontal-stretch: 1;
@@ -304,7 +304,7 @@ export component ExportSheet inherits Rectangle {
                             text: root.export-preset-edited ? @tr("(edited)") : "";
                             width: 52px;
                             color: Theme.text-secondary;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             vertical-alignment: center;
                         }
                     }
@@ -327,7 +327,7 @@ export component ExportSheet inherits Rectangle {
                     }
                     if root.naming: HorizontalLayout {
                         spacing: Theme.space-2;
-                        name-words := Text { accessible-role: none; text: @tr("Name"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                        name-words := Text { accessible-role: none; text: @tr("Name"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                         name-field := LineEdit {
                             accessible-label: name-words.text;
                             horizontal-stretch: 1;
@@ -364,7 +364,7 @@ export component ExportSheet inherits Rectangle {
                         spacing: Theme.space-2;
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            format-words := Text { accessible-role: none; text: @tr("Format"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            format-words := Text { accessible-role: none; text: @tr("Format"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             format-row := Segmented { name: format-words.text; options: ["JPEG", "PNG", "TIFF 8-bit", "TIFF 16-bit", "WebP"]; labels: ["JPEG", "PNG", @tr("TIFF 8-bit"), @tr("TIFF 16-bit"), "WebP"]; current <=> root.export-format; }
                         }
                         quality-slider := EditSlider {
@@ -382,13 +382,13 @@ export component ExportSheet inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            long-edge-words := Text { accessible-role: none; text: @tr("Long edge"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            long-edge-words := Text { accessible-role: none; text: @tr("Long edge"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             // Export size: the full size, with the pixel counts beside it
                             Segmented { name: long-edge-words.text; options: ["Full", "4096", "2048", "1024", "Custom"]; labels: [@tr("Full"), "4096", "2048", "1024", @tr("Custom")]; current <=> root.export-size; }
                         }
                         if root.export-size == "Custom": HorizontalLayout {
                             spacing: Theme.space-2;
-                            pixels-words := Text { accessible-role: none; text: @tr("Pixels"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            pixels-words := Text { accessible-role: none; text: @tr("Pixels"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             LineEdit {
                                 accessible-label: pixels-words.text;
                                 width: 96px;
@@ -405,7 +405,7 @@ export component ExportSheet inherits Rectangle {
                                         : @tr("{} × {}, as it is", root.frame-width, root.frame-height))
                                     : "";
                                 color: Theme.text-secondary;
-                                font-size: Theme.font-sm;
+                                font-size: Theme.body-or-sm;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
                                 overflow: elide;
@@ -413,7 +413,7 @@ export component ExportSheet inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            sharpen-words := Text { accessible-role: none; text: @tr("Sharpen"); width: root.label-column; overflow: elide; color: root.export-resizes() ? Theme.text : Theme.text-muted; font-size: Theme.font-sm; vertical-alignment: center; }
+                            sharpen-words := Text { accessible-role: none; text: @tr("Sharpen"); width: root.label-column; overflow: elide; color: root.export-resizes() ? Theme.text : Theme.text-muted; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             // Export sharpen: the four levels
                             Segmented { name: sharpen-words.text; options: ["Off", "Low", "Standard", "High"]; labels: [@tr("Off"), @tr("Low"), @tr("Standard"), @tr("High")]; current <=> root.export-sharpen; }
                         }
@@ -425,7 +425,7 @@ export component ExportSheet inherits Rectangle {
                             output-sharpen-words := Text {
                                 text: @tr("Frames with Output sharpen use it instead");
                                 color: Theme.text-secondary;
-                                font-size: Theme.font-sm;
+                                font-size: Theme.body-or-sm;
                                 wrap: word-wrap;
                                 horizontal-stretch: 1;
                             }
@@ -433,7 +433,7 @@ export component ExportSheet inherits Rectangle {
                         HorizontalLayout {
                             spacing: Theme.space-2;
                             // Export sheet: the color profile row
-                            color-words := Text { accessible-role: none; text: @tr("Color"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            color-words := Text { accessible-role: none; text: @tr("Color"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             space-row := Segmented { name: color-words.text; options: ["sRGB", "Display P3", "Rec.2020", "Adobe RGB"]; enters: true; current <=> root.export-space; }
                         }
                         // The same choice's spaces the row above has no
@@ -476,7 +476,7 @@ export component ExportSheet inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            metadata-words := Text { accessible-role: none; text: @tr("Metadata"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            metadata-words := Text { accessible-role: none; text: @tr("Metadata"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             // Export metadata: all, all but greycard's edit record, or none
                             Segmented { name: metadata-words.text; options: ["All", "No edit", "None"]; labels: [@tr("metadata" => "All"), @tr("No edit"), @tr("metadata" => "None")]; current <=> root.export-metadata; }
                         }
@@ -484,7 +484,7 @@ export component ExportSheet inherits Rectangle {
                         // with no chooser; left empty, the chooser asks.
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            subfolder-words := Text { accessible-role: none; text: @tr("Subfolder"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            subfolder-words := Text { accessible-role: none; text: @tr("Subfolder"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             subfolder-field := LineEdit {
                                 accessible-label: subfolder-words.text;
                                 horizontal-stretch: 1;
@@ -499,14 +499,14 @@ export component ExportSheet inherits Rectangle {
                             text: root.sub-name != "" ? @tr("Saved in {} beside each original.", root.sub-name)
                                 : root.sub-problem != "" ? root.sub-problem : " ";
                             color: root.sub-problem != "" ? Theme.warn-yellow : Theme.text-secondary;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             // Any character may break, so a long run
                             // without a space never widens the sheet.
                             wrap: char-wrap;
                         }
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            name-2-words := Text { accessible-role: none; text: @tr("Name"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            name-2-words := Text { accessible-role: none; text: @tr("Name"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             LineEdit {
                                 accessible-label: name-2-words.text;
                                 horizontal-stretch: 1;
@@ -520,12 +520,12 @@ export component ExportSheet inherits Rectangle {
                         name-example-text := Text {
                             text: root.name-example != "" ? root.name-example : " ";
                             color: root.export-name-refused(root.export-name) ? Theme.warn-yellow : Theme.text-secondary;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             wrap: char-wrap;
                         }
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            if-it-exists-words := Text { accessible-role: none; text: @tr("If it exists"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            if-it-exists-words := Text { accessible-role: none; text: @tr("If it exists"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             Segmented { name: if-it-exists-words.text; options: ["Increment", "Overwrite"]; labels: [@tr("Increment"), @tr("Overwrite")]; current <=> root.export-on-exists; }
                         }
                         HorizontalLayout {
@@ -535,13 +535,13 @@ export component ExportSheet inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: Theme.space-2;
-                            watermark-words := Text { accessible-role: none; text: @tr("Watermark"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            watermark-words := Text { accessible-role: none; text: @tr("Watermark"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             // Export watermark: off, a text, or a PNG
                             Segmented { name: watermark-words.text; options: ["Off", "Text", "Image"]; labels: [@tr("Off"), @tr("Text"), @tr("Image")]; current <=> root.export-mark; }
                         }
                         if root.export-mark == "Text": HorizontalLayout {
                             spacing: Theme.space-2;
-                            text-words := Text { accessible-role: none; text: @tr("Text"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            text-words := Text { accessible-role: none; text: @tr("Text"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             LineEdit {
                                 accessible-label: text-words.text;
                                 horizontal-stretch: 1;
@@ -553,11 +553,11 @@ export component ExportSheet inherits Rectangle {
                         }
                         if root.export-mark == "Image": HorizontalLayout {
                             spacing: Theme.space-2;
-                            Text { text: @tr("Image"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            Text { text: @tr("Image"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             Text {
                                 text: root.export-mark-image-name == "" ? @tr("No PNG chosen") : root.export-mark-image-name;
                                 color: root.export-mark-image-name == "" ? Theme.text-muted : Theme.text-secondary;
-                                font-size: Theme.font-sm;
+                                font-size: Theme.body-or-sm;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
                                 overflow: elide;
@@ -636,7 +636,7 @@ export component ExportSheet inherits Rectangle {
                             spacing: 4px;
                             // The row's word is its radio group to a screen
                             // reader: the row has no box of its own to be one.
-                            Text { accessible-role: radio-group; accessible-label: self.text; text: @tr("Border"); width: root.label-column + Theme.space-2 - 4px; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                            Text { accessible-role: radio-group; accessible-label: self.text; text: @tr("Border"); width: root.label-column + Theme.space-2 - 4px; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                             for choice in [
                                 // Export border: no border
                                 { name: "Off", fill: Theme.base, word: @tr("Off"), wide: true },
@@ -718,7 +718,7 @@ export component ExportSheet inherits Rectangle {
                                 ? @tr("Added outside the picture; the file is {} × {}.", root.export-width() + 2 * root.border-band(), root.export-height() + 2 * root.border-band())
                                 : @tr("Added outside the picture.");
                             color: Theme.text-secondary;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             wrap: word-wrap;
                         }
                     }
@@ -733,11 +733,11 @@ export component ExportSheet inherits Rectangle {
                     // it stays in view with it however short the window.
                     HorizontalLayout {
                         spacing: Theme.space-2;
-                        Text { text: @tr("Folder"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                        Text { text: @tr("Folder"); width: root.label-column; overflow: elide; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                         folder-line-text := Text {
                             text: root.folder-line;
                             color: Theme.text-secondary;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             overflow: elide;
@@ -848,7 +848,7 @@ export component ExportSheet inherits Rectangle {
                         Text {
                             text: root.queue-running ? @tr("{}, running", root.queue-line) : root.queue-line;
                             color: Theme.text-secondary;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             overflow: elide;
@@ -870,7 +870,7 @@ export component ExportSheet inherits Rectangle {
                         clear-question := Text {
                             text: @tr("Clear the queue of {n} set?" | "Clear the queue of {n} sets?" % root.queue-sets);
                             color: Theme.text-secondary;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             wrap: word-wrap;
@@ -913,25 +913,25 @@ export component ExportSheet inherits Rectangle {
     Rectangle {
         width: 0px;
         height: 0px;
-        widest-preset := Text { text: @tr("Preset"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-name := Text { text: @tr("Name"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-format := Text { text: @tr("Format"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-quality := Text { text: @tr("Quality"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-long-edge := Text { text: @tr("Long edge"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-pixels := Text { text: @tr("Pixels"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-sharpen := Text { text: @tr("Sharpen"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-color := Text { text: @tr("Color"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-metadata := Text { text: @tr("Metadata"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-subfolder := Text { text: @tr("Subfolder"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-if-it-exists := Text { text: @tr("If it exists"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-watermark := Text { text: @tr("Watermark"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-text := Text { text: @tr("Text"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-image := Text { text: @tr("Image"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-border := Text { text: @tr("Border"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-width := Text { text: @tr("Width"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-folder := Text { text: @tr("Folder"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-size := Text { text: @tr("Size"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-margin := Text { text: @tr("Margin"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
-        widest-opacity := Text { text: @tr("Opacity"); font-size: Theme.font-sm; color: transparent; accessible-role: none; }
+        widest-preset := Text { text: @tr("Preset"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-name := Text { text: @tr("Name"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-format := Text { text: @tr("Format"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-quality := Text { text: @tr("Quality"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-long-edge := Text { text: @tr("Long edge"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-pixels := Text { text: @tr("Pixels"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-sharpen := Text { text: @tr("Sharpen"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-color := Text { text: @tr("Color"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-metadata := Text { text: @tr("Metadata"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-subfolder := Text { text: @tr("Subfolder"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-if-it-exists := Text { text: @tr("If it exists"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-watermark := Text { text: @tr("Watermark"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-text := Text { text: @tr("Text"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-image := Text { text: @tr("Image"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-border := Text { text: @tr("Border"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-width := Text { text: @tr("Width"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-folder := Text { text: @tr("Folder"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-size := Text { text: @tr("Size"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-margin := Text { text: @tr("Margin"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
+        widest-opacity := Text { text: @tr("Opacity"); font-size: Theme.body-or-sm; color: transparent; accessible-role: none; }
     }
 }

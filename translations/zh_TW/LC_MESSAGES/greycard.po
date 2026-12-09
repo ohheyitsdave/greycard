@@ -2913,6 +2913,11 @@ msgstr "設定"
 msgid "APPEARANCE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Appearance"
+msgstr "外觀"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Type and controls, on top of the system's own scaling."
 msgstr "文字和控制項的大小，疊加於系統本身的縮放比例之上。"
@@ -2983,6 +2988,11 @@ msgstr "語言"
 msgid "WORKSPACE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Workspace"
+msgstr "工作區"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show actual pixels at 200% and above"
 msgstr "在 200% 以上顯示實際像素"
@@ -3002,9 +3012,19 @@ msgstr "重設各區段的順序"
 msgid "COLOR MANAGEMENT"
 msgstr "顏色分級"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Color management"
+msgstr "色彩管理"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "STARTUP"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Startup"
+msgstr "啟動"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Start in"
@@ -3027,6 +3047,11 @@ msgstr "啟動檢視"
 msgid "GRID"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Grid"
+msgstr "格線"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show the filter bar"
 msgstr "顯示篩選列"
@@ -3041,6 +3066,11 @@ msgstr "用滑鼠滾輪調整大小"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "SIDECARS"
+msgstr "附屬檔案"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Sidecars"
 msgstr "附屬檔案"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3154,6 +3184,11 @@ msgstr "有了預覽，即使磁碟機離線也能挑片；每張約 0.5 MB。"
 msgid "NETWORK FOLDERS"
 msgstr "網路資料夾"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Network folders"
+msgstr "網路資料夾"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Rescan network folders"
 msgstr ""
@@ -3175,6 +3210,11 @@ msgstr "分鐘，0 表示永不"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "NEW EDITS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "New edits"
+msgstr "新編輯"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Lens corrections on new edits"
@@ -3215,6 +3255,11 @@ msgstr "還原已移除的內建預設集。"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "DEFAULTS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Defaults"
+msgstr "預設值"
 
 #. Edit in: the name an app goes by, blank for its own
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3274,12 +3319,22 @@ msgstr "版權"
 msgid "DOWNLOADS"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Downloads"
+msgstr "下載"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset to defaults"
 msgstr "還原預設值"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "UPDATES"
+msgstr "更新"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Updates"
 msgstr "更新"
 
 #. About: the version row

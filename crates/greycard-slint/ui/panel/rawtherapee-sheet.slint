@@ -83,7 +83,7 @@ export component RawTherapeeSheet inherits Rectangle {
             Text {
                 text: root.rt-title;
                 font-size: Theme.font-lg;
-                font-weight: Theme.weight-medium;
+                font-weight: Theme.title-weight;
                 color: Theme.text;
                 wrap: word-wrap;
             }
@@ -96,7 +96,7 @@ export component RawTherapeeSheet inherits Rectangle {
             if root.rt-note != "": Text {
                 text: root.rt-note;
                 wrap: word-wrap;
-                font-size: Theme.font-sm;
+                font-size: Theme.body-or-sm;
                 color: Theme.warn-red;
             }
             // The totals: what a write would do, or what it did.
@@ -105,7 +105,7 @@ export component RawTherapeeSheet inherits Rectangle {
                 for l in root.rt-totals: RtLine {
                     label: l.label;
                     text: l.text;
-                    size: Theme.font-sm;
+                    size: Theme.body-or-sm;
                 }
             }
             // The middle, which scrolls: each frame's lines.

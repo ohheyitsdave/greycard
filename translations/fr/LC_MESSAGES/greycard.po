@@ -2956,6 +2956,11 @@ msgstr "Paramètres"
 msgid "APPEARANCE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Appearance"
+msgstr "Apparence"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Type and controls, on top of the system's own scaling."
 msgstr "Texte et commandes, en plus de la mise à l'échelle du système."
@@ -3026,6 +3031,11 @@ msgstr "Langue"
 msgid "WORKSPACE"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Workspace"
+msgstr "Espace de travail"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show actual pixels at 200% and above"
 msgstr "Afficher les pixels réels à partir de 200 %"
@@ -3045,9 +3055,19 @@ msgstr "Rétablir l'ordre des sections par défaut"
 msgid "COLOR MANAGEMENT"
 msgstr "ÉTALONNAGE DES COULEURS"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Color management"
+msgstr "Gestion des couleurs"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "STARTUP"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Startup"
+msgstr "Démarrage"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Start in"
@@ -3070,6 +3090,11 @@ msgstr "Vue au démarrage"
 msgid "GRID"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Grid"
+msgstr "Grille"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Show the filter bar"
 msgstr "Afficher la barre de filtres"
@@ -3085,6 +3110,11 @@ msgstr "Redimensionner avec la molette"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "SIDECARS"
 msgstr "FICHIERS ANNEXES"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Sidecars"
+msgstr "Fichiers annexes"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Edits go"
@@ -3202,6 +3232,11 @@ msgstr ""
 msgid "NETWORK FOLDERS"
 msgstr "DOSSIERS RÉSEAU"
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Network folders"
+msgstr "Dossiers réseau"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Rescan network folders"
 msgstr ""
@@ -3225,6 +3260,11 @@ msgstr "minutes, 0 pour jamais"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "NEW EDITS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "New edits"
+msgstr "Nouvelles retouches"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Lens corrections on new edits"
@@ -3266,6 +3306,11 @@ msgstr "Restaure les paramètres prédéfinis intégrés supprimés."
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "DEFAULTS"
 msgstr ""
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Defaults"
+msgstr "Valeurs par défaut"
 
 #. Edit in: the name an app goes by, blank for its own
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3325,6 +3370,11 @@ msgstr "Copyright"
 msgid "DOWNLOADS"
 msgstr ""
 
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Downloads"
+msgstr "Téléchargements"
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset to defaults"
 msgstr "Rétablir les valeurs par défaut"
@@ -3332,6 +3382,11 @@ msgstr "Rétablir les valeurs par défaut"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "UPDATES"
 msgstr "MISES À JOUR"
+
+#. The Settings sheet: a heading under the Studio themes, in sentence case
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Updates"
+msgstr "Mises à jour"
 
 #. About: the version row
 #: crates/greycard-slint/ui/panel/settings-sheet.slint

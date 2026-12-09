@@ -161,6 +161,27 @@ Ground `sidebar`, inner margin 12 px at the top, `inset-panel` elsewhere.
 
 Code: `presets.slint`, `history.slint`, `collections.slint`, `folders.slint`, `roots.slint`, `recent.slint`; headings in `Section` (`flat`, `add-words`, `more-words`, `flat-note`) and `HeadIcon` in `controls.slint`.
 
+## Sheet
+
+A sheet sets or asks something over the window: Settings, Export, Import, Lightroom, Match, and the small dialogs (rename, remove, delete, overwrite, time shift, and the rest). Each keeps its layout; under Studio it takes the system's type and lists.
+
+**Card**: ground `sidebar`, `radius-lg`, a `line` hairline, over the dimmed window with the window's shadow: a sheet is a window, not a card. Margins `space-5`.
+
+**Text**
+- Title `title` (15 px, 600)
+- A heading within a sheet (Settings: Appearance, Workspace, …) `headline` in `text`, sentence case, a `line` hairline above every one but the first
+- Labels, lines, a path beside its label, words beside a field (%, px, MB): `body`
+- A note under a control (what it does, when it applies) and a list of files: `caption` in `text-secondary` or `text-tertiary`, as in the main window
+- A key's chord in Settings › Keys: `callout`, a value
+
+**A list in a sheet** (Settings' categories): the sidebar's rows, `list-row`, `radius-md`, the chosen one `accent` with `on-accent`, no box round them.
+
+**Buttons**: at the foot, one primary (Button).
+
+**Exception**: the Settings sheet's theme row stays at 11 px until it becomes a menu.
+
+Code: `panel/*-sheet.slint` and `panel/deliver.slint` (Export); title `Theme.title-weight`, text `Theme.body-or-sm`.
+
 ## Tile
 
 A grid tile shows a photo on a plate with its file name below.

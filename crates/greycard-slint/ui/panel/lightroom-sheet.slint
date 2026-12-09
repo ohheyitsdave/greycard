@@ -156,7 +156,7 @@ export component LightroomSheet inherits Rectangle {
                 Text {
                     text: root.lr-title;
                     font-size: Theme.font-lg;
-                    font-weight: Theme.weight-medium;
+                    font-weight: Theme.title-weight;
                     color: Theme.text;
                     wrap: word-wrap;
                     height: self.preferred-height;
@@ -172,7 +172,7 @@ export component LightroomSheet inherits Rectangle {
                     text: root.lr-note;
                     wrap: word-wrap;
                     height: self.preferred-height;
-                    font-size: Theme.font-sm;
+                    font-size: Theme.body-or-sm;
                     color: Theme.warn-red;
                 }
                 // The one thing that can lose work, over the summary.
@@ -182,7 +182,7 @@ export component LightroomSheet inherits Rectangle {
                         text: root.lr-warning;
                         wrap: word-wrap;
                         height: self.preferred-height;
-                        font-size: Theme.font-sm;
+                        font-size: Theme.body-or-sm;
                         color: Theme.warn-red;
                     }
                     Text {
@@ -198,7 +198,7 @@ export component LightroomSheet inherits Rectangle {
                     text: root.lr-step == 1 ? root.lr-summary : root.lr-done;
                     wrap: word-wrap;
                     height: self.preferred-height;
-                    font-size: Theme.font-sm;
+                    font-size: Theme.body-or-sm;
                     color: Theme.text;
                 }
                 // Details' header and the middle, which scrolls: the roots, or
@@ -237,7 +237,7 @@ export component LightroomSheet inherits Rectangle {
                                             Text {
                                                 text: r.name;
                                                 color: Theme.text;
-                                                font-size: Theme.font-sm;
+                                                font-size: Theme.body-or-sm;
                                                 overflow: elide;
                                                 horizontal-stretch: 0;
                                                 vertical-alignment: center;
@@ -245,7 +245,7 @@ export component LightroomSheet inherits Rectangle {
                                             Text {
                                                 text: r.state;
                                                 color: r.taken ? Theme.text-secondary : Theme.warn-red;
-                                                font-size: Theme.font-sm;
+                                                font-size: Theme.body-or-sm;
                                                 overflow: elide;
                                                 horizontal-stretch: 1;
                                                 vertical-alignment: center;
@@ -288,7 +288,7 @@ export component LightroomSheet inherits Rectangle {
                             accessible-role: none;
                             text: @tr("Collection set");
                             color: Theme.text;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             vertical-alignment: center;
                         }
                         LineEdit {

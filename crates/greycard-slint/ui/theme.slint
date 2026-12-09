@@ -478,6 +478,8 @@ export global Theme {
     out property <length> body-or-xs: mac ? font-md : font-xs;
     out property <length> body-or-sm: mac ? font-md : font-sm;
     out property <length> callout-or-xs: mac ? font-sm : font-xs;
+    // A sheet's title: the style `title` (15 px, 600) under Studio.
+    out property <int> title-weight: mac ? weight-semibold : weight-medium;
     out property <length> control-height: mac ? 24px : 28px;
     out property <length> icon: 16px;
     out property <duration> quick: 80ms;

@@ -56,13 +56,13 @@ export component LookRemoveSheet inherits Rectangle {
                 Text {
                     text: root.remove-title;
                     font-size: Theme.font-lg;
-                    font-weight: Theme.weight-medium;
+                    font-weight: Theme.title-weight;
                     color: Theme.text;
                     wrap: word-wrap;
                 }
                 Text {
                     text: root.remove-files.length == 1 ? @tr("This file goes:") : @tr("These files go:");
-                    font-size: Theme.font-sm;
+                    font-size: Theme.body-or-sm;
                     color: Theme.text-secondary;
                 }
                 VerticalLayout {
@@ -76,13 +76,13 @@ export component LookRemoveSheet inherits Rectangle {
                 }
                 Text {
                     text: root.remove-uses;
-                    font-size: Theme.font-sm;
+                    font-size: Theme.body-or-sm;
                     color: Theme.text-secondary;
                     wrap: word-wrap;
                 }
                 Text {
                     text: root.remove-note;
-                    font-size: Theme.font-sm;
+                    font-size: Theme.body-or-sm;
                     color: root.remove-trash ? Theme.text-secondary : Theme.warn-red;
                     wrap: word-wrap;
                 }

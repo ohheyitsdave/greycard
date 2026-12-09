@@ -19,11 +19,11 @@ component FolderRow inherits HorizontalLayout {
     callback choose();
     callback clear();
     spacing: Theme.space-2;
-    Text { text: root.label; width: 76px; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+    Text { text: root.label; width: 76px; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
     Text {
         text: root.path == "" ? root.empty : root.path;
         color: root.path == "" ? Theme.text-muted : Theme.text-secondary;
-        font-size: Theme.font-sm;
+        font-size: Theme.body-or-sm;
         vertical-alignment: center;
         horizontal-stretch: 1;
         overflow: elide;
@@ -122,7 +122,7 @@ export component ImportSheet inherits Rectangle {
                         heading := Text {
                             text: @tr("Import");
                             font-size: Theme.font-lg;
-                            font-weight: Theme.weight-medium;
+                            font-weight: Theme.title-weight;
                             color: Theme.text;
                         }
                         Segmented {
@@ -191,7 +191,7 @@ export component ImportSheet inherits Rectangle {
                             HorizontalLayout {
                                 spacing: Theme.space-2;
                                 // Import sheet: the subfolder pattern row
-                                folders-words := Text { accessible-role: none; text: @tr("Folders"); width: 76px; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                folders-words := Text { accessible-role: none; text: @tr("Folders"); width: 76px; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                 LineEdit {
                                     accessible-label: folders-words.text;
                                     horizontal-stretch: 1;
@@ -202,7 +202,7 @@ export component ImportSheet inherits Rectangle {
                             }
                             HorizontalLayout {
                                 spacing: Theme.space-2;
-                                name-words := Text { accessible-role: none; text: @tr("Name"); width: 76px; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                name-words := Text { accessible-role: none; text: @tr("Name"); width: 76px; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                 LineEdit {
                                     accessible-label: name-words.text;
                                     horizontal-stretch: 1;
@@ -226,13 +226,13 @@ export component ImportSheet inherits Rectangle {
                                     text: root.import-preview;
                                     wrap: word-wrap;
                                 height: self.preferred-height;
-                                    font-size: Theme.font-sm;
+                                    font-size: Theme.body-or-sm;
                                     color: Theme.text;
                                 }
                             }
                             HorizontalLayout {
                                 spacing: Theme.space-2;
-                                preset-words := Text { accessible-role: none; text: @tr("Preset"); width: 76px; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                preset-words := Text { accessible-role: none; text: @tr("Preset"); width: 76px; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                 presets := ComboBox {
                                     accessible-label: preset-words.text;
                                     horizontal-stretch: 1;

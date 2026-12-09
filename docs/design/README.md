@@ -61,7 +61,7 @@ Line icons with a 2 px stroke and round ends: 16 px in the toolbar and rows, 12 
 
 ## Components
 
-Toolbar, Button, Segmented, TextTabs, Checkbox, StatusDot, Card, Slider, Sidebar, Tile; see `components.md`. Not yet specified: menus, sheets, text fields, tooltips, progress, empty states.
+Toolbar, Button, Segmented, TextTabs, Checkbox, StatusDot, Card, Slider, Sidebar, Sheet, Tile; see `components.md`. Not yet specified: menus, text fields, tooltips, progress, empty states.
 
 ## From the system to the code
 

@@ -46,7 +46,7 @@ export component PresetReportSheet inherits Rectangle {
                 Text {
                     text: root.report-title;
                     font-size: Theme.font-lg;
-                    font-weight: Theme.weight-medium;
+                    font-weight: Theme.title-weight;
                     color: Theme.text;
                     wrap: word-wrap;
                 }
@@ -63,13 +63,13 @@ export component PresetReportSheet inherits Rectangle {
                         spacing: Theme.space-1;
                         for line in root.report-refusals: Text {
                             text: line;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             color: Theme.warn-red;
                             wrap: word-wrap;
                         }
                         for line in root.report-lines: Text {
                             text: line;
-                            font-size: Theme.font-sm;
+                            font-size: Theme.body-or-sm;
                             color: Theme.text;
                             wrap: word-wrap;
                         }
