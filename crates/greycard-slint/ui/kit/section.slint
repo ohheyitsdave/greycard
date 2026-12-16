@@ -307,9 +307,11 @@ export component Section inherits VerticalLayout {
     // and the whole row takes the press.
     Rectangle {
         border-radius: Theme.radius-sm;
-        background: Theme.mac && !root.flat ? (root.lit ? Theme.control : Theme.section-head)
-            : root.lit && !(Theme.mac && root.flat) ? Theme.hover : transparent;
+        background: Theme.mac ? (root.lit ? Theme.control : Theme.section-head)
+            : root.lit ? Theme.hover : transparent;
         animate background { duration: Theme.quick; }
+        // Under Studio a tinted strip behind every heading, the left
+        // pane's groups' as the inspector's sections' (D19, D21).
         // A Mac sidebar's groups: a hairline over each heading, where
         // one list ends and the next begins.
         if Theme.mac && root.flat && root.ruled: Rectangle {
@@ -418,9 +420,9 @@ export component Section inherits VerticalLayout {
                         accessible-role: none;
                         text: (root.owner == "" ? "" : "\u{00b7}  ")
                             + (Theme.mac && root.title-flat != "" ? root.title-flat : root.title);
-                        color: Theme.mac ? (root.flat ? Theme.text-muted
+                        color: Theme.mac ? (root.flat ? Theme.text
                                 : root.switchable && !root.on ? Theme.text-muted : Theme.text) : Theme.text;
-                        font-size: Theme.mac && !root.flat ? Theme.font-md : Theme.font-xs;
+                        font-size: Theme.mac ? Theme.font-md : Theme.font-xs;
                         font-weight: Theme.weight-semibold;
                         letter-spacing: Theme.mac && root.title-flat != "" ? 0px : 0.8px;
                         vertical-alignment: center;
@@ -565,9 +567,9 @@ export component Section inherits VerticalLayout {
                 width: Theme.icon-small;
                 height: Theme.icon-small;
                 y: (parent.height - self.height) / 2;
-                // As a Mac sidebar: there when folded, else at the
-                // pointer only; a card's always.
-                opacity: !root.flat || root.collapsed || root.lit ? 1 : 0;
+                // Always there, a sidebar's group as a section's: with
+                // the tinted strip it says where a group begins (D21).
+                opacity: 1;
                 transform-rotation: root.collapsed ? -90deg : 0deg;
                 animate transform-rotation { duration: root.fold-time; easing: ease-out; }
             }

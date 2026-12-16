@@ -1759,16 +1759,13 @@ export component App inherits Window {
             : "";
     }
     // Under Studio the room over a section's heading that sets the
-    // sidebar's groups apart, as a Mac's are, with no hairline: none
-    // over the first on show, nor between two folded ones.
-    pure function left-open(name: string) -> bool {
-        return name == "metadata" ? !root.collapsed-metadata
-            : name == "roots" ? !root.collapsed-roots
-            : root.share-open(name);
-    }
+    // sidebar's groups apart, with no hairline, and none over the first
+    // on show. Every group after the first stands apart by the
+    // same gap, folded or open, as the inspector's sections do: with
+    // its heading's strip a group's start reads either way, and
+    // nothing moves as a neighbor folds (D21).
     pure function left-spaced(i: int) -> bool {
-        return root.left-before(i) != ""
-            && (root.left-open(root.left-before(i)) || root.left-open(root.left-name(i)));
+        return root.left-before(i) != "";
     }
     pure function left-shown-count() -> int {
         return (root.left-shown(root.left-name(0)) ? 1 : 0) + (root.left-shown(root.left-name(1)) ? 1 : 0)
@@ -6910,7 +6907,7 @@ export component App inherits Window {
                     for section[i] in root.left-order: SectionSlot {
                         index: i;
                         if Theme.mac && root.left-shown(section) && root.left-spaced(i): Rectangle {
-                            height: Theme.space-3;
+                            height: Theme.inset-panel;
                         }
                         drag: left-stack.state;
                         consider(at, top) => { left-stack.consider(at, top); }

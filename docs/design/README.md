@@ -10,7 +10,7 @@ The design system of greycard's two Studio themes, **Studio** (dark) and **Studi
 
 1. **The photo first.** The interface is grey and quiet so colour can be judged. Surfaces, not borders, and no boxes: the inspector's sections lie flat on the panel, a tinted heading strip and a gap marking where each begins; nothing has an outline or a shadow but a lifted knob or segment, and hairlines (`line`) only separate groups.
 2. **Blue means changed or chosen.** `accent` is for the chosen row, a set dot, the fill of a moved slider. Otherwise only the one primary button is blue, and a link that leads on (Fit this camera's look…) is `accent-text`; an action in a heading or at a row's end (Auto, Reset) is grey, `text-secondary`, `text` under the pointer. Nothing is blue for decoration.
-3. **One reading size: 13 px.** Everything read or clicked is `body`. 12 px (`callout`) only for numeric values and segments inside cards. 11 px (`caption`) only for metadata and sidebar headings, never for something clicked.
+3. **One reading size: 13 px.** Everything read or clicked is `body`. 12 px (`callout`) only for numeric values and segments inside cards. 11 px (`caption`) only for metadata, never for something clicked.
 4. **Same row, same height.** Things side by side share a height from the size tokens, and their text sits on one line.
 5. **Every function has a visible way in.** Hover may tidy up (a delete icon in a row), but is never the only way to a function.
 6. **One primary button per window or sheet.**
@@ -32,7 +32,7 @@ The system font, Slint's default: SF Pro on the Mac, Segoe UI on Windows. Sizes 
 | `callout` | 12 / 16 | 400 | Numeric values, segments in cards, status bar |
 | `callout-medium` | 12 / 16 | 500 | A card heading's link |
 | `caption` | 11 / 14 | 400 | Counts, paths, camera data (`text-tertiary`) |
-| `caption-strong` | 11 / 14 | 600 | Sidebar headings (`text-tertiary`) |
+| `caption-strong` | 11 / 14 | 600 | Not used since D21; the sidebar's headings are `headline` |
 
 No text in capitals, no other sizes. Numbers in sliders and fields use tabular figures.
 

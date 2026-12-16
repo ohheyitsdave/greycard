@@ -154,10 +154,11 @@ The left sidebar arranges sources and history in flat groups with one heading, o
 - Loupe: Navigator, the folder name, Folders (folded, the open folder named in its heading), Presets, Snapshots, History. No Open folder… here once a folder is open: the folder name's menu and the Library have it.
 - At the foot Settings, Help, Report as icon buttons under a hairline.
 
-**Group heading** (`sidebar-head`, 30 px)
-- Name `caption-strong` in `text-tertiary`, on the rows' left edge (`space-2`)
+**Group heading** (`sidebar-head`, 30 px): the inspector's section heading in the left pane (D21)
+- A tinted strip, `section-head`, corners `radius-sm`; `control` under the pointer
+- Name `headline` in `text`, on the rows' left edge (`space-2`)
 - At the right at most one extra: a count (`caption`), a checkbox (Subfolders), action icons, or a link at 11 px
-- Chevron `icon-small` in `text-tertiary`: always for a folded group (›), only under the pointer for an open one (⌄). A click on the heading folds.
+- Chevron `icon-small` in `text-tertiary`, always: folded (›) or open (⌄). A click on the heading folds.
 
 **Rows**
 - `list-row` 28 px, `radius-md`, inner margin `space-2`, text `body` in `text`; count at the right `caption` in `text-tertiary`, tabular figures
@@ -172,7 +173,7 @@ The left sidebar arranges sources and history in flat groups with one heading, o
 
 **Empty**: one line in `caption`, `text-tertiary` ("None yet."), no explanations.
 
-**Apart by space, not lines**: `space-3` 12 px over every group's heading but the first, none between two folded groups. No hairlines between groups.
+**Apart by space, not lines**: `inset-panel` 8 px over every group's heading but the first, folded or open, as between the inspector's sections: nothing moves when a group folds. No hairlines between groups.
 
 **A list that scrolls** fades into the sidebar's ground over its last `list-row` while more of it lies below, so the last row in sight never reads as cut by the next heading.
 
