@@ -1,4 +1,4 @@
-# Capture-time naming tokens
+# §838. Capture-time naming tokens
 
 The import and export name patterns take `{hours}`, `{mins}`, and
 `{secs}` as two digits each, and `{ms}` as three. They give a name

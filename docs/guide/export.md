@@ -253,6 +253,8 @@ and each frame goes into that folder inside its own raw's folder, made
 when needed. Frames from three shoots land in three `export` folders,
 one beside each shoot. A name in **Subfolder** wins over the folder
 chosen, so a preset with its own subfolder always writes there.
+Tokens such as `{yyyy}` go in **Name**, not **Subfolder**; a subfolder
+name with `{` or `}` is refused.
 
 The **Folder** row says so, such as "edited beside each original",
 and so does a line under the field: "Saved in edited beside each

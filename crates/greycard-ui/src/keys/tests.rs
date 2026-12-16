@@ -586,6 +586,26 @@ fn the_brush_keys_feather_and_flow_and_o_shows_the_mask() {
     assert_eq!(app.get_show_mask(), shown);
 }
 
+/// V outside Cull is the black and white's switch, on and off; in
+/// Cull it compares and the black and white stays, and in the grid
+/// it does nothing.
+#[test]
+fn v_turns_the_black_and_white_on_and_off_outside_cull() {
+    let (app, _state, _worker) = develop_window();
+    assert!(!app.get_bw_enabled());
+    press(&app, "v");
+    assert!(app.get_bw_enabled());
+    press(&app, "v");
+    assert!(!app.get_bw_enabled());
+    app.set_grid_open(true);
+    press(&app, "v");
+    assert!(!app.get_bw_enabled(), "in the grid");
+    app.set_grid_open(false);
+    app.set_culling(true);
+    press(&app, "v");
+    assert!(!app.get_bw_enabled(), "in Cull");
+}
+
 /// The brackets turn the frame with nothing in hand; with the
 /// brush in hand they size it, and with a repair's patch the
 /// patch, by the wheel's step, and the frame stays as it was.
@@ -2828,4 +2848,38 @@ fn a_sheet_with_no_control_leaves_the_keys_to_the_window() {
             );
         }
     }
+}
+
+/// Shift+I folds the panel's head in the Loupe, and the fold is still there
+/// after a restart.
+#[test]
+fn the_heads_fold_is_kept_across_a_restart() {
+    use crate::panel::startup::{remember, show_head};
+    let app = window(3);
+    app.set_grid_open(false);
+    assert!(!remember(&app).head_folded);
+    crate::testing::press_shift(&app, "I");
+    assert!(app.get_head_folded(), "Shift+I folds the head");
+
+    let kept = serde_json::to_string(&remember(&app)).unwrap();
+    let restarted = window(3);
+    show_head(&restarted, &serde_json::from_str(&kept).unwrap());
+    assert!(restarted.get_head_folded(), "kept across a restart");
+
+    crate::testing::press_shift(&app, "I");
+    assert!(!app.get_head_folded(), "and Shift+I brings it back");
+    assert!(!remember(&app).head_folded);
+}
+
+/// Shift+I folds the head in Develop's Loupe only: in Cull it does nothing.
+#[test]
+fn shift_i_folds_the_head_in_develop_and_not_in_cull() {
+    let app = window(3);
+    app.set_grid_open(false);
+    app.set_culling(true);
+    crate::testing::press_shift(&app, "I");
+    assert!(!app.get_head_folded(), "in Cull");
+    app.set_culling(false);
+    crate::testing::press_shift(&app, "I");
+    assert!(app.get_head_folded(), "in Develop");
 }

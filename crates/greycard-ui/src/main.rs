@@ -43,6 +43,7 @@ mod open_note;
 mod owners;
 mod panel;
 mod panes;
+mod picture_tip;
 mod preparing;
 mod report;
 mod roots;
@@ -71,8 +72,9 @@ mod window_fit;
 // binary; named here as they were when they were the binary's own.
 pub(crate) use greycard_ui::{
     archive, carried, collections, cull, delete, display, edit_in, export_name, export_queue,
-    files, filter, focus_points, gpu_marker, grid, i18n, import, instance, log, naming, outline,
-    placeholder, preset_fit, scrolling, selection, sort, strip, tags, tool_results, wheel, zoom,
+    files, filter, focus_points, gpu_marker, grid, i18n, import, instance, log, move_frames,
+    naming, outline, placeholder, preset_fit, scrolling, selection, sort, strip, tags,
+    tool_results, wheel, zoom,
 };
 
 // The window's words: `crate::tr!` here as in the library, and the
@@ -461,6 +463,10 @@ struct Cli {
     /// screenshot
     #[arg(long)]
     sharpen_mask: bool,
+    /// Paint where the output sharpen acts over the picture, for a
+    /// screenshot
+    #[arg(long)]
+    output_sharpen_mask: bool,
     /// The scope the panel opens on: RGB, Wave, Parade or Vector.
     /// Without it, whichever was on last time
     #[arg(long)]
@@ -840,6 +846,8 @@ impl State {
                 look_renaming: None,
                 time_shift: Default::default(),
                 deleting: None,
+                moving: None,
+                move_confirm: None,
                 fetch: None,
                 fetching: false,
                 runtime_next: None,
@@ -1048,6 +1056,7 @@ impl State {
                 fill_choice: None,
                 target: None,
                 fresh_mask: None,
+                fresh_learned: None,
                 placing: None,
                 brush_row_cuts: false,
                 choosing: None,
@@ -1126,6 +1135,7 @@ impl State {
                 preset_folds: Vec::new(),
                 preset_group_asked: None,
                 status_after_develop: None,
+                plate: Default::default(),
                 hint: None,
                 peek: None,
                 original: Default::default(),
@@ -1210,6 +1220,7 @@ pub(crate) fn install_callbacks(app: &App, state: Rc<Shared>, worker: Rc<Worker>
     panel::prefs::install(app, &state, &worker);
     panel::sync::install(app, &state, &worker);
     panel::menu::install(app, &state, &worker);
+    picture_tip::install(app, &state);
     panel::edit_in::install(app, &state, &worker);
     panel::versions::install(app, &state, &worker);
     panel::import::install(app, &state, &worker);

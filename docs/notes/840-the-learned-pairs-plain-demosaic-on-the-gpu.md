@@ -1,4 +1,4 @@
-# The learned pair's plain demosaic on the GPU (2026-12-07)
+# §840. The learned pair's plain demosaic on the GPU (2026-12-07)
 
 The learned denoiser's step makes a pair: the network's answer and a
 plain demosaic of the same mosaic, which the blend mixes by the edit's

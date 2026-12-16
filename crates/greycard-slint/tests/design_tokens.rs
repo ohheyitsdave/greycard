@@ -1,4 +1,4 @@
-//! `ui/theme.slint` says what the design system says (§838): every
+//! `ui/theme.slint` says what the design system says (§915): every
 //! token of `docs/design/tokens.json` the code has is compared with
 //! the value `theme.slint` gives it under the Studio themes, dark and
 //! light. A token the code lacks is named in [`NOT_IN_CODE`], so a
@@ -314,7 +314,7 @@ fn theme_slint_says_what_the_design_system_says() {
     assert!(
         report.is_empty(),
         "theme.slint and the design system (docs/design/tokens.json) differ; \
-         change the design system first, then theme.slint (§838):\n{report}"
+         change the design system first, then theme.slint (§915):\n{report}"
     );
 }
 

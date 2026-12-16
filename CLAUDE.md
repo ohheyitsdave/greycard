@@ -26,7 +26,7 @@
 - Sites under a Studio theme (`Theme.mac`) name tokens of
   `ui/theme.slint`, never a number or a colour; strokes up to 2 px
   aside. `tests/studio_tokens.rs` holds this, and
-  `tests/design_tokens.rs` holds `theme.slint` to `tokens.json` (§838).
+  `tests/design_tokens.rs` holds `theme.slint` to `tokens.json` (§915).
 - A value the design system lacks goes into it first, then into
   `theme.slint`, then to its site.
 - A visible change is looked at in Studio and Studio Light, and

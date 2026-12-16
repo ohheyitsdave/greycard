@@ -4,7 +4,7 @@
 
 import { Theme, MenuFit } from "../theme.slint";
 import { Thumb, ThumbCell, FilterChip, FacetRow, FacetRange, FolderTile, SortMenu, GridHead, GridPlace } from "../structs.slint";
-import { ButtonKeys, NameTip, PanelButton, ScrollBand, SizeSlider, ThumbBadges, ThumbMarks, ThumbStack, ThumbTag, TipArea, Typing, NativeMenu } from "../controls.slint";
+import { ButtonKeys, FrameDrag, NameTip, PanelButton, ScrollBand, SizeSlider, ThumbBadges, ThumbMarks, ThumbStack, ThumbTag, TipArea, Typing, NativeMenu } from "../controls.slint";
 import { FilterBar, HeaderRanges, SortButton } from "filter.slint";
 import { LoadingCard } from "loading.slint";
 
@@ -139,6 +139,9 @@ export component GridSheet inherits Rectangle {
     /// A click on a stack's badge: the stack of that row opened or
     /// closed.
     callback stack-clicked(int);
+    /// The words of a frame's picture tip, by its row, as the strip
+    /// has them: asked as the tip goes up.
+    callback picture-tip(int) -> string;
     /// Whether the frame menu is up: a press that closes it reaches
     /// the cell under it too, and is not a click there.
     pure callback menu-shown() -> bool;
@@ -264,6 +267,14 @@ export component GridSheet inherits Rectangle {
     /// A frame dragged from its row to before the row of the slot, or
     /// to the end for a slot past the last.
     callback frame-moved(int, int);
+    /// How many frames dragging `row` would move (1 or selection size).
+    pure callback drag-count(int) -> int;
+    /// A frame (or selection) dropped onto a folder row in the tree.
+    callback frame-dropped-on-folder(int, int);
+    /// A frame (or selection) dropped onto a root row by its path.
+    callback frame-dropped-on-root(int, string);
+    /// A frame drag ended (dropped or canceled), so spring-loaded state restores.
+    callback frame-drag-ended();
     /// The slot a drag is over, -1 for none.
     property <int> drop-slot: -1;
     /// The slot under a point of the sheet: the gap nearest the point
@@ -1257,45 +1268,79 @@ export component GridSheet inherits Rectangle {
                         glyph: clamp(root.grid-cell / 16, 9px, 18px);
                         light-ground: root.ground-light;
                     }
-                    if !root.lightbox: cell-marks := ThumbMarks {
-                        // On the picture's top right corner, held
-                        // inside the cell as the badges are; the
-                        // badges are at the bottom left.
-                        x: clamp(
-                            Theme.space-1 + (parent.box-w + parent.shown-w) / 2
-                                - self.width - Theme.space-1,
-                            Theme.space-1,
-                            max(Theme.space-1, Theme.space-1 + parent.box-w - self.width));
-                        y: clamp(
-                            Theme.space-1 + (parent.box-h - parent.shown-h) / 2 + Theme.space-1,
-                            Theme.space-1,
-                            max(Theme.space-1, Theme.space-1 + parent.box-h - self.height));
-                        edited: t.edited;
-                        exported: t.exported || t.queue-done;
-                        collected: t.collected;
-                        paired: t.paired;
-                        behind: t.behind;
-                        unmade: t.unmade;
-                        shows: t.shows;
-                        glyph: clamp(root.grid-cell / 16, 9px, 18px);
-                        // Under the pointer, what the marks say of the
-                        // picture: the cell's press reads the pointer,
-                        // so the plate takes none.
+                    // The marks and the picture's own tip together, the
+                    // tip kept off the marks, which say their own.
+                    if !root.lightbox: Rectangle {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        // Over the picture, what the index knows of the
+                        // frame: its name, when it was taken, the body
+                        // and lens, the exposure. Read as it goes up.
                         NameTip {
-                            width: 100%;
-                            height: 100%;
-                            name: cell-marks.tip;
+                            x: Theme.space-1 + (cell.box-w - cell.shown-w) / 2;
+                            y: Theme.space-1 + (cell.box-h - cell.shown-h) / 2;
+                            width: cell.shown-w;
+                            height: cell.shown-h;
+                            name: t.version + "/" + t.name;
+                            ask: true;
+                            asked => { return root.picture-tip(i); }
                             cut: true;
                             row-hover: ct.has-hover;
                             shape: root.grid-shape;
                             hover: ct.has-hover
-                                && ct.mouse-x >= cell-marks.x && ct.mouse-x < cell-marks.x + cell-marks.width
-                                && ct.mouse-y >= cell-marks.y && ct.mouse-y < cell-marks.y + cell-marks.height;
+                                && ct.mouse-x >= self.x && ct.mouse-x < self.x + self.width
+                                && ct.mouse-y >= self.y && ct.mouse-y < self.y + self.height
+                                && !(cell-marks.visible
+                                    && ct.mouse-x >= cell-marks.x && ct.mouse-x < cell-marks.x + cell-marks.width
+                                    && ct.mouse-y >= cell-marks.y && ct.mouse-y < cell-marks.y + cell-marks.height);
                             pointer-x: ct.mouse-x;
                             pointer-y: ct.mouse-y;
                             downs: ct.downs;
                             scroll: root.grid-scroll;
                             quiet: root.menu-shown();
+                        }
+                        cell-marks := ThumbMarks {
+                            // On the picture's top right corner, held
+                            // inside the cell as the badges are; the
+                            // badges are at the bottom left.
+                            x: clamp(
+                                Theme.space-1 + (cell.box-w + cell.shown-w) / 2
+                                    - self.width - Theme.space-1,
+                                Theme.space-1,
+                                max(Theme.space-1, Theme.space-1 + cell.box-w - self.width));
+                            y: clamp(
+                                Theme.space-1 + (cell.box-h - cell.shown-h) / 2 + Theme.space-1,
+                                Theme.space-1,
+                                max(Theme.space-1, Theme.space-1 + cell.box-h - self.height));
+                            edited: t.edited;
+                            exported: t.exported || t.queue-done;
+                            collected: t.collected;
+                            paired: t.paired;
+                            behind: t.behind;
+                            unmade: t.unmade;
+                            shows: t.shows;
+                            glyph: clamp(root.grid-cell / 16, 9px, 18px);
+                            // Under the pointer, what the marks say of the
+                            // picture: the cell's press reads the pointer,
+                            // so the plate takes none.
+                            NameTip {
+                                width: 100%;
+                                height: 100%;
+                                name: cell-marks.tip;
+                                cut: true;
+                                row-hover: ct.has-hover;
+                                shape: root.grid-shape;
+                                hover: ct.has-hover
+                                    && ct.mouse-x >= cell-marks.x && ct.mouse-x < cell-marks.x + cell-marks.width
+                                    && ct.mouse-y >= cell-marks.y && ct.mouse-y < cell-marks.y + cell-marks.height;
+                                pointer-x: ct.mouse-x;
+                                pointer-y: ct.mouse-y;
+                                downs: ct.downs;
+                                scroll: root.grid-scroll;
+                                quiet: root.menu-shown();
+                            }
                         }
                     }
                     // The frame the export queue is writing now: the
@@ -1349,18 +1394,36 @@ export component GridSheet inherits Rectangle {
                         property <bool> dragged;
                         property <length> down-x;
                         property <length> down-y;
+                        property <int> drag-cancels: FrameDrag.cancels;
+                        changed drag-cancels => {
+                            if (self.dragging) {
+                                self.dragging = false;
+                                self.dragged = true;
+                                root.drop-slot = -1;
+                            }
+                        }
                         /// A middle press, as the strip's cell has it.
                         property <bool> middle;
                         /// Presses of any button, for the name's tip.
                         property <int> downs;
                         mouse-cursor: self.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
                         moved => {
-                            if (!root.reorder || self.menu || !self.pressed) { return; }
-                            if (!self.dragging && abs(self.mouse-x - self.down-x) + abs(self.mouse-y - self.down-y) > 6px) {
+                            if (root.queue-view || self.menu || !self.pressed) { return; }
+                            let thresh = root.reorder ? 6px : 8px;
+                            if (!self.dragging && abs(self.mouse-x - self.down-x) + abs(self.mouse-y - self.down-y) > thresh) {
                                 self.dragging = true;
+                                FrameDrag.source-row = i;
+                                FrameDrag.count = root.drag-count(i);
+                                FrameDrag.active = true;
                             }
                             if (self.dragging) {
-                                root.drop-slot = root.slot-at(cell.x + self.mouse-x, cell.y + self.mouse-y);
+                                FrameDrag.x = self.absolute-position.x + self.mouse-x;
+                                FrameDrag.y = self.absolute-position.y + self.mouse-y;
+                                if (root.reorder) {
+                                    root.drop-slot = (FrameDrag.target-row >= 0 || FrameDrag.target-root != "")
+                                        ? -1
+                                        : root.slot-at(cell.x + self.mouse-x, cell.y + self.mouse-y);
+                                }
                             }
                         }
                         pointer-event(e) => {
@@ -1369,6 +1432,16 @@ export component GridSheet inherits Rectangle {
                             if (root.side-press(e)) { return; }
                             if (e.kind == PointerEventKind.cancel) {
                                 self.middle = false;
+                                if (self.dragging) {
+                                    self.dragging = false;
+                                    root.drop-slot = -1;
+                                    FrameDrag.active = false;
+                                    FrameDrag.target-row = -1;
+                                    FrameDrag.target-root = "";
+                                    FrameDrag.target-name = "";
+                                    FrameDrag.source-row = -1;
+                                    root.frame-drag-ended();
+                                }
                             }
                             if (e.button == PointerEventButton.middle) {
                                 if (e.kind == PointerEventKind.down) {
@@ -1383,11 +1456,25 @@ export component GridSheet inherits Rectangle {
                                 }
                             }
                             if (e.kind == PointerEventKind.up && self.dragging) {
+                                let target = FrameDrag.target-row;
+                                let target-root = FrameDrag.target-root;
+                                let slot = root.drop-slot;
                                 self.dragging = false;
                                 self.dragged = true;
-                                let slot = root.drop-slot;
                                 root.drop-slot = -1;
-                                if (slot >= 0) { root.frame-moved(i, slot); }
+                                FrameDrag.active = false;
+                                FrameDrag.target-row = -1;
+                                FrameDrag.target-root = "";
+                                FrameDrag.target-name = "";
+                                FrameDrag.source-row = -1;
+                                if (target >= 0) {
+                                    root.frame-dropped-on-folder(i, target);
+                                } else if (target-root != "") {
+                                    root.frame-dropped-on-root(i, target-root);
+                                } else if (root.reorder && slot >= 0) {
+                                    root.frame-moved(i, slot);
+                                }
+                                root.frame-drag-ended();
                                 return;
                             }
                             if (e.kind == PointerEventKind.down) {

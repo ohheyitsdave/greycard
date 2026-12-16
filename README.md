@@ -64,16 +64,16 @@ complete, battle-tested editor.
 It opens what [rawler](https://github.com/dnglab/dnglab) decodes
 ([camera list](https://github.com/dnglab/dnglab/blob/main/SUPPORTED_CAMERAS.md)),
 and it's tested on Canon, Fujifilm GFX and X-Trans, Nikon, Sony,
-Panasonic, Olympus and OM System, Pentax, Leica, Ricoh, Samsung, and
-Hasselblad X2D 100C raws.
+Panasonic, Olympus and OM System, Pentax, Leica, Ricoh, Samsung,
+Hasselblad X2D 100C, and GoPro HERO9 Black raws.
 
 ## Not there yet
 
 - Nikon High Efficiency raws only open in a build from source with the
   `nikon-he` feature. The format is licensed, and shipping its decoder
   means royalties. I'm working on it.
-- The Windows installer and zip aren't signed yet, so you have to
-  click past a warning the first time.
+- The Windows installer and zip are signed from 0.14.1, but Windows
+  may still show a warning until the new signature is better known.
 - The Intel Mac build is new, and the generative remove is not
   available on it.
 - There is a Windows on ARM build and installer, though a release

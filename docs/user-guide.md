@@ -75,7 +75,7 @@ editor:
 
 - **Raw files.** Tested with Canon, Fujifilm GFX and X-Trans, Sony,
   Panasonic, Nikon, Olympus and OM System, Pentax, Leica, Ricoh,
-  Samsung, and Hasselblad X2D 100C raws.
+  Samsung, Hasselblad X2D 100C, and GoPro HERO9 Black raws.
   Nikon's High Efficiency raws (TicoRAW) don't open yet; only a build
   from source with the `nikon-he` feature reads them
   ([building.md](building.md)).
@@ -246,7 +246,7 @@ again. In Cull, the mouse's buttons step the frames instead.
 | D | Develop: the Loupe with the edit panel |
 | L | The lightbox, and back |
 | C | Cull; in the Loupe, Cull or Develop in turn |
-| V | In Cull, compare two or four frames |
+| V | In Cull, compare two or four frames; in Develop, black and white on and off |
 | Enter | Open the frame chosen in the grid or the lightbox; from Cull, Develop |
 | + − | Bigger or smaller tiles in the grid; fewer or more across the lightbox |
 | Tab | Hide the panels and the filmstrip, and bring them back (in the grid, the left pane) |
@@ -257,6 +257,7 @@ again. In Cull, the mouse's buttons step the frames instead.
 | F | A mat of the canvas around the picture at Fit, or none |
 | J | In the Loupe, shadow and highlight clipping warnings; in the lightbox, the badges |
 | Shift+J | In the Loupe, focus peaking: the sharpest parts painted over the picture |
+| Shift+I | In Develop, fold or show the frame details and scopes |
 | S | Soft proof (in the grid, a stack: below) |
 
 **Ctrl+wheel** over the grid changes the tile size as **+** and **−**

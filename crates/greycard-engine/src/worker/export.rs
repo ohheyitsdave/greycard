@@ -467,7 +467,8 @@ pub(super) fn walk_for_export(
 
 /// The file of `rendered`, finished under `edit`, as `written` says:
 /// the source's EXIF with its capture times moved by the frame's time
-/// shift and `lens` named where the source names none, and its name
+/// shift and `lens` named where the source names none (and, still
+/// none, named from its lens specification), and its name
 /// and edit as where it came from. Its size and hash, as
 /// [`Unwritten::write`] says.
 fn write_rendered(
@@ -481,6 +482,7 @@ fn write_rendered(
         if let Some(lens) = &lens {
             greycard_core::exif::name_lens(&mut m, lens);
         }
+        greycard_core::exif::name_lens_from_spec(&mut m);
         m
     });
     let focal_length_35mm = written
@@ -536,6 +538,7 @@ mod tests {
                 width: 100,
                 height: 50,
                 pixels,
+                picture: None,
             },
             edit: Edit::default(),
             written: Written {
@@ -592,6 +595,7 @@ mod tests {
             width: 2,
             height: 1,
             pixels: greycard_render::export::Pixels::Eight(vec![128; 6]),
+            picture: None,
         };
         let settings = greycard_render::export::Settings::default();
         let picked = LensName {

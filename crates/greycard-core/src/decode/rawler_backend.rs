@@ -1114,7 +1114,7 @@ fn decode_source(source: &RawSource) -> Result<(RawFrame, RawMetadata)> {
             if frame.dng.tone_curve.is_some() {
                 "read"
             } else {
-                "none"
+                "none (the default curve)"
             },
             if frame.own_render() {
                 "offered"
@@ -2830,6 +2830,106 @@ mod tests {
         );
         let frame = RawlerDecoder.decode_bytes(&plain).unwrap();
         assert!(!frame.own_render() && frame.dng.gain_table.is_none());
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A linear DNG with a gain table map and no tone curve, as a
+    /// Galaxy's is, offers its own render toned by the default curve,
+    /// its `BaselineExposure` carried; with the curve it tones by the
+    /// file's; with neither it offers none, nor with the curve alone.
+    /// Every probe says the same.
+    #[test]
+    fn a_linear_dngs_map_without_a_curve_is_its_own_render() {
+        use crate::testing::own_render::{Linear, linear_dng};
+        let dir = std::env::temp_dir().join(format!("greycard-linear-own-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let galaxy = Linear {
+            level: 900,
+            gain: Some(1.0),
+            curve: false,
+            baseline: Some(3.75),
+        };
+        for (l, own, file_curve) in [
+            (galaxy, true, false),
+            (
+                Linear {
+                    curve: true,
+                    ..galaxy
+                },
+                true,
+                true,
+            ),
+            (
+                Linear {
+                    gain: None,
+                    ..galaxy
+                },
+                false,
+                false,
+            ),
+            (
+                Linear {
+                    gain: None,
+                    curve: true,
+                    ..galaxy
+                },
+                false,
+                true,
+            ),
+        ] {
+            let bytes = linear_dng(l);
+            let frame = RawlerDecoder.decode_bytes(&bytes).unwrap();
+            assert_eq!(frame.layout, SensorLayout::Linear, "{l:?}");
+            assert_eq!(frame.dng.baseline_exposure, Some(3.75), "{l:?}");
+            assert_eq!(frame.own_render(), own, "{l:?}");
+            assert_eq!(frame.dng.tone_curve.is_some(), file_curve, "{l:?}");
+            let curve = frame.own_curve();
+            match (own, file_curve) {
+                (false, _) => assert!(curve.is_none(), "{l:?}"),
+                (true, true) => assert!((curve.unwrap().at(0.3) - 0.55).abs() < 1e-3),
+                (true, false) => {
+                    assert_eq!(curve, Some(crate::tone_curve::ToneCurve::default_render()));
+                }
+            }
+            let path = dir.join("frame.dng");
+            std::fs::write(&path, &bytes).unwrap();
+            assert_eq!(probe_path(&path).unwrap().own_render, own, "{l:?}");
+            assert_eq!(probe_ends_path(&path).unwrap().own_render, own, "{l:?}");
+            assert_eq!(crate::decode::own_render_path(&path), own, "{l:?}");
+        }
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// A Galaxy's layout (the raw in IFD 0 with its `ProfileGainTableMap`
+    /// and `BaselineExposure`, a same-size YCbCr preview its SubIFD, four
+    /// `GainMap`s in `OpcodeList2`): the decode and every probe agree
+    /// that it offers its own render, toned by the default curve, and
+    /// the decode keeps the four gain maps for the develop.
+    #[test]
+    fn a_galaxys_layout_is_its_own_render_to_the_decode_and_the_probe() {
+        use crate::testing::own_render::galaxy_dng;
+        let dir = std::env::temp_dir().join(format!("greycard-galaxy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bytes = galaxy_dng(1300, 1.0, 3.0);
+        let frame = RawlerDecoder.decode_bytes(&bytes).unwrap();
+        assert_eq!(frame.layout, SensorLayout::Linear);
+        assert_eq!(frame.dng.baseline_exposure, Some(3.0));
+        assert!(frame.own_render() && frame.dng.tone_curve.is_none());
+        assert_eq!(crate::opcodes::gain_maps_of(&frame.dng.mosaic).count(), 4);
+        let path = dir.join("galaxy.dng");
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(probe_path(&path).unwrap().own_render);
+        assert!(probe_ends_path(&path).unwrap().own_render);
+        assert!(crate::decode::own_render_path(&path));
+        let facts = crate::decode::dng_facts_stream(std::io::Cursor::new(&bytes)).unwrap();
+        assert_eq!(facts[0].new_subfile_type, Some(0));
+        assert!(facts[0].gain_table.is_some());
+        assert_eq!(facts[0].opcode_lists[1].as_ref().map(Vec::len), Some(4));
+        assert_eq!(facts[1].name, "IFD 0 SubIFD 0");
+        assert_eq!(
+            (facts[1].new_subfile_type, facts[1].photometric),
+            (Some(1), Some(6))
+        );
         crate::testing::remove_dir_retry(&dir);
     }
 
@@ -5749,6 +5849,51 @@ mod tests {
         assert!(read < bytes.len() as u64 / 2, "{read} of {}", bytes.len());
     }
 
+    /// A synthetic 128x96 mosaic written as a GPR by GoPro's own
+    /// `gpr_tools` (its camera tags the tool's defaults): a DNG whose
+    /// raw tile is VC-5 coded.
+    fn gpr_fixture() -> Vec<u8> {
+        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/synth-vc5.GPR"))
+            .unwrap()
+    }
+
+    /// A GoPro GPR decodes through rawler's DNG decoder and its VC-5
+    /// decompressor to the samples GoPro's own decoder gives, with the
+    /// DNG's levels and mosaic.
+    #[test]
+    fn a_gpr_decodes_as_gopros_codec_does() {
+        let frame = RawlerDecoder.decode_bytes(&gpr_fixture()).unwrap();
+        assert_eq!(frame.make, "GoPro");
+        assert_eq!((frame.width, frame.height), (128, 96));
+        assert_eq!(frame.layout, SensorLayout::Cfa(CfaPattern::rggb()));
+        assert_eq!(frame.levels.black.values, [0.0; 4]);
+        assert_eq!(frame.levels.white.values, [16383.0]);
+        let Samples::U16(s) = &frame.samples else {
+            panic!("16-bit samples");
+        };
+        // gpr_tools' own decode of the file, to the sample.
+        let at = |x: usize, y: usize| s[y * 128 + x];
+        assert_eq!(
+            [at(0, 0), at(1, 0), at(0, 1), at(1, 1)],
+            [132, 276, 245, 326]
+        );
+        assert_eq!((at(50, 40), at(10, 90)), (9461, 21));
+        assert_eq!(s.iter().map(|&v| u64::from(v)).sum::<u64>(), 81_285_948);
+        assert!(frame.as_shot_coefficients.is_some());
+    }
+
+    /// A GPR is a DNG to the index: its mosaic is read from its tags,
+    /// not from a decode of its samples.
+    #[test]
+    fn a_gprs_mosaic_is_read_from_its_tags() {
+        let dir = Scratch::new("gpr-index");
+        let path = dir.0.join("GOPR0001.GPR");
+        std::fs::write(&path, gpr_fixture()).unwrap();
+        let ((probe, mosaic, ..), _) = index_read_counted(&path).unwrap();
+        assert_eq!(probe.make, "GoPro");
+        assert_eq!(mosaic, MosaicRead::Mosaic(crate::raw::Mosaic::Bayer));
+    }
+
     /// A body the decoder's table lacks is told by its make and model,
     /// which the directories hold: its row comes from them, its mosaic
     /// unknown, and its samples are never read; its preview still comes
@@ -6254,9 +6399,7 @@ fn described(
 }
 
 fn is_dng(path: &Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("dng"))
+    super::may_be_dng(path)
 }
 
 /// A DNG's kind of mosaic from its raw IFD's tags. rawler's dummy read
@@ -6279,7 +6422,8 @@ fn dng_mosaic(source: &RawSource) -> Result<Option<Mosaic>> {
             let compression = ifd
                 .get_entry(TiffCommonTag::Compression)
                 .map_or(0, |e| e.force_u32(0));
-            !reduced && matches!(compression, 1 | 7 | 8 | 0x884c | 52546)
+            // As rawler's DNG decoder takes them; 9 is a GPR's VC-5.
+            !reduced && matches!(compression, 1 | 7 | 8 | 9 | 0x884c | 52546)
         })
         .ok_or_else(|| Error::Decode("DNG with no raw image".into()))?;
     let photometric = raw
