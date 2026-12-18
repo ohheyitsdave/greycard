@@ -255,7 +255,7 @@ export component WhiteBalanceSection inherits Section {
         steps: Steps.thousandths;
         value <=> root.tint;
         // Under Studio signed and to three places, as the offset's is.
-        text: !root.offset ? (Theme.mac ? (round(root.tint * 1000) >= 0 ? "+" : "") + (round(root.tint * 1000) / 1000).to-fixed(3) : "" + round(root.tint * 1000) / 1000)
+        text: !root.offset ? (Theme.mac ? (round(root.tint * 1000) / 1000 >= 0 ? "+" : "") + (round(root.tint * 1000) / 1000).to-fixed(3) : "" + round(root.tint * 1000) / 1000)
             : root.shown-tint == 0 ? "+0.000"
             : (root.shown-tint > 0 ? "+" : "") + root.shown-tint;
         changed(v) => {
@@ -528,8 +528,9 @@ export component MixerSection inherits Section {
         PanelButton {
             // Under Studio the dropper as its icon, its word at the pointer.
             text: Theme.mac ? "" : @tr("picker" => "Pick");
+            // Named by its words under Studio and by its text elsewhere,
+            // as every button is: named twice, it was said twice.
             words: Theme.mac ? @tr("picker" => "Pick") : "";
-            accessible-label: @tr("picker" => "Pick");
             max-width: Theme.mac ? Theme.toolbar-button : 100000px;
             flat: Theme.mac && root.picking != "Mixer";
             icon: @image-url("../icons/pipette.svg");

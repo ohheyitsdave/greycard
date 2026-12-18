@@ -3537,6 +3537,8 @@ export component App inherits Window {
     property <length> vy1: root.height - root.strip-h - 2 * root.gap;
     // The panes' foot in the Loupe: over the strip under the Studio
     // themes, which lies between them; above it under the others.
+    // The panel's least height, which it says from where it is drawn.
+    property <length> panel-least;
     property <length> panel-y1: Theme.mac ? root.height - root.gap : root.vy1;
     // The strip: under the viewport alone under the Studio themes, the
     // window's width under the others.
@@ -4824,7 +4826,14 @@ export component App inherits Window {
             // below, over the window, as the left pane is, so under
             // the Studio themes it runs the window's height and the
             // strip lies between the panes.
-            if !root.right-hidden: Rectangle { width: root.right-w; }
+            // The panel's room, and its least height: the panel is
+            // drawn over this from the toolbar down, under Studio past
+            // the strip to the window's foot, so the window keeps a
+            // least that holds it as when it stood in this row.
+            if !root.right-hidden: Rectangle {
+                width: root.right-w;
+                min-height: Theme.mac ? max(0px, root.panel-least - root.strip-h - root.gap) : root.panel-least;
+            }
         }
 
         // The strip's room in the column: the strip itself is placed
@@ -4846,6 +4855,10 @@ export component App inherits Window {
         // The sections scroll; the view and export buttons stay
         // put under them, so a long tab never hides them.
         VerticalLayout {
+        // Its least height, for the room the window's layout keeps it
+        // (`panel-least`): drawn over the layout, it asks none itself.
+        init => { root.panel-least = self.min-height; }
+        changed min-height => { root.panel-least = self.min-height; }
         // The file, what it was shot at and the scopes stay
         // at the top while the sections scroll under them, so
         // the histogram is in sight of whatever slider moves it.

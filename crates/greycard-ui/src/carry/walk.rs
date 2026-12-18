@@ -832,7 +832,8 @@ fn every_panel_choice_is_off_the_walk_in_the_source() {
             panic!("a choice in {file}, on neither list: {body}");
         }
     }
-    assert_eq!(panel, 21, "the panel's choices");
+    // Master's 21 and Studio's display curve in its own row (D22).
+    assert_eq!(panel, 22, "the panel's choices");
     assert!(uses.len() > panel + 20, "{} choices in all", uses.len());
 }
 
