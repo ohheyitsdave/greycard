@@ -37,6 +37,8 @@ export component CameraSection inherits Section {
     title: @tr("CAMERA PROFILE");
     title-flat: @tr("Camera profile");
     icon: @image-url("../icons/camera.svg");
+    // Under Studio what the section holds, folded (D22): the profile.
+    summary: root.camera-profile == "embedded" ? "" : root.camera-profile;
     // Camera profile: the hint by the heading when the frame is no raw
     hint: root.raw-input ? "" : @tr("raw only");
     collapsed <=> root.collapsed-camera;
@@ -269,6 +271,8 @@ export component LookSection inherits Section {
 
     title: @tr("LOOK");
     title-flat: @tr("Look");
+    // Under Studio what the section holds, folded (D22): the look.
+    summary: root.look-name == "none" ? "" : root.look-name;
     icon: @image-url("../icons/film.svg");
     collapsed <=> root.collapsed-look;
     // The list: no look first, then the tables

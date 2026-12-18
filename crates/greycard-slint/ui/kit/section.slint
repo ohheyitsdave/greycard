@@ -55,6 +55,10 @@ export component Section inherits VerticalLayout {
     // A reading at the header's right, muted: a zoom, say. It keeps to
     // its own end so the title does not move as it changes.
     in property <string> note;
+    /// Under Studio what a folded inspector section holds, in a few
+    /// words at its header's end: White balance's temperature and tint,
+    /// say. Empty for none; not shown while the section is open.
+    in property <string> summary;
     /// A section of the left pane, which under the Studio themes lies on
     /// the pane with no card of its own, as a Mac's sidebar does.
     in property <bool> flat: false;
@@ -296,10 +300,16 @@ export component Section inherits VerticalLayout {
             root.show-opened();
         }
     }
-    // Under Studio the inspector's sections lie flat on the panel,
-    // `inset-panel` apart: a tinted header strip each, no card round
-    // the body, so the picture keeps the window's weight.
-    if Theme.mac && !root.flat: Rectangle { height: Theme.inset-panel; }
+    // Under Studio the inspector's sections lie flat on the panel, a
+    // hairline under each (D22): a row of icon, name and what it holds,
+    // the open one's on the tinted strip, so the picture keeps the
+    // window's weight and the eye finds the one being worked.
+    property <bool> edited: root.has-reset && root.reset-live;
+    property <bool> acts: (!root.switchable || root.on) && !root.superseded;
+    property <bool> row-style: Theme.mac && !root.flat;
+    // The left pane's groups under Studio read as the inspector's
+    // sections: icon, name, the open one's strip, a hairline under each.
+    property <bool> studio-row: Theme.mac;
     // The header, in one look in both panes: chevron, icon, and title
     // in `Theme.text`, and under the pointer the hover's fill, as a
     // button's, not the accent, which is what is chosen. It heads a
@@ -307,14 +317,15 @@ export component Section inherits VerticalLayout {
     // and the whole row takes the press.
     Rectangle {
         border-radius: Theme.radius-sm;
-        background: Theme.mac ? (root.lit ? Theme.control : Theme.section-head)
+        background: Theme.mac ? (root.lit ? Theme.control
+                : root.studio-row && root.collapsed ? transparent : Theme.section-head)
             : root.lit ? Theme.hover : transparent;
         animate background { duration: Theme.quick; }
         // Under Studio a tinted strip behind every heading, the left
         // pane's groups' as the inspector's sections' (D19, D21).
         // A Mac sidebar's groups: a hairline over each heading, where
         // one list ends and the next begins.
-        if Theme.mac && root.flat && root.ruled: Rectangle {
+        if Theme.mac && root.flat && root.ruled && !root.studio-row: Rectangle {
             x: 0;
             y: 0;
             width: parent.width;
@@ -347,47 +358,21 @@ export component Section inherits VerticalLayout {
             padding-left: Theme.mac ? Theme.space-2 : 0px;
             // A flat heading's right margin is the spacing before its
             // last item, the row's height (below).
-            padding-right: Theme.mac ? (root.flat ? 0px : Theme.space-2) : Theme.space-1;
+            padding-right: Theme.mac ? 0px : Theme.space-1;
             Rectangle {
                 horizontal-stretch: 1;
                 HorizontalLayout {
                     spacing: Theme.space-2;
                     alignment: start;
-                    // Under Studio a card's state before its title: an
-                    // empty ring untouched, the accent with a check
-                    // edited and on, an accent ring edited and off. A
-                    // click switches a section that switches.
-                    if Theme.mac && !root.flat: status-dot := Rectangle {
-                        property <bool> edited: root.has-reset && root.reset-live;
-                        property <bool> lit-on: !root.switchable || root.on;
-                        width: Theme.status-dot;
-                        height: Theme.status-dot;
+                    // Under Studio the section's icon before its name,
+                    // in the name's tone: bright where it acts on the
+                    // frame or is open, grey where it does nothing.
+                    if root.studio-row && root.icon.width > 0: Image {
+                        source: root.icon;
+                        colorize: (root.edited || !root.collapsed) && root.acts ? Theme.text : Theme.text-muted;
+                        width: Theme.icon;
+                        height: Theme.icon;
                         y: (parent.height - self.height) / 2;
-                        border-radius: Theme.status-dot / 2;
-                        border-width: self.edited && self.lit-on ? 0px : 1.5px;
-                        border-color: self.edited ? Theme.accent : Theme.text-muted;
-                        background: self.edited && self.lit-on ? Theme.accent : transparent;
-                        opacity: root.superseded ? 0.45 : 1;
-                        accessible-role: switch;
-                        accessible-label: root.title;
-                        accessible-checkable: root.switchable;
-                        accessible-checked: root.on;
-                        accessible-action-default => {
-                            if (root.switchable && !root.superseded) { root.on = !root.on; root.switched(); }
-                        }
-                        if self.edited && self.lit-on: Image {
-                            source: @image-url("../icons/check.svg");
-                            colorize: Theme.on-accent;
-                            width: Theme.icon-xs;
-                            height: Theme.icon-xs;
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                        }
-                        TouchArea {
-                            enabled: root.switchable && !root.superseded;
-                            mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-                            clicked => { root.on = !root.on; root.switched(); }
-                        }
                     }
                     if !Theme.mac: Image {
                         source: @image-url("../icons/chevron-down.svg");
@@ -409,9 +394,11 @@ export component Section inherits VerticalLayout {
                         text: root.owner;
                         min-width: 0px;
                         horizontal-stretch: 1;
-                        color: Theme.text;
-                        font-size: Theme.body-or-xs;
-                        font-weight: Theme.weight-semibold;
+                        // Under Studio in the name's own look, so the row
+                        // reads as one name (D22).
+                        color: root.studio-row ? title-words.color : Theme.text;
+                        font-size: root.studio-row ? title-words.font-size : Theme.body-or-xs;
+                        font-weight: root.studio-row ? title-words.font-weight : Theme.weight-semibold;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -420,10 +407,12 @@ export component Section inherits VerticalLayout {
                         accessible-role: none;
                         text: (root.owner == "" ? "" : "\u{00b7}  ")
                             + (Theme.mac && root.title-flat != "" ? root.title-flat : root.title);
-                        color: Theme.mac ? (root.flat ? Theme.text
-                                : root.switchable && !root.on ? Theme.text-muted : Theme.text) : Theme.text;
-                        font-size: Theme.mac ? Theme.font-md : Theme.font-xs;
-                        font-weight: Theme.weight-semibold;
+                        color: Theme.mac ? (root.flat ? (root.collapsed ? Theme.text-secondary : Theme.text)
+                                : !root.acts ? Theme.text-muted
+                                : root.edited || !root.collapsed ? Theme.text : Theme.text-secondary) : Theme.text;
+                        font-size: root.studio-row ? Theme.section-title : Theme.font-xs;
+                        font-weight: root.studio-row && !root.edited && root.collapsed
+                            ? Theme.weight-regular : Theme.weight-semibold;
                         letter-spacing: Theme.mac && root.title-flat != "" ? 0px : 0.8px;
                         vertical-alignment: center;
                         // A long title is cut, not the panel widened;
@@ -434,9 +423,55 @@ export component Section inherits VerticalLayout {
                         min-width: Theme.mac && root.flat ? self.preferred-width
                             : root.owner == "" ? 0px : min(self.preferred-width, 56px);
                     }
+                    // Under Studio a section that changes the frame
+                    // says so with the accent's dot after its name.
+                    if root.row-style && root.edited && root.acts: Rectangle {
+                        width: Theme.edited-dot;
+                        height: Theme.edited-dot;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: self.width / 2;
+                        background: Theme.accent;
+                    }
+                    // Under Studio the section's switch is an eye after its
+                    // name: shown while the section is open, off, or under
+                    // the pointer; struck through while off.
+                    if root.row-style && root.switchable
+                            && (!root.collapsed || !root.on || root.superseded || root.lit): eye := Rectangle {
+                        width: Theme.icon-button;
+                        accessible-role: switch;
+                        accessible-label: root.title;
+                        accessible-checkable: true;
+                        accessible-checked: root.on;
+                        accessible-action-default => {
+                            if (!root.superseded) { root.on = !root.on; root.switched(); }
+                        }
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: Theme.icon-button;
+                            height: Theme.icon-button;
+                            border-radius: Theme.radius-sm;
+                            background: eye-area.pressed ? Theme.control-pressed
+                                : eye-area.has-hover ? Theme.control-hover : transparent;
+                            Image {
+                                source: root.on && !root.superseded ? @image-url("../icons/eye.svg")
+                                    : @image-url("../icons/eye-off.svg");
+                                colorize: eye-area.has-hover ? Theme.text : Theme.text-muted;
+                                width: Theme.icon-small + Theme.space-0;
+                                height: Theme.icon-small + Theme.space-0;
+                            }
+                        }
+                        eye-area := TipArea {
+                            enabled: !root.superseded;
+                            words: root.on ? @tr("Turn off") : @tr("Turn on");
+                            mouse-cursor: MouseCursor.pointer;
+                            clicked => { root.on = !root.on; root.switched(); }
+                        }
+                    }
                     // Cut first, so a long one (a version's name) never
                     // pushes the header's action off the panel.
-                    if root.hint != "": Text {
+                    // Under Studio only while open: folded, a row is its
+                    // name and what it holds.
+                    if root.hint != "" && !(root.row-style && root.collapsed): Text {
                         text: root.hint;
                         color: Theme.text-muted;
                         font-size: Theme.font-xs;
@@ -444,6 +479,17 @@ export component Section inherits VerticalLayout {
                         overflow: elide;
                         min-width: 0px;
                     }
+                }
+                if root.row-style && root.collapsed && root.acts && root.summary != "": Text {
+                    x: parent.width - self.width;
+                    width: min(self.preferred-width, parent.width / 2);
+                    text: root.summary;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-sm;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    height: 100%;
                 }
                 if root.note != "": note-text := Text {
                     x: parent.width - self.width;
@@ -485,15 +531,31 @@ export component Section inherits VerticalLayout {
             // nothing moves as it comes and goes; a click on the empty
             // room is the header's: its touch area is switched off, so
             // the header's row under it takes the press.
-            if root.has-reset: reset-slot := Rectangle {
+            // Under Studio, in words, while the section is open, grey while
+            // there is nothing to reset (Darkroom's); folded, it is not
+            // there, as the Auto.
+            if root.has-reset && !(root.row-style && root.collapsed): reset-slot := Rectangle {
                 // Under Studio only while the card is open, as its Auto.
                 property <bool> live: root.reset-live && !root.superseded
                     && !(Theme.mac && root.collapsed);
                 // Shown whenever the section has something to reset:
                 // never at the pointer only (the design system's rule).
                 property <bool> showing: self.live;
-                width: root.reset-width;
-                if reset-slot.showing: reset-button := Rectangle {
+                width: root.row-style ? reset-word.preferred-width + 2 * Theme.space-1 : root.reset-width;
+                reset-word := Text {
+                    visible: root.row-style;
+                    accessible-role: none;
+                    text: @tr("Reset");
+                    color: !reset-slot.live ? Theme.text-muted
+                        : reset-area.has-hover ? Theme.text : Theme.text-secondary;
+                    font-size: Theme.font-sm;
+                    font-weight: Theme.weight-medium;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    width: 100%;
+                    height: 100%;
+                }
+                if reset-slot.showing && !root.row-style: reset-button := Rectangle {
                     border-radius: Theme.radius-sm;
                     background: reset-area.pressed ? Theme.pressed : reset-area.has-hover ? Theme.hover : transparent;
                     animate background { duration: Theme.quick; }
@@ -516,7 +578,7 @@ export component Section inherits VerticalLayout {
                 // goes down with its words rather than staying up.
                 reset-area := TipArea {
                     enabled: reset-slot.live;
-                    words: reset-slot.live ? @tr("Reset") : "";
+                    words: reset-slot.live && !root.row-style ? @tr("Reset") : "";
                     mouse-cursor: MouseCursor.pointer;
                     clicked => { if (reset-slot.showing) { root.reset-clicked(); } }
                 }
@@ -561,7 +623,7 @@ export component Section inherits VerticalLayout {
                 words: root.more-words;
                 clicked => { root.more(self.absolute-position.x, self.absolute-position.y + self.height / 2 + self.width / 2); }
             }
-            if Theme.mac: Image {
+            if Theme.mac && !root.studio-row: Image {
                 source: @image-url("../icons/chevron-down.svg");
                 colorize: Theme.text-muted;
                 width: Theme.icon-small;
@@ -589,7 +651,12 @@ export component Section inherits VerticalLayout {
             // Under Studio a left-pane heading's row, 30 px, every
             // group's alike (as the Export queue's, roots.slint); last,
             // so the spacing before it is the row's right margin.
-            if Theme.mac && root.flat: Rectangle { width: 0px; min-height: Theme.sidebar-head; }
+            // An inspector section's row (D22) the same way, 44 px with
+            // its 8 px above and below.
+            if Theme.mac: Rectangle {
+                width: 0px;
+                min-height: root.flat ? Theme.sidebar-head : Theme.section-row - 2 * Theme.space-2;
+            }
         }
     }
     // The body, clipped to nothing when folded: it folds down to a
@@ -649,7 +716,9 @@ export component Section inherits VerticalLayout {
             // letters.
             padding: Theme.mac && root.flat ? 2px : Theme.space-2;
             // Under Studio a step down from the header strip.
-            padding-top: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-1 : Theme.space-2;
+            // Under Studio 12 px under the row (D22), so the first
+            // control does not lean on the strip.
+            padding-top: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-3 : Theme.space-2;
             padding-bottom: Theme.mac && root.flat ? 2px : Theme.mac ? Theme.space-2 : Theme.space-2;
             padding-left: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-2) : Theme.space-2 - 2px;
             padding-right: Theme.mac ? (root.flat ? root.flat-inset : Theme.space-2) : Theme.space-2 - 2px;
@@ -666,6 +735,7 @@ export component Section inherits VerticalLayout {
             @children
         }
     }
+    if root.row-style: Rectangle { height: 1px; background: Theme.border; }
 }
 
 // A gap that is dragged to move room from one side of it to the

@@ -30,7 +30,8 @@
 import { Theme } from "../theme.slint";
 import { BindRow, CacheLine, ModelLine } from "../structs.slint";
 import { Toggle, PanelButton, Segmented, ScrollPane, Meter } from "../controls.slint";
-import { ComboBox, LineEdit } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
+import { ComboBox } from "../kit/combo.slint";
 
 // The Language row's first choice, in the window's language: the Rust
 // side reads it to build the row's list, which also holds each
@@ -83,9 +84,10 @@ component Heading inherits VerticalLayout {
     in property <string> text <=> words.text;
     padding-bottom: 2px;
     // Under Studio the style `headline` in the text's colour, as a
-    // card's title, and in sentence case (its sites say so).
+    // card's title, and in sentence case (its sites say so); at the
+    // inspector's section names' size since D22.
     words := Text {
-        font-size: Theme.font-md;
+        font-size: Theme.mac ? Theme.section-title : Theme.font-md;
         font-weight: Theme.mac ? Theme.weight-semibold : Theme.weight-medium;
         color: Theme.mac ? Theme.text : Theme.text-secondary;
     }
@@ -93,7 +95,10 @@ component Heading inherits VerticalLayout {
 
 // The break before a heading within a category: room, a rule, room.
 component Rule inherits VerticalLayout {
-    padding-top: Theme.space-2;
+    // Under Studio more room before the rule than after it (D22): it
+    // closes the group above.
+    padding-top: Theme.mac ? Theme.space-4 : Theme.space-2;
+    padding-bottom: Theme.mac ? Theme.space-1 : 0px;
     Rectangle { height: 1px; background: Theme.border; }
 }
 
@@ -128,16 +133,22 @@ export component SettingsSheet inherits Rectangle {
     property <length> interface-label-w: 96px;
     // The room between a category's rows, and the height its segmented
     // rows, fields, and boxes share.
-    property <length> row-gap: Theme.space-3;
+    // Under Studio a Mac form's: 16 px between rows, 12 under a
+    // heading (D22), where the sheet read cramped.
+    property <length> row-gap: Theme.mac ? Theme.space-4 : Theme.space-3;
     // The room between a heading and its rows, and a category's
     // spacing: a `Rule` adds its own above the next heading.
-    property <length> section-gap: Theme.space-2;
+    property <length> section-gap: Theme.mac ? Theme.space-3 : Theme.space-2;
     // The Library's filter bar, cell size, and wheel rows: one label
     // width, the longest of the three, so their controls line up.
     property <length> grid-label-w: max(root.label-w, filter-bar-toggle.label-preferred, wheel-resizes-toggle.label-preferred);
     // The label column of a row with a control beside it, and a number
     // field's width.
     property <length> label-w: 68px;
+    // The Library's start, sidecar and RAW+JPEG rows: under Studio one
+    // column as wide as the longest label, so their segments line up
+    // and the RAW+JPEG one is not left the width its label spares.
+    property <length> library-label-w: Theme.mac ? max(root.label-w, jpeg-words.preferred-width) : root.label-w;
     property <length> field-w: 96px;
     property <length> control-h: 30px;
     property <length> segmented-h: 32px;
@@ -632,7 +643,23 @@ export component SettingsSheet inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     theme-words := Text { accessible-role: none; text: @tr("Theme"); width: root.interface-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                    theme-row := Segmented {
+                                    // Under Studio a pop-up: six themes in one
+                                    // row of segments crowd each other (D22).
+                                    if Theme.mac: theme-menu := ComboBox {
+                                        width: root.interface-label-w * 2;
+                                        height: Theme.control-height;
+                                        label: theme-words.text;
+                                        property <[string]> keys: ["Charcoal", "Grey", "Light", "Lambda", "Studio", "Studio Light"];
+                                        model: [@tr("Charcoal"), @tr("Grey"), @tr("theme" => "Light"), "Lambda", "Studio", "Studio Light"];
+                                        current-index: root.theme == "Charcoal" ? 0 : root.theme == "Grey" ? 1 : root.theme == "Light" ? 2
+                                            : root.theme == "Lambda" ? 3 : root.theme == "Studio" ? 4 : 5;
+                                        selected(v) => {
+                                            root.theme = self.keys[self.current-index];
+                                            root.theme-changed();
+                                        }
+                                    }
+                                    if Theme.mac: Rectangle { horizontal-stretch: 1; }
+                                    if !Theme.mac: theme-row := Segmented {
                                         dense: true;
                                         height: root.segmented-h;
                                         name: theme-words.text;
@@ -682,7 +709,7 @@ export component SettingsSheet inherits Rectangle {
                                         language-box := ComboBox {
                                             height: root.control-h;
                                             width: 160px;
-                                            accessible-label: language-words.text;
+                                            label: language-words.text;
                                             model: root.languages;
                                             current-index <=> root.language-index;
                                             selected => { root.language-changed(); }
@@ -861,7 +888,7 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        start-in-words := Text { accessible-role: none; text: @tr("Start in"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                        start-in-words := Text { accessible-role: none; text: @tr("Start in"); width: root.library-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                         start-in-row := Segmented {
                                             height: root.segmented-h;
                                             name: start-in-words.text;
@@ -882,7 +909,7 @@ export component SettingsSheet inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // Library: the view a launch opens on, Loupe or Library
-                                    start-view-words := Text { accessible-role: none; text: @tr("Start view"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    start-view-words := Text { accessible-role: none; text: @tr("Start view"); width: root.library-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                     start-view-row := Segmented {
                                         height: root.segmented-h;
                                         name: start-view-words.text;
@@ -935,7 +962,7 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        edits-go-words := Text { accessible-role: none; text: @tr("Edits go"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                        edits-go-words := Text { accessible-role: none; text: @tr("Edits go"); width: root.library-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                         Segmented {
                                             height: root.segmented-h;
                                             name: edits-go-words.text;
@@ -1029,7 +1056,7 @@ export component SettingsSheet inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // Raw+JPEG: what the camera's JPEG beside a raw is
-                                    jpeg-words := Text { accessible-role: none; text: @tr("JPEG beside a raw"); color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    jpeg-words := Text { accessible-role: none; text: @tr("JPEG beside a raw"); min-width: Theme.mac ? root.library-label-w : self.preferred-width; max-width: Theme.mac ? root.library-label-w : 100000px; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                     jpeg-row := Segmented {
                                         height: root.segmented-h;
                                         name: jpeg-words.text;

@@ -14,6 +14,12 @@ export component EdgeArrow inherits Rectangle {
     /// Over a light surround: a denser plate, the same at rest and
     /// under the pointer, where the chevron's brightening says it.
     in property <bool> light-ground: false;
+    /// Under Studio the edge of the pane the arrow folds, which it sits
+    /// on as a tab of that pane, in its ground and hairline (D22):
+    /// "bottom" the filmstrip's, under the arrow; "left" and "right" a
+    /// side pane's, beside it. Empty: a plate over the picture.
+    in property <string> attach;
+    property <bool> tab: Theme.mac && root.attach != "";
     callback clicked();
     accessible-role: button;
     accessible-label: root.label;
@@ -23,7 +29,36 @@ export component EdgeArrow inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-    Rectangle {
+    if root.tab: Rectangle {
+        opacity: root.quiet && !touch.has-hover ? 0 : 1;
+        animate opacity { duration: Theme.quick; }
+        // The hairline round the tab's three free sides, and the pane's
+        // ground inside it running on over the pane's own hairline, so
+        // the tab and the pane are one.
+        border-top-left-radius: root.attach == "bottom" || root.attach == "right" ? Theme.radius-md : 0px;
+        border-top-right-radius: root.attach == "bottom" || root.attach == "left" ? Theme.radius-md : 0px;
+        border-bottom-left-radius: root.attach == "right" ? Theme.radius-md : 0px;
+        border-bottom-right-radius: root.attach == "left" ? Theme.radius-md : 0px;
+        background: Theme.border;
+        Rectangle {
+            x: root.attach == "left" ? 0px : 1px;
+            y: 1px;
+            width: parent.width - (root.attach == "bottom" ? 2px : 1px);
+            height: parent.height - (root.attach == "bottom" ? 0px : 2px);
+            border-top-left-radius: parent.border-top-left-radius;
+            border-top-right-radius: parent.border-top-right-radius;
+            border-bottom-left-radius: parent.border-bottom-left-radius;
+            border-bottom-right-radius: parent.border-bottom-right-radius;
+            background: Theme.surface;
+            Image {
+                width: Theme.icon-small;
+                height: Theme.icon-small;
+                source: root.icon;
+                colorize: touch.has-hover ? Theme.text : Theme.text-muted;
+            }
+        }
+    }
+    if !root.tab: Rectangle {
         opacity: root.quiet && !touch.has-hover ? 0 : 1;
         border-radius: Theme.radius-sm;
         background: root.light-ground ? Theme.over-plate-dense : touch.has-hover ? #000000c0 : #00000080;

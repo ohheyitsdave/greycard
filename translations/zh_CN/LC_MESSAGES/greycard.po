@@ -1014,6 +1014,20 @@ msgstr "删除排除文件夹..."
 msgid "Reset {}"
 msgstr "复位{}"
 
+#. A folded section's summary: its first moved slider's name and
+#. value, then how many more of its sliders are moved
+#: crates/greycard-slint/ui/kit/globals.slint
+msgid "{} {} +{}"
+msgstr "{} {} +{}"
+
+#: crates/greycard-slint/ui/kit/section.slint
+msgid "Turn off"
+msgstr "关闭"
+
+#: crates/greycard-slint/ui/kit/section.slint
+msgid "Turn on"
+msgstr "开启"
+
 #: crates/greycard-slint/ui/panel/curve.slint
 msgid "CURVES"
 msgstr "曲线"

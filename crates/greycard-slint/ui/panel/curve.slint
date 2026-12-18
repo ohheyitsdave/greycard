@@ -11,6 +11,9 @@ export component CurvesSection inherits Section {
     in-out property <float> para-darks;
     in-out property <float> para-shadows;
     in-out property <string> curve-channel;
+    /// Each channel's curve moved off its line that does nothing, in
+    /// the channel row's order: a dot after its name under Studio.
+    in property <[bool]> channel-marks;
     in property <image> curve-image;
     in-out property <bool> collapsed-curves;
     in-out property <string> picking;
@@ -66,6 +69,7 @@ export component CurvesSection inherits Section {
             options: ["RGB", "Red", "Green", "Blue", "R/G", "B/Y"];
             labels: ["RGB", @tr("Red"), @tr("Green"), @tr("Blue"), "R/G", "B/Y"];
             current <=> root.curve-channel;
+            marks: root.channel-marks;
             selected(v) => { root.curve-channel-changed(); }
             horizontal-stretch: 1;
         }
@@ -115,6 +119,8 @@ export component CurvesSection inherits Section {
     }
     CurveEditor {
         picture: root.curve-image;
+        zones: Theme.mac && root.curve-mode == "Point" && root.curve-channel != "R/G" && root.curve-channel != "B/Y"
+            ? [@tr("Shadows"), @tr("Darks"), @tr("Lights"), @tr("Highlights")] : [];
         enabled: root.curves-enabled;
         pressed(x, y) => { root.curve-press(x, y); }
         moved(x, y) => { root.curve-move(x, y); }

@@ -872,3 +872,4 @@ in its section; the roadmap and the changelog only point at it.
 - [§859. A share away at the start, walked when it is back](notes/859-a-share-away-at-the-start-walked-when-it-is-back.md) (2026-12-11)
 - [§915. The Studio themes and their tokens](notes/915-the-studio-themes-and-their-tokens.md) (2026-12-03)
 - [§916. Native menus under a UI scale](notes/916-native-menus-under-a-ui-scale.md) (2026-12-08)
+- [§917. The Studio inspector reads as rows](notes/917-the-studio-inspector-reads-as-rows.md) (2026-12-17)

@@ -473,7 +473,12 @@ export global Theme {
     // The toolbar's inset and the gap between its groups.
     out property <length> inset-toolbar: 14px;
     out property <length> card-header: 36px;
-    out property <length> slider-row: 32px;
+    // A slider under Studio: its name and value on one line, the track
+    // under them, and the gap to the next slider's name.
+    out property <length> slider-row: 40px;
+    out property <length> slider-words: 18px;
+    // A slider in a sheet's form, its label beside the track.
+    out property <length> slider-row-inline: 32px;
     out property <length> segment-height: 22px;
     // The toolbar's icon buttons: 28 px high, 30 px wide.
     out property <length> toolbar-button: 28px;
@@ -486,9 +491,18 @@ export global Theme {
     out property <length> traffic-lights: 84px;
     out property <length> checkbox: 14px;
     out property <length> status-dot: 16px;
+    // An inspector section's row under Studio (D22): its height, its
+    // name's size, and the dot that says it changes the frame.
+    out property <length> section-row: 44px;
+    out property <length> section-title: 14px;
+    out property <length> edited-dot: 6px;
+    // The color mixer's hues over its swatches under Studio.
+    out property <length> hue-bars: 48px;
     out property <length> knob-size: 14px;
     out property <length> track-height: 4px;
-    out property <length> scope-height: 128px;
+    // The scope's views lie over it, at the pointer (D22): it takes the
+    // room their row had, so the first section starts where it did.
+    out property <length> scope-height: 152px;
     out property <length> icon-small: 12px;
     // A check in a checkbox, a menu's chevron.
     out property <length> icon-xs: 10px;
@@ -501,6 +515,9 @@ export global Theme {
     out property <length> row-action: 22px;
     out property <length> icon-button: 24px;
     // A left-pane heading's row: every group's, open or folded.
+    // The left pane's lists share its height, so their headings keep
+    // the 30 px they had: the inspector's taller rows (D22) would cost
+    // the folder tree a row on a 768 px screen.
     out property <length> sidebar-head: 30px;
 
     // The design system's text styles. Under Studio a site names its
@@ -513,7 +530,10 @@ export global Theme {
     out property <length> callout-or-xs: mac ? font-sm : font-xs;
     // A sheet's title: the style `title` (15 px, 600) under Studio.
     out property <int> title-weight: mac ? weight-semibold : weight-medium;
-    out property <length> control-height: mac ? 24px : 28px;
+    // Under Studio 28 px since D22: at 24 a button or pop-up in the
+    // inspector read flat beside the sections' 44 px rows and the
+    // toolbar's 28 px buttons.
+    out property <length> control-height: 28px;
     out property <length> icon: 16px;
     out property <duration> quick: 80ms;
     // The scroll bar's band over a list's right edge, whether or not

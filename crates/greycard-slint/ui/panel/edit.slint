@@ -3,7 +3,7 @@
 // grain, the demosaic.
 
 import { Theme, LabelColumn } from "../theme.slint";
-import { Section, EditSlider, Steps, Toggle, Segmented, PanelButton } from "../controls.slint";
+import { Section, EditSlider, Steps, Toggle, Segmented, PanelButton, Summary } from "../controls.slint";
 
 export component LightSection inherits Section {
     in-out property <float> exposure;
@@ -44,6 +44,10 @@ export component LightSection inherits Section {
 
     title: @tr("LIGHT");
     title-flat: @tr("Light");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([exposure.moved, contrast-slider.moved, highlights-slider.moved, midtones-slider.moved, shadows-slider.moved, whites-slider.moved, blacks-slider.moved],
+        [exposure.label, contrast-slider.label, highlights-slider.label, midtones-slider.label, shadows-slider.label, whites-slider.label, blacks-slider.label],
+        [exposure.text, contrast-slider.text, highlights-slider.text, midtones-slider.text, shadows-slider.text, whites-slider.text, blacks-slider.text]);
     // Under Studio Auto is the header's link, the card's quick action.
     action: Theme.mac && root.auto-shown ? @tr("Auto") : "";
     action-clicked => { if (root.raw-input) { root.light-auto(); } }
@@ -184,7 +188,7 @@ export component LightSection inherits Section {
                 options: ["Per channel", "AgX"];
                 labels: [@tr("Per channel"), "AgX"];
                 enabled: !root.display-curve-inert;
-                label-margin: 10px;
+                label-margin: Theme.space-3;
                 horizontal-stretch: 0;
                 current <=> root.display-curve;
                 selected(v) => { root.view-changed(); }
@@ -259,6 +263,10 @@ export component NoiseSection inherits Section {
 
     title: @tr("NOISE");
     title-flat: @tr("Noise");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([luma-slider.moved, chroma-slider.moved, strength-slider.moved],
+        [luma-slider.label, chroma-slider.label, strength-slider.label],
+        [luma-slider.text, chroma-slider.text, strength-slider.text]);
     icon: @image-url("../icons/sparkles.svg");
     hint: root.unavailable != "" ? root.unavailable
         : root.learned-unavailable != "" ? root.learned-unavailable
@@ -419,6 +427,10 @@ export component DetailSection inherits Section {
 
     title: @tr("DETAIL");
     title-flat: @tr("Detail");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([texture-slider.moved, clarity-slider.moved, structure-slider.moved, dehaze-slider.moved],
+        [texture-slider.label, clarity-slider.label, structure-slider.label, dehaze-slider.label],
+        [texture-slider.text, clarity-slider.text, structure-slider.text, dehaze-slider.text]);
     icon: @image-url("../icons/blend.svg");
     owner: root.target-name;
     collapsed <=> root.collapsed-detail;
@@ -566,6 +578,10 @@ export component SharpenSection inherits Section {
 
     title: @tr("SHARPEN");
     title-flat: @tr("Sharpen");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([radius-slider.moved, iterations-slider.moved, threshold-slider.moved],
+        [radius-slider.label, iterations-slider.label, threshold-slider.label],
+        [radius-slider.text, iterations-slider.text, threshold-slider.text]);
     icon: @image-url("../icons/focus.svg");
     collapsed <=> root.collapsed-sharpen;
     switchable: true;
@@ -651,6 +667,10 @@ export component OutputSharpenSection inherits Section {
 
     title: @tr("OUTPUT SHARPEN");
     title-flat: @tr("Output sharpen");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([amount-slider.moved, radius-slider.moved, threshold-slider.moved],
+        [amount-slider.label, radius-slider.label, threshold-slider.label],
+        [amount-slider.text, radius-slider.text, threshold-slider.text]);
     icon: @image-url("../icons/focus.svg");
     collapsed <=> root.collapsed-output-sharpen;
     switchable: true;
@@ -716,6 +736,10 @@ export component VignetteSection inherits Section {
 
     title: @tr("VIGNETTE");
     title-flat: @tr("Vignette");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([amount.moved, midpoint-slider.moved, feather-slider.moved, roundness-slider.moved],
+        [amount.label, midpoint-slider.label, feather-slider.label, roundness-slider.label],
+        [amount.text, midpoint-slider.text, feather-slider.text, roundness-slider.text]);
     icon: @image-url("../icons/circle-dashed.svg");
     collapsed <=> root.collapsed-vignette;
     switchable: true;

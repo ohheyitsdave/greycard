@@ -899,10 +899,11 @@ fn the_theme_row_sets_the_palette() {
 }
 
 /// Studio is the Mac's dark greys under the system blue, with
-/// controls a size smaller; the marks on the picture keep the blue they
-/// have in every theme, and going back to Charcoal gives the size back.
+/// controls at the toolbar's height as Charcoal's are (D22: 24 read flat
+/// beside the inspector's rows); the marks on the picture keep the blue
+/// they have in every theme, and going back to Charcoal keeps the size.
 #[test]
-fn the_studio_theme_has_its_own_greys_and_smaller_controls() {
+fn the_studio_theme_has_its_own_greys_and_its_controls_at_the_toolbars_height() {
     let app = crate::testing::window(0);
     let theme = app.global::<crate::Theme>();
     let charcoal = (theme.get_surface(), theme.get_control_height());
@@ -915,7 +916,7 @@ fn the_studio_theme_has_its_own_greys_and_smaller_controls() {
     );
     assert_eq!(theme.get_overlay(), overlay);
     assert!(!theme.get_light());
-    assert!(theme.get_control_height() < charcoal.1);
+    assert_eq!(theme.get_control_height(), charcoal.1);
     assert_ne!(theme.get_selection(), theme.get_hover());
     assert!(theme.get_toolbar_height() > 0.0);
     // Its daylight twin: light greys, the same blue, the same toolbar.

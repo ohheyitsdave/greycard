@@ -1,0 +1,226 @@
+import { ComboBox as FluentComboBox } from "std-widgets.slint";
+import { Theme, MenuFit } from "../theme.slint";
+
+// A pop-up menu of a list's names, one chosen: the Fluent combo box
+// everywhere but Studio, where it is a Mac pop-up button (D22). Fluent's
+// list is the box's own width, so a long name (a lens maker, a lens) is
+// cut to its first letter; Studio's is as wide as its longest name, the
+// window's width at the most, a check by the chosen one, which opens
+// over the button as a Mac pop-up's does.
+export component ComboBox {
+    in property <[string]> model;
+    in-out property <int> current-index: 0;
+    in property <bool> enabled: true;
+    out property <string> current-value: root.current-index >= 0 && root.current-index < root.model.length
+        ? root.model[root.current-index] : "";
+    callback selected(value: string);
+    // What a screen reader calls it.
+    in property <string> label;
+    // Whether the box has the keys (or its list is open).
+    out property <bool> has-focus;
+
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+
+    // One combo box to a screen reader whatever draws it, read by its
+    // id as Fluent's was; its expand opens the list as a click does
+    // under Studio, and elsewhere opens Studio's list in the theme's
+    // colors, Fluent's own being out of reach from here.
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.current-value;
+    accessible-enabled: root.enabled;
+    accessible-expandable: true;
+    accessible-action-expand => { root.open(); }
+
+    // A row of the list, and the frame's margin round them.
+    property <length> line: Theme.control-height - Theme.space-1;
+    property <length> pad: Theme.space-1;
+    // As many rows as the window holds, a dozen at the most: the frame's
+    // shadow is drawn into a texture its size (`MenuFit`).
+    property <int> shown: max(1, min(root.model.length, 12, MenuFit.rows(0)));
+    // The first row in view when it opens: the chosen one as near the
+    // middle as the list allows.
+    property <int> first: max(0, min(root.current-index - floor(root.shown / 2), root.model.length - root.shown));
+    // The row the keys or the pointer are on.
+    property <int> hot: -1;
+
+    function open() {
+        root.hot = root.current-index;
+        menu.show();
+    }
+    function pick(i: int) {
+        menu.close();
+        if (i < 0 || i >= root.model.length) { return; }
+        root.current-index = i;
+        root.selected(root.model[i]);
+    }
+
+    // Under Studio too, unseen and out of reach, for the room it asks
+    // of a layout: the box keeps the size it had.
+    FluentComboBox {
+        width: 100%;
+        height: 100%;
+        visible: !Theme.mac;
+        model: root.model;
+        current-index <=> root.current-index;
+        enabled: root.enabled && !Theme.mac;
+        // Said once, by the box itself.
+        accessible-role: none;
+        selected(v) => { root.selected(v); }
+        changed has-focus => { if (!Theme.mac) { root.has-focus = self.has-focus; } }
+    }
+
+    if Theme.mac: face := FocusScope {
+        enabled: root.enabled;
+        accessible-role: none;
+        changed has-focus => { root.has-focus = self.has-focus; }
+        key-pressed(e) => {
+            if (!root.enabled) { return reject; }
+            if (e.text == " " || e.text == Key.Return || e.text == Key.UpArrow || e.text == Key.DownArrow) {
+                root.open();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            border-radius: Theme.radius-md;
+            background: root.enabled && (area.has-hover || area.pressed) ? Theme.control-hover : Theme.control;
+            border-width: face.has-focus ? 2px : 0px;
+            border-color: Theme.focus-ring;
+            HorizontalLayout {
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-2;
+                spacing: Theme.space-2;
+                Text {
+                    text: root.current-value;
+                    color: root.enabled ? Theme.text : Theme.text-muted;
+                    font-size: Theme.body-or-sm;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+                Image {
+                    source: @image-url("../icons/chevron-down.svg");
+                    width: Theme.icon-small;
+                    height: Theme.icon-small;
+                    y: (parent.height - self.height) / 2;
+                    colorize: root.enabled ? Theme.text-secondary : Theme.text-muted;
+                    accessible-role: none;
+                }
+            }
+            area := TouchArea {
+                enabled: root.enabled;
+                clicked => {
+                    face.focus();
+                    root.open();
+                }
+            }
+        }
+    }
+
+    menu := PopupWindow {
+        x: 0;
+        // The chosen row over the button, as a Mac pop-up opens; the
+        // window keeps it inside.
+        y: (root.height - root.line) / 2 - root.pad - max(0, root.current-index - root.first) * root.line;
+        width: max(root.width, names.preferred-width + 2 * root.pad);
+        height: root.shown * root.line + 2 * root.pad;
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+
+        keys := FocusScope {
+            key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    menu.close();
+                    return accept;
+                }
+                if (e.text == Key.Return || e.text == " ") {
+                    root.pick(root.hot);
+                    return accept;
+                }
+                if (e.text == Key.UpArrow || e.text == Key.DownArrow) {
+                    root.hot = max(0, min(root.model.length - 1, root.hot + (e.text == Key.UpArrow ? -1 : 1)));
+                    // The row the keys are on kept in view.
+                    let top = root.hot * root.line;
+                    if (top < -list.content-y) {
+                        list.content-y = -top;
+                    } else if (top + root.line > -list.content-y + list.height) {
+                        list.content-y = -(top + root.line - list.height);
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+
+            Rectangle {
+                background: Theme.sheet;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.border-strong;
+                drop-shadow-color: Theme.knob-shadow;
+                drop-shadow-blur: Theme.space-3;
+                drop-shadow-offset-y: Theme.space-1;
+                clip: true;
+
+                list := Flickable {
+                    x: root.pad;
+                    y: root.pad;
+                    width: parent.width - 2 * root.pad;
+                    height: parent.height - 2 * root.pad;
+                    content-width: self.width;
+                    content-height: root.model.length * root.line;
+                    content-y: -root.first * root.line;
+
+                    names := VerticalLayout {
+                        width: list.width;
+                        for value[i] in root.model: Rectangle {
+                            height: root.line;
+                            border-radius: Theme.radius-sm;
+                            background: i == root.hot ? Theme.accent : transparent;
+                            HorizontalLayout {
+                                padding-left: Theme.space-1;
+                                padding-right: Theme.space-3;
+                                spacing: Theme.space-1;
+                                Image {
+                                    source: @image-url("../icons/check.svg");
+                                    width: Theme.icon-small;
+                                    height: Theme.icon-small;
+                                    y: (parent.height - self.height) / 2;
+                                    colorize: i == root.hot ? Theme.on-accent : Theme.text;
+                                    opacity: i == root.current-index ? 1 : 0;
+                                    accessible-role: none;
+                                }
+                                Text {
+                                    text: value;
+                                    color: i == root.hot ? Theme.on-accent : Theme.text;
+                                    font-size: Theme.body-or-sm;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                            }
+                            TouchArea {
+                                changed has-hover => {
+                                    if (self.has-hover) { root.hot = i; }
+                                }
+                                clicked => { root.pick(i); }
+                            }
+                        }
+                    }
+                }
+                // Where the list stands, when it runs past the frame.
+                if root.model.length > root.shown: Rectangle {
+                    x: parent.width - Theme.space-1 - 1px;
+                    width: Theme.space-0 + 1px;
+                    height: max(Theme.space-4, (parent.height - 2 * root.pad) * root.shown / root.model.length);
+                    y: root.pad + (parent.height - 2 * root.pad - self.height) * (-list.content-y / max(1px, list.content-height - list.height));
+                    border-radius: self.width / 2;
+                    background: Theme.text-muted;
+                    opacity: 0.6;
+                }
+            }
+        }
+    }
+}

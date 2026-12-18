@@ -1,7 +1,8 @@
 // The Crop tab's sections: the crop and its aspect, the rotation and
 // the level, the perspective and its guide.
 
-import { ComboBox, LineEdit } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
+import { ComboBox } from "../kit/combo.slint";
 import { Theme, LabelColumn } from "../theme.slint";
 import { Section, EditSlider, Steps, Toggle, PanelButton, Typing } from "../controls.slint";
 
@@ -133,7 +134,11 @@ export component CropSection inherits Section {
             spacing: Theme.space-2;
             aspect-words := Text { accessible-role: none; text: @tr("Aspect"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
             aspect-box := ComboBox {
-                accessible-label: aspect-words.text;
+                // Under Studio a Mac pop-up's height, the panel's buttons'
+                // (D22); elsewhere the Fluent combo box's own least, 32 px.
+                min-height: Theme.mac ? Theme.control-height : 32px;
+                max-height: Theme.mac ? Theme.control-height : 100000px;
+                label: aspect-words.text;
                 // Crop aspect choices
                 model: root.aspect-labels;
                 current-index: root.aspect-index-of(root.aspect-name);
@@ -251,7 +256,11 @@ export component CropSection inherits Section {
                 vertical-alignment: center;
             }
             overlay-box := ComboBox {
-                accessible-label: overlay-words.text;
+                // Under Studio a Mac pop-up's height, the panel's buttons'
+                // (D22); elsewhere the Fluent combo box's own least, 32 px.
+                min-height: Theme.mac ? Theme.control-height : 32px;
+                max-height: Theme.mac ? Theme.control-height : 100000px;
+                label: overlay-words.text;
                 // Crop section: composition guides drawn over the crop
                 model: [@tr("Thirds"), @tr("Golden ratio"), @tr("Golden spiral"), @tr("Diagonals"),
                     @tr("Triangles"), @tr("crop guide" => "None")];

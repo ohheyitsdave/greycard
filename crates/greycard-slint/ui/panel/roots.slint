@@ -252,7 +252,8 @@ export component QueueHeader inherits Rectangle {
     border-radius: Theme.mac ? Theme.radius-md : Theme.radius-sm;
     // Under Studio the row's fill is its own, under the group's hairline
     // (below): the header is a group of its own, between two lists.
-    background: root.on ? Theme.row-on : Theme.mac ? (ta.has-hover ? Theme.control : Theme.section-head) : ta.has-hover ? Theme.hover : transparent;
+    // Under Studio a folded group's row since D22: no strip of its own.
+    background: root.on ? Theme.row-on : Theme.mac ? (ta.has-hover ? Theme.control : transparent) : ta.has-hover ? Theme.hover : transparent;
     // Under Studio a heading of the sidebar's folded group, 30 px, as
     // Collections' and Metadata's are; the hairline over it only where
     // it is the first after the lists (`ruled`).
@@ -322,6 +323,15 @@ export component QueueHeader inherits Rectangle {
         if !Theme.mac: Rectangle { width: Theme.icon; }
         // A sidebar row's height under Studio.
         if Theme.mac: Rectangle { width: 0px; min-height: Theme.sidebar-head; }
+        // Under Studio its icon before its name, as every group's (D22).
+        if Theme.mac: Image {
+            source: @image-url("../icons/image-down.svg");
+            colorize: root.on ? Theme.on-row : Theme.text-muted;
+            width: Theme.icon;
+            height: Theme.icon;
+            y: (parent.height - self.height) / 2;
+        }
+        if Theme.mac: Rectangle { width: Theme.space-2; }
         if !Theme.mac: Image {
             source: @image-url("../icons/image-down.svg");
             colorize: Theme.text;
@@ -334,9 +344,9 @@ export component QueueHeader inherits Rectangle {
             letter-spacing: Theme.mac ? 0px : 0.8px;
             // Said by the header, which it names.
             accessible-role: none;
-            color: Theme.mac ? (root.on ? Theme.on-row : Theme.text) : Theme.text;
-            font-size: Theme.mac ? Theme.font-md : Theme.font-xs;
-            font-weight: Theme.weight-semibold;
+            color: Theme.mac ? (root.on ? Theme.on-row : Theme.text-secondary) : Theme.text;
+            font-size: Theme.mac ? Theme.section-title : Theme.font-xs;
+            font-weight: Theme.mac ? Theme.weight-regular : Theme.weight-semibold;
             vertical-alignment: center;
             horizontal-stretch: 1;
             overflow: elide;

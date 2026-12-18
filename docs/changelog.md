@@ -28,13 +28,17 @@ design note behind it.
   size slider are in a status bar under the grid, and every frame has a
   plate of one 4:3 shape its picture is fitted in. In the Loupe, undo,
   redo and Fit are in the toolbar, the histogram is a rounded plate, the
-  shot is under the frame's name, and each section is a card with its
-  title in words: what decides its sliders above them, its reset in its
-  header whenever it is edited, a channel's own reset beside the
-  channels, and its dropper an icon. A dot before a card's title says
-  whether the section is edited and switches it on and off; options are
-  checkboxes; a slider is blue only where it has moved from its default,
-  its value dark once moved; the Settings sheet keeps switches. Words
+  shot is under the frame's name, and the panel's tabs are a row of
+  words. Each section is a row: its icon and name, bright with a blue dot
+  once it changes the frame, folded with what it holds at the row's end
+  (a slider moved and how many more), open on a tinted strip with an eye
+  that switches it off and Reset, grey with nothing to reset; a
+  channel's own reset is beside the channels, and its dropper an icon.
+  A slider's name and value stand over a track the panel's width; it is
+  blue only where it has moved from its default, its value dark once
+  moved. Curves name the input's quarters, and the color mixer shows the
+  picture's hues over its swatches. Options are checkboxes; the
+  Settings sheet keeps switches. Words
   you read are 13 px, values 12, notes 11, after a design system of the
   themes' type, colours and measures. The panes run the window's height
   and the filmstrip lies between them, under the picture.

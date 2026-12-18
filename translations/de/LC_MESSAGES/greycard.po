@@ -1024,6 +1024,20 @@ msgstr "Ordner der Abgelehnten löschen..."
 msgid "Reset {}"
 msgstr "{} zurücksetzen"
 
+#. A folded section's summary: its first moved slider's name and
+#. value, then how many more of its sliders are moved
+#: crates/greycard-slint/ui/kit/globals.slint
+msgid "{} {} +{}"
+msgstr "{} {} +{}"
+
+#: crates/greycard-slint/ui/kit/section.slint
+msgid "Turn off"
+msgstr "Ausschalten"
+
+#: crates/greycard-slint/ui/kit/section.slint
+msgid "Turn on"
+msgstr "Einschalten"
+
 #: crates/greycard-slint/ui/panel/curve.slint
 msgid "CURVES"
 msgstr "KURVEN"

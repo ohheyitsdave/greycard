@@ -63,6 +63,16 @@ The chosen option lies on `segment-on` with the `lift` shadow, text `text`; the 
 
 Code: `Segmented` in `controls.slint` (`large` for the window size, `outlined` for the outline, `grounded: false` for no ground); the chosen option `Theme.seg-on`.
 
+
+**When its words do not fit** (D22): under Studio a row of more than five options, or of three or more with less than 12 px either side of an option's words at the width it is given, or squeezed under its own width, is a pop-up at `control-height`, its words the options' labels; so is any row, two options too, whose words would be cut or come within 8 px of each other. Unless an option cannot be chosen, which a pop-up cannot grey.
+## ComboBox
+
+A pop-up menu of a list's names (`kit/combo.slint`), `label` for a screen reader. Elsewhere Fluent's combo box; under Studio (D22) a Mac pop-up button: `Theme.control` ground, `radius-md`, the name at `body-or-sm`, a chevron; its list as wide as its longest name, the chosen one checked and opening over the button, rows `control-height - space-1`, the accent behind the row under the pointer or the keys, twelve rows at the most.
+
+## Filter swatches
+
+The black and white's color filters under Studio (D22): a `control-height` disc of each filter's color, its name under it at `font-xs`, None an empty ring struck through; the chosen one ringed 2 px in `text`, its name `text` and medium, the rest `text-secondary`. A radio group to a screen reader. Elsewhere the row of segments.
+
 ## TextTabs
 
 Words as tabs, for a second level of choice inside a card when a segmented control already sits above.
@@ -73,6 +83,8 @@ Example: Curves has Parametric/Point as a segmented control and below it the cha
 - Chosen `accent-text`, semibold, a 2 px `accent` line below
 - Gap `space-4` 16 px
 - A `Reset` action at the row's end resets the chosen tab only (in Curves, the channel), which its hover text names (Reset Red)
+- A 4 px `accent` dot after a tab's words marks it (`marks`): Curves' moved channels
+- The inspector's tabs (D22): Develop, Crop, Masks and Retouch as text tabs at `body` 13 px over a `line` hairline, Cull a tab of its own at the row's end that Rust makes current or refuses (`picks` false)
 
 Code: `TextTabs` in `controls.slint`.
 
@@ -91,33 +103,31 @@ Code: `Toggle` and `Switch` in `controls.slint` draw this checkbox under Studio;
 
 ## StatusDot
 
-The status dot before a card title says whether the section is edited, and a click on it switches the section on and off.
+Since D22 there is no dot before a section's title. Whether a section is edited reads from its name and the `edited-dot` after it; its switch is an eye after the name (see Card).
 
 | State | Looks |
 |---|---|
-| Untouched | empty ring `text-tertiary` |
-| Edited and on | `accent` with a white check |
-| Edited, but off | `accent` ring; title `text-tertiary`, body at 45 % |
+| Untouched | icon and name `text-secondary`, name regular |
+| Edited and on | icon and name `text`, name semibold, `accent` dot (`edited-dot`, 6 px) after it |
+| Off | eye struck through, always shown; name `text-tertiary`, body at 45 % |
 
-It shows on folded cards too. A click on the dot switches; a click elsewhere on the heading folds.
-
-Code: the card heading in `Section` (`controls.slint`).
+Code: the heading in `Section` (`kit/section.slint`).
 
 ## Card
 
-The inspector's section for one develop step: a heading with status dot, title and chevron, its sliders below. Despite the name it is no card: the sections lie flat on the panel, and a tinted strip behind each heading is what marks where one begins (D19).
+The inspector's section for one develop step. Despite the name it is no card: a row on the panel (D22), its sliders under it while open.
 
 **Measures**
-- Heading strip `section-head` (a veil a step off the panel), corners `radius-sm`; under the pointer `control`. No ground, border or shadow round the body: it lies on the panel's own ground
-- Inner margin left/right `space-2`, top `space-1`, bottom `space-2`: a section's rows are as wide as Charcoal's (about 300 px in a 334 px panel)
-- Heading `card-header` 36 px: dot, title (`headline`), link, reset, chevron `icon-small` in `text-tertiary`
-- Gap between sections `inset-panel` 8 px: it sets them apart, with the heading strip
-- The inspector: `inset-panel` round the scope, the tabs and the sections alike, one edge down the panel; `inset-panel` between the scope and the tabs, and the tabs and the first section; the scroll bar within the right margin, 2 px in from the edge and at most 4 px wide, clear of the heading strips
+- Row `section-row` 44 px: icon (`icon`), name (`section-title` 14 px), the edited dot, then at the end, folded, what the section holds (`summary`, `callout` in `text-tertiary`), open, its action and Reset
+- Open, the row lies on the tinted strip (`section-head`, corners `radius-sm`); folded, on the panel. Under the pointer `control`. A `line` hairline under every section, open or folded
+- Body inner margin `space-2` at the sides and below, `space-3` above, so the first control (Crop's buttons, Culling's Picture) does not lean on the strip; no ground, border or shadow round it, nor round a group inside it (a mask's name and sliders lie on the panel too)
 
 **Heading**
-- Chevron at the right: folded (›) or open (⌄)
-- An action (Auto) for the section's one quick action, grey, only while the section is open
-- Reset only while the card is edited and open, then always shown: `text-tertiary` at rest, `text` under the pointer. It resets the whole section. A folded card shows neither Reset nor its link: its status dot says whether it is on.
+- No chevron: the whole row folds and opens
+- The switch, where the section has one: an eye after the name, shown while the section is open, off, or under the pointer; struck through while off
+- An action (Auto) for the section's one quick action, grey, only while open
+- Reset in words at the row's end while open: `text-secondary`, `text` under the pointer, `text-tertiary` while there is nothing to reset. It resets the whole section. Folded there is neither Reset nor the action
+- Folded: the summary, the first moved slider by name and value and how many more (`Summary.of`), or what the section holds (the look, the camera profile)
 
 **Foot**: a setting of the view rather than the picture (Display curve) stands under a `line` hairline, on one row with its label.
 
@@ -125,25 +135,31 @@ The inspector's section for one develop step: a heading with status dot, title a
 
 **Not in the card**: second reset buttons below that do what the heading's does. A reset of only a part (Curves' chosen channel) is a grey `Reset` at the end of the row it belongs to.
 
+**Curves**: the point curve names the input's quarters along its top (Shadows, Darks, Lights, Highlights) in `scope-text`; a channel's moved curve puts a 4 px `accent` dot after its name in the channels' row.
+
+**Color mixer**: over the swatches, `hue-bars` 48 px of the picture's hues, a bar each 5°, in its hue; the chosen band's stretch lit with `section-head`.
+
+**Scope views**: RGB, Wave, Parade and Vector over the scope's foot at the left, shown while the pointer is over the scope (not its top 16 px, the clipping marks') or Selection is on, `space-1` in, on a veil of `scope` at 80 %, each with `space-2` either side of its words; Selection after a `scope-line` hairline only while a mask can weigh the scope.
+
 **Scope readout**: the numbers under the pointer stand on the `scope` ground with a `scope-line` edge, over the marks, in `scope-text-strong`.
 
 **A field with nothing to show** (Curves' In and Out with no point chosen) shows a dash, not an empty box.
 
-Code: `Section` in `controls.slint`, ground `Theme.section-card`.
+Code: `Section` in `kit/section.slint`.
 
 ## Slider
 
-A slider row: label, track, value. Blue shows what has changed.
+A slider: its name and value on one line, the track under them across the row's width (D22). Blue shows what has changed.
 
-**Measures**: row `slider-row`; columns label (`LabelColumn`, 90 px at the default panel, wider with a wider one) · the track · value 60 px, 8 px apart. The track stays within a few px of Charcoal's (152 against 160 px at the default panel): a short track makes fine adjustments twitchy; track `track-height` 4 px; knob `knob-size` 14 px, white with `lift`.
+**Measures**: row `slider-row` 40 px; the line of words `slider-words` 18 px, the track's middle 8 px under it, 12 px from the track to the next name. The track runs the row's width less half a knob at each end, so the knob at an end stays within the row (about 300 px at the default panel, against Charcoal's 160 beside a label column); track `track-height` 4 px; knob `knob-size` 14 px, white with `lift`.
 
-**Text**: label `body` in `text-secondary`; value `callout` with tabular figures, `text-tertiary` at the default, `text` once moved. Values keep one format per card (EV to two places, contrast `1.00`, tint signed to three places).
+**Text**: name `body` in `text-secondary`; value `callout` with tabular figures at the line's end, `text-tertiary` at the default, `text` once moved. Values keep one format per card (EV to two places, contrast `1.00`, tint signed to three places).
 
 **Fill**: at the default the track is grey. Moved, `accent` runs from the default to the value: from the middle for exposure and highlights, from the left edge for a strength from 0, on the track's own scale (a logarithmic one too). A 2 × 8 px tick in `text-tertiary` marks a default that is not at an end.
 
 **Tinted tracks** (temperature, tint, saturation) show their gradient instead of a fill, and no tick.
 
-Code: `EditSlider` in `controls.slint`.
+Code: `EditSlider` in `kit/slider.slint`.
 
 ## Sidebar
 
@@ -202,6 +218,7 @@ A sheet sets or asks something over the window: Settings, Export, Import, Lightr
 
 Code: `panel/*-sheet.slint` and `panel/deliver.slint` (Export); title `Theme.title-weight`, text `Theme.body-or-sm`.
 
+**Settings** (D22): rows 16 px apart (`space-4`), 12 under a heading (`space-3`), 16 before a group's closing rule and 4 after it; headings `section-title`. A choice of more than four options that would crowd a row of segments is a pop-up (Theme).
 ## Tile
 
 A grid tile shows a photo on a plate with its file name below.

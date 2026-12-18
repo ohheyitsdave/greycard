@@ -13,7 +13,7 @@ use std::path::Path;
 
 /// The design system's tokens the code names otherwise, by the
 /// property of `Theme` that holds each.
-const PROPERTY: [(&str, &str); 70] = [
+const PROPERTY: [(&str, &str); 76] = [
     // Colours.
     ("window", "base"),
     ("sheet", "sheet"),
@@ -74,6 +74,12 @@ const PROPERTY: [(&str, &str); 70] = [
     ("sidebar-head", "sidebar-head"),
     ("card-header", "card-header"),
     ("slider-row", "slider-row"),
+    ("slider-words", "slider-words"),
+    ("slider-row-inline", "slider-row-inline"),
+    ("section-row", "section-row"),
+    ("section-title", "section-title"),
+    ("edited-dot", "edited-dot"),
+    ("hue-bars", "hue-bars"),
     ("checkbox", "checkbox"),
     ("status-dot", "status-dot"),
     ("knob-size", "knob-size"),

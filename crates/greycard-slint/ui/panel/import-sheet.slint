@@ -5,7 +5,8 @@
 // place: a folder added to the library where it is, nothing copied.
 // Over everything until a choice is made.
 
-import { ComboBox, LineEdit } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
+import { ComboBox } from "../kit/combo.slint";
 import { Theme } from "../theme.slint";
 import { PanelButton, Toggle, Segmented, ScrollPane } from "../controls.slint";
 
@@ -234,7 +235,7 @@ export component ImportSheet inherits Rectangle {
                                 spacing: Theme.space-2;
                                 preset-words := Text { accessible-role: none; text: @tr("Preset"); width: 76px; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
                                 presets := ComboBox {
-                                    accessible-label: preset-words.text;
+                                    label: preset-words.text;
                                     horizontal-stretch: 1;
                                     model: root.import-preset-labels;
                                     current-index <=> root.import-preset-index;

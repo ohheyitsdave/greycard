@@ -1024,6 +1024,20 @@ msgstr "Excluir pasta de rejeitadas..."
 msgid "Reset {}"
 msgstr "Redefinir {}"
 
+#. A folded section's summary: its first moved slider's name and
+#. value, then how many more of its sliders are moved
+#: crates/greycard-slint/ui/kit/globals.slint
+msgid "{} {} +{}"
+msgstr "{} {} +{}"
+
+#: crates/greycard-slint/ui/kit/section.slint
+msgid "Turn off"
+msgstr "Desativar"
+
+#: crates/greycard-slint/ui/kit/section.slint
+msgid "Turn on"
+msgstr "Ativar"
+
 #: crates/greycard-slint/ui/panel/curve.slint
 msgid "CURVES"
 msgstr "CURVAS"

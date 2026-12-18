@@ -145,7 +145,7 @@ fn the_vectorscope_folds_the_shot_away_and_back() {
         (e.absolute_position(), e.size())
     };
     let choose = |name: &str| {
-        crate::testing::click_segment(&app, "PanelHead::scope-row", name);
+        crate::testing::click_segment(&app, "ScopeViews::scope-row", name);
         assert_eq!(app.get_scope(), name, "the click chose {name}");
     };
     // The shot's exposure line, which says the test's "1/250 s".

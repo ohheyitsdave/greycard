@@ -1,9 +1,10 @@
 // The LENS section: the lens picked or the profile the database
 // found, the manual corrections, and the defringe.
 
-import { ComboBox, LineEdit } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
+import { ComboBox } from "../kit/combo.slint";
 import { Theme, LabelColumn } from "../theme.slint";
-import { Section, EditSlider, Steps, Toggle, PanelButton, Typing } from "../controls.slint";
+import { Section, EditSlider, Steps, Toggle, PanelButton, Typing, Summary } from "../controls.slint";
 
 export component LensSection inherits Section {
     in-out property <bool> lens-enabled;
@@ -72,6 +73,10 @@ export component LensSection inherits Section {
 
     title: @tr("LENS");
     title-flat: @tr("Lens");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([manual-slider.moved, red-cyan-slider.moved, blue-yellow-slider.moved, scale-slider.moved, radius-slider.moved, threshold-slider.moved, purple-center-slider.moved, purple-width-slider.moved],
+        [manual-slider.label, red-cyan-slider.label, blue-yellow-slider.label, scale-slider.label, radius-slider.label, threshold-slider.label, purple-center-slider.label, purple-width-slider.label],
+        [manual-slider.text, red-cyan-slider.text, blue-yellow-slider.text, scale-slider.text, radius-slider.text, threshold-slider.text, purple-center-slider.text, purple-width-slider.text]);
     icon: @image-url("../icons/aperture.svg");
     collapsed <=> root.collapsed-lens;
     switchable: true;
@@ -87,7 +92,7 @@ export component LensSection inherits Section {
         spacing: Theme.space-2;
         maker-words := Text { accessible-role: none; text: @tr("Maker"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
         ComboBox {
-            accessible-label: maker-words.text;
+            label: maker-words.text;
             min-width: 64px;
             horizontal-stretch: 1;
             model: root.lens-makers;
@@ -219,7 +224,7 @@ export component LensSection inherits Section {
         spacing: Theme.space-2;
         lens-words := Text { accessible-role: none; text: @tr("Lens"); width: LabelColumn.width; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
         ComboBox {
-            accessible-label: lens-words.text;
+            label: lens-words.text;
             model: root.lens-choice-labels;
             current-index <=> root.lens-choice-index;
             selected(v) => {

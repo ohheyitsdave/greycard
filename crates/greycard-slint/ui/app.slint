@@ -10,7 +10,7 @@ import { Theme, ScrollBars, LabelColumn, MenuFit } from "theme.slint";
 // The theme's name, the label column, and the menus' fit are read on
 // the Rust side's tests.
 export { Theme, ScrollBars, LabelColumn, MenuFit } from "theme.slint";
-import { Tips, EdgeArrow, PanelButton, Segmented, Typing, SliderKeys, ButtonKeys, Folds, ScrollPane, DragEdge, HeldKeys, SectionStack, SectionSlot, SectionDrag, FrameDrag, NativeMenu } from "controls.slint";
+import { Tips, EdgeArrow, PanelButton, Segmented, TextTabs, Typing, SliderKeys, ButtonKeys, Folds, ScrollPane, DragEdge, HeldKeys, SectionStack, SectionSlot, SectionDrag, FrameDrag, NativeMenu } from "controls.slint";
 // The typed numbers are read on the Rust side (`entry.rs`).
 export { Typing, TypedNumber, SliderKeys, ButtonKeys, MaskModels } from "controls.slint";
 import { CacheLine, GridHead, GridPlace, StripPlace, StripSpan, LightroomRoot, ReportLine, Pt, ScopeMark, WheelPoint, WheelGuide, Thumb, ThumbCell, MaskBox, MaskPick, PersonBox, CompareTile, FilterChip, FacetRow, FacetRange, FacetChip, RootChip, CollectionChip, CollectionChoice, CollectionHeld, SortMenu, RecentFolder, FolderRow, FolderTile, HistoryRow, SectionResets, LookRow, ProfileRow, MatchGroup, CarryRow, PresetRow, KeyRow, BindRow, ModelLine, KeywordChip, FrameTexts, FrameMarks, QueueRow, Panes, TabPanes } from "structs.slint";
@@ -1335,7 +1335,17 @@ export component App inherits Window {
     in-out property <float> para-shadows: 0;
     in-out property <[float]> para-splits: [0.25, 0.5, 0.75];
     in-out property <string> curve-channel: "RGB";
+    /// How much of the frame as shown lies at each hue, 5° a bin from
+    /// red, the fullest 1 (`hues::hue_bins`): the color mixer's under
+    /// Studio (D22). None before a picture.
+    in property <[float]> picture-hues;
     in-out property <[float]> curve-rgb: [0, 0, 1, 1];
+    // A channel's points moved off the line that does nothing: the
+    // diagonal, or for a color curve the level line through the middle.
+    pure function curve-moved(points: [float], color: bool) -> bool {
+        return points.length > 4 || (points.length == 4 && (points[0] != 0 || points[2] != 1
+            || points[1] != (color ? 0.5 : 0) || points[3] != (color ? 0.5 : 1)));
+    }
     in-out property <[float]> curve-red: [0, 0, 1, 1];
     in-out property <[float]> curve-green: [0, 0, 1, 1];
     in-out property <[float]> curve-blue: [0, 0, 1, 1];
@@ -4475,6 +4485,9 @@ export component App inherits Window {
                             text: @tr("Library");
                             icon: @image-url("icons/library.svg");
                             segment: true;
+                            // The track's height inside its 2 px rim, not
+                            // a control's: 28 in a 28 track ran 4 px out.
+                            height: Theme.toolbar-button - 2 * Theme.space-0;
                             primary: root.grid-open;
                             accessible-role: button;
                             accessible-label: @tr("Library view");
@@ -4490,6 +4503,9 @@ export component App inherits Window {
                             text: @tr("Loupe");
                             icon: @image-url("icons/image.svg");
                             segment: true;
+                            // The track's height inside its 2 px rim, not
+                            // a control's: 28 in a 28 track ran 4 px out.
+                            height: Theme.toolbar-button - 2 * Theme.space-0;
                             primary: !root.grid-open;
                             accessible-role: button;
                             accessible-label: @tr("Loupe view");
@@ -4915,11 +4931,12 @@ export component App inherits Window {
         // lone Cull tab would be a mode switch posing as a bar.
         // In its place, over a frame, a line saying why.
         tabs := HorizontalLayout {
-            padding-left: Theme.mac ? Theme.inset-panel : Theme.space-1;
-            padding-right: Theme.mac ? Theme.inset-panel : Theme.space-1;
+            // Under Studio the words on the sections' icons' edge (D22).
+            padding-left: Theme.mac ? Theme.inset-panel + Theme.space-2 : Theme.space-1;
+            padding-right: Theme.mac ? Theme.inset-panel + Theme.space-2 : Theme.space-1;
             // Under Studio the gap between two cards, as the cards
             // below have.
-            padding-top: root.frozen && root.selected < 0 ? 0 : Theme.mac ? Theme.inset-panel : Theme.space-2;
+            padding-top: root.frozen && root.selected < 0 ? 0 : Theme.mac ? Theme.space-3 : Theme.space-2;
             // Under Studio Cull stands apart from the four tabs, an
             // outline on its own, as the mode it is.
             spacing: Theme.mac ? Theme.inset-toolbar : Theme.space-2;
@@ -4929,7 +4946,7 @@ export component App inherits Window {
                 font-size: Theme.font-xs;
                 wrap: word-wrap;
             }
-            if !root.frozen: cull-mode-button := Segmented {
+            if !root.frozen && !Theme.mac: cull-mode-button := Segmented {
                 large: true;
                 // The panel's Tab is the window's: no stop here.
                 tab-stop: false;
@@ -4958,7 +4975,7 @@ export component App inherits Window {
                     root.cull-asked();
                 }
             }
-            if !root.frozen: panel-tabs := Segmented {
+            if !root.frozen && !Theme.mac: panel-tabs := Segmented {
                 large: true;
                 // The panel's Tab is the window's: no stop here.
                 tab-stop: false;
@@ -4977,7 +4994,38 @@ export component App inherits Window {
                 current <=> root.panel-tab;
                 selected(t) => { root.tab-chosen(t); }
             }
+            // Under Studio one row of words, the chosen underlined
+            // (D22): the four tabs, and Cull at the row's end, the mode
+            // it is, its own word that asks Rust to enter it.
+            if !root.frozen && Theme.mac: TextTabs {
+                horizontal-stretch: 1;
+                // Spoken by a screen reader: the Loupe's row of
+                // Develop, Crop, Masks, and Retouch
+                name: @tr("Panel tabs");
+                words-size: Theme.font-md;
+                options: ["Develop", "Crop", "Masks", "Retouch"];
+                // The Loupe's mode buttons at the top of the develop panel
+                labels: [@tr("Develop"), @tr("Crop"), @tr("Masks"), @tr("Retouch")];
+                current <=> root.panel-tab;
+                selected(t) => { root.tab-chosen(t); }
+            }
+            if !root.frozen && Theme.mac: TextTabs {
+                horizontal-stretch: 0;
+                name: @tr("Cull mode");
+                words-size: Theme.font-md;
+                options: ["Cull"];
+                // The Loupe's mode button at the top of the develop panel
+                labels: [@tr("Cull")];
+                // Rust enters Cull, or says why not.
+                picks: false;
+                current: root.cull-mode ? "Cull" : "";
+                selected(t) => {
+                    keys.focus();
+                    root.cull-asked();
+                }
+            }
         }
+        if Theme.mac && !root.frozen: Rectangle { height: 1px; background: Theme.border; }
         // The Masks tab's list of what the panel edits, pinned
         // as the bar is: whatever slider is in hand, Global or
         // another mask is one click away. The sections scroll
@@ -5545,6 +5593,9 @@ export component App inherits Window {
                             para-darks <=> root.para-darks;
                             para-shadows <=> root.para-shadows;
                             curve-channel <=> root.curve-channel;
+                            channel-marks: [root.curve-moved(root.curve-rgb, false), root.curve-moved(root.curve-red, false),
+                                root.curve-moved(root.curve-green, false), root.curve-moved(root.curve-blue, false),
+                                root.curve-moved(root.curve-red-green, true), root.curve-moved(root.curve-blue-yellow, true)];
                             curve-image: root.curve-image;
                             collapsed-curves <=> root.collapsed-curves;
                             opened-alone => { root.alone-with-masks(); }
@@ -5581,6 +5632,7 @@ export component App inherits Window {
                             reset-live: root.section-resets.mixer;
                             reset-clicked => { root.section-reset(section); }
                             collapsed-mixer <=> root.collapsed-mixer;
+                            hues: root.picture-hues;
                             opened-alone => { root.alone-with-masks(); }
                             picking <=> root.picking;
                             pick-started(a) => { root.pick-started(a); }
@@ -6387,7 +6439,9 @@ export component App inherits Window {
         return rest;
     }
     right-arrow := EdgeArrow {
-        x: root.vx1 - self.width;
+        // Under Studio a tab of the right pane, over its hairline (D22).
+        attach: root.right-hidden ? "" : "right";
+        x: root.vx1 - self.width + (Theme.mac && !root.right-hidden ? 1px : 0px);
         y: root.arrow-top(self.x, root.vx0 + root.arrow-crop-left + root.arrow-crop-width);
         width: 16px;
         height: 40px;
@@ -6426,8 +6480,10 @@ export component App inherits Window {
         return rest;
     }
     strip-arrow := EdgeArrow {
+        // Under Studio a tab of the filmstrip, over its hairline (D22).
+        attach: root.strip-hidden ? "" : "bottom";
         x: root.strip-arrow-left();
-        y: root.vy1 - self.height;
+        y: root.vy1 - self.height + (Theme.mac && !root.strip-hidden ? 1px : 0px);
         width: 40px;
         height: 16px;
         quiet: root.all-hidden() || root.quiet-arrows;
@@ -7413,7 +7469,9 @@ export component App inherits Window {
     // lightbox, which shows nothing but the pictures until the
     // pointer asks; there its ground is the canvas.
     EdgeArrow {
-        x: root.vx0;
+        // Under Studio a tab of the left pane, over its hairline (D22).
+        attach: root.left-hidden ? "" : "left";
+        x: root.vx0 - (Theme.mac && !root.left-hidden ? 1px : 0px);
         y: root.grid-open ? (root.height - self.height) / 2 : root.arrow-top(self.x, root.vx0 + root.arrow-crop-left);
         width: 16px;
         height: 40px;

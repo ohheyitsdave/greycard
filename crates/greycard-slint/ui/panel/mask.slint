@@ -111,8 +111,9 @@ export component AdjustmentsList inherits Section {
     }
     frame := Rectangle {
         border-radius: Theme.radius-md;
-        background: Theme.base;
-        border-width: 1px;
+        // Under Studio no box in the section (D19, D22): it lies on the panel.
+        background: Theme.mac ? transparent : Theme.base;
+        border-width: Theme.mac ? 0px : 1px;
         border-color: Theme.border;
         height: min(rows.preferred-height, root.max-rows * root.pitch) + 2px;
         menu := ContextMenuArea {
@@ -405,11 +406,12 @@ export component AdjustmentsSection inherits Section {
         }
         Rectangle {
             border-radius: Theme.radius-md;
-            background: Theme.base;
-            border-width: 1px;
+            // Under Studio no box in the section (D19, D22): it lies on the panel.
+            background: Theme.mac ? transparent : Theme.base;
+            border-width: Theme.mac ? 0px : 1px;
             border-color: Theme.border;
             VerticalLayout {
-                padding: Theme.space-2;
+                padding: Theme.mac ? 0px : Theme.space-2;
                 spacing: Theme.space-2;
                 name-field := LineEdit {
                     text <=> root.adjustment-name;
@@ -484,8 +486,9 @@ export component AdjustmentsSection inherits Section {
             spacing: Theme.space-2;
             Rectangle {
                 border-radius: Theme.radius-md;
-                background: Theme.base;
-                border-width: 1px;
+                // Under Studio no box in the section (D19, D22): it lies on the panel.
+                background: Theme.mac ? transparent : Theme.base;
+                border-width: Theme.mac ? 0px : 1px;
                 border-color: Theme.border;
                 VerticalLayout {
                     padding: 2px;
@@ -742,11 +745,12 @@ export component AdjustmentsSection inherits Section {
             if root.component-kind != ""
                 && (root.has-feather || root.component-kind == "Luminance" || root.component-kind == "Color" || root.component-kind == "Depth"): Rectangle {
                 border-radius: Theme.radius-md;
-                background: Theme.base;
-                border-width: 1px;
+                // Under Studio no box in the section (D19, D22): it lies on the panel.
+                background: Theme.mac ? transparent : Theme.base;
+                border-width: Theme.mac ? 0px : 1px;
                 border-color: Theme.border;
                 VerticalLayout {
-                    padding: Theme.space-2;
+                    padding: Theme.mac ? 0px : Theme.space-2;
                     spacing: Theme.space-2;
                     Text {
                         text: Theme.mac ? root.component-heading : root.component-heading.to-uppercase();

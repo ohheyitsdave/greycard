@@ -2,7 +2,7 @@
 // white, the grading wheels and the tint.
 
 import { Theme } from "../theme.slint";
-import { Section, EditSlider, Steps, Toggle, PanelButton, Segmented, CurveEditor, Swatches, NativeMenu } from "../controls.slint";
+import { Section, EditSlider, Steps, Toggle, PanelButton, Segmented, CurveEditor, Swatches, NativeMenu, Summary, Typing } from "../controls.slint";
 import { WheelPoint, WheelGuide } from "../structs.slint";
 
 // The mixer's eight bands, red round to magenta, in words: what a
@@ -71,6 +71,10 @@ export component WhiteBalanceSection inherits Section {
 
     title: @tr("WHITE BALANCE");
     title-flat: @tr("White balance");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([temperature-slider.moved, tint-slider.moved],
+        [temperature-slider.label, tint-slider.label],
+        [temperature-slider.text, tint-slider.text]);
     icon: @image-url("../icons/thermometer.svg");
     collapsed <=> root.collapsed-wb;
     superseded: root.monochrome;
@@ -392,8 +396,13 @@ export component ColorSection inherits Section {
 
     title: @tr("COLOR");
     title-flat: @tr("Color");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([vibrance-slider.moved, saturation-slider.moved],
+        [vibrance-slider.label, saturation-slider.label],
+        [vibrance-slider.text, saturation-slider.text]);
     owner: root.target-name;
-    icon: @image-url("../icons/palette.svg");
+    // Under Studio its own icon, where the sections are told apart by them (D22).
+    icon: Theme.mac ? @image-url("../icons/droplet.svg") : @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-color;
     switchable: true;
     on <=> root.color-enabled;
@@ -436,6 +445,8 @@ export component MixerSection inherits Section {
     callback pick-started(string);
     in-out property <string> target-name;
     in property <[color]> band-colors;
+    /// How much of the picture lies at each hue, 5° a bin from red.
+    in property <[float]> hues;
     in-out property <bool> mixer-enabled;
     in-out property <int> mixer-band;
     in-out property <float> mixer-hue;
@@ -455,6 +466,10 @@ export component MixerSection inherits Section {
 
     title: @tr("COLOR MIXER");
     title-flat: @tr("Color mixer");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([hue-slider.moved, saturation-slider.moved, luminance-slider.moved],
+        [hue-slider.label, saturation-slider.label, luminance-slider.label],
+        [hue-slider.text, saturation-slider.text, luminance-slider.text]);
     owner: root.target-name;
     icon: @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-mixer;
@@ -467,6 +482,37 @@ export component MixerSection inherits Section {
     // say is kept, and comes back as it was.
     superseded: root.mixer-superseded;
     switched => { root.view-changed(); }
+    // Under Studio how much of the picture lies at each hue, over the
+    // swatches, the chosen band's stretch lit (Darkroom's, D22).
+    if Theme.mac && root.hues.length > 0: Rectangle {
+        height: Theme.hue-bars;
+        clip: true;
+        property <float> mid: root.band-colors[root.mixer-band].to-hsv().hue;
+        property <length> bin: self.width / root.hues.length;
+        Rectangle {
+            x: (parent.mid / 360 - 1 / 16) * parent.width;
+            width: parent.width / 8;
+            border-radius: Theme.radius-sm;
+            background: Theme.section-head;
+        }
+        // Red's stretch runs across 0°: its other end at the far side.
+        Rectangle {
+            x: (parent.mid / 360 - 1 / 16) * parent.width + (parent.mid < 180 ? parent.width : -parent.width);
+            width: parent.width / 8;
+            border-radius: Theme.radius-sm;
+            background: Theme.section-head;
+        }
+        for v[i] in root.hues: Rectangle {
+            x: (i + 0.15) * parent.bin;
+            width: 0.7 * parent.bin;
+            height: max(Theme.space-0 / 2, v * parent.height);
+            y: parent.height - self.height;
+            border-radius: self.width / 2;
+            background: hsv((i + 0.5) * 360 / root.hues.length, 0.7, 0.9);
+            opacity: root.mixer-acts ? 0.9 : 0.4;
+        }
+    }
+    if Theme.mac && root.hues.length > 0: Rectangle { height: Theme.space-2; }
     Swatches {
         name: @tr("Color");
         names: BandWords.names;
@@ -553,6 +599,78 @@ export component MixerSection inherits Section {
     }
 }
 
+// Under Studio the black and white's color filters as the glass they
+// stand for (D22): a disc of each filter's color with its name under
+// it, None an empty ring struck through. The names tell the row apart
+// from the bands' swatches below it, which have none.
+component FilterSwatches {
+    in property <[string]> options;
+    in property <[string]> labels;
+    in property <[color]> colors;
+    in-out property <string> current;
+    in property <string> name;
+    callback selected(string);
+
+    function pick(option: string) {
+        Typing.close-all();
+        root.current = option;
+        root.selected(option);
+    }
+
+    accessible-role: radio-group;
+    accessible-label: root.name;
+    HorizontalLayout {
+        spacing: Theme.space-1;
+        for option[i] in root.options: Rectangle {
+            property <bool> on: option == root.current;
+            horizontal-stretch: 1;
+            accessible-role: radio-button;
+            accessible-label: words.text;
+            accessible-id: option;
+            accessible-checkable: true;
+            accessible-checked: on;
+            accessible-action-default => { root.pick(option); }
+            VerticalLayout {
+                spacing: Theme.space-1;
+                HorizontalLayout {
+                    alignment: center;
+                    disc := Rectangle {
+                        width: Theme.control-height;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: i < root.colors.length ? root.colors[i] : transparent;
+                        border-width: on ? 2px : 1px;
+                        border-color: on ? Theme.text : t.has-hover ? Theme.text-secondary : Theme.border-strong;
+                        animate border-color { duration: Theme.quick; }
+                        if i >= root.colors.length || root.colors[i].alpha == 0: Path {
+                            width: disc.width;
+                            height: disc.height;
+                            viewbox-width: 28;
+                            viewbox-height: 28;
+                            commands: "M 8 20 L 20 8";
+                            stroke: Theme.text-muted;
+                            stroke-width: 1px;
+                        }
+                    }
+                }
+                words := Text {
+                    text: i < root.labels.length ? root.labels[i] : option;
+                    font-size: Theme.font-xs;
+                    font-weight: on ? Theme.weight-medium : Theme.weight-regular;
+                    color: on ? Theme.text : Theme.text-secondary;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+            }
+            t := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.pick(option); }
+            }
+        }
+    }
+}
+
 export component BlackWhiteSection inherits Section {
     in-out property <bool> collapsed-bw;
     in property <[color]> band-colors;
@@ -578,6 +696,10 @@ export component BlackWhiteSection inherits Section {
 
     title: @tr("BLACK & WHITE");
     title-flat: @tr("Black & white");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([weight-slider.moved, strength-slider.moved],
+        [weight-slider.label, strength-slider.label],
+        [weight-slider.text, strength-slider.text]);
     icon: @image-url("../icons/contrast.svg");
     collapsed <=> root.collapsed-bw;
     switchable: true;
@@ -587,7 +709,16 @@ export component BlackWhiteSection inherits Section {
     // filter is a choice of conversion, so it
     // turns the section on rather than
     // needing the switch thrown first.
-    Segmented {
+    if Theme.mac: FilterSwatches {
+        name: @tr("Filter");
+        options: ["None", "Red", "Orange", "Yellow", "Green", "Blue"];
+        labels: [@tr("None"), @tr("Red"), @tr("Orange"), @tr("Yellow"), @tr("Green"), @tr("Blue")];
+        // No glass for None; the bands' own colors for the rest.
+        colors: [transparent, root.band-colors[0], root.band-colors[1], root.band-colors[2], root.band-colors[3], root.band-colors[5]];
+        current <=> root.bw-filter;
+        selected(v) => { root.bw-filter-changed(); }
+    }
+    if !Theme.mac: Segmented {
         // The panel's Tab is the window's: no stop here.
         tab-stop: false;
         // Spoken by a screen reader: the black and white's row of
@@ -599,7 +730,9 @@ export component BlackWhiteSection inherits Section {
         current <=> root.bw-filter;
         selected(v) => { root.bw-filter-changed(); }
     }
-    Rectangle { height: Theme.space-2; }
+    // Under Studio the filters' names and the bands' swatches a step
+    // further apart, two rows of color that are not one.
+    Rectangle { height: Theme.mac ? Theme.space-3 : Theme.space-2; }
     Swatches {
         name: @tr("Color");
         names: BandWords.names;
@@ -848,8 +981,13 @@ export component GradingSection inherits Section {
 
     title: @tr("COLOR GRADING");
     title-flat: @tr("Color grading");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([hue-slider.moved, strength-slider.moved, balance-slider.moved],
+        [hue-slider.label, strength-slider.label, balance-slider.label],
+        [hue-slider.text, strength-slider.text, balance-slider.text]);
     owner: root.target-name;
-    icon: @image-url("../icons/palette.svg");
+    // Under Studio its own icon, where the sections are told apart by them (D22).
+    icon: Theme.mac ? @image-url("../icons/chart-pie.svg") : @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-grading;
     switchable: true;
     on <=> root.grading-enabled;
@@ -1032,8 +1170,13 @@ export component TintSection inherits Section {
 
     title: @tr("TINT");
     title-flat: @tr("Tint");
+    // Under Studio what the section holds, folded (D22).
+    summary: Summary.of([hue-slider.moved, amount-slider.moved],
+        [hue-slider.label, amount-slider.label],
+        [hue-slider.text, amount-slider.text]);
     owner: root.target-name;
-    icon: @image-url("../icons/palette.svg");
+    // Under Studio its own icon, where the sections are told apart by them (D22).
+    icon: Theme.mac ? @image-url("../icons/rainbow.svg") : @image-url("../icons/palette.svg");
     collapsed <=> root.collapsed-tint;
     // Off, the ring, the sliders and the swatch keep the tint
     // and dim, and the picture is as if there were none.
