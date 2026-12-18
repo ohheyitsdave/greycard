@@ -1024,6 +1024,10 @@ msgstr "{} 재설정"
 msgid "{} {} +{}"
 msgstr "{} {} +{}"
 
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "By color"
+msgstr "색상별"
+
 #: crates/greycard-slint/ui/kit/section.slint
 msgid "Turn off"
 msgstr "끄기"

@@ -1023,6 +1023,10 @@ msgstr "{}をリセット"
 msgid "{} {} +{}"
 msgstr "{} {} +{}"
 
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "By color"
+msgstr "色ごと"
+
 #: crates/greycard-slint/ui/kit/section.slint
 msgid "Turn off"
 msgstr "オフにする"

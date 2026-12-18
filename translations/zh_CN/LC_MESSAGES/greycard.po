@@ -1020,6 +1020,10 @@ msgstr "复位{}"
 msgid "{} {} +{}"
 msgstr "{} {} +{}"
 
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "By color"
+msgstr "按颜色"
+
 #: crates/greycard-slint/ui/kit/section.slint
 msgid "Turn off"
 msgstr "关闭"

@@ -676,6 +676,9 @@ export component BlackWhiteSection inherits Section {
     in property <[color]> band-colors;
     in property <color> dull;
     in-out property <bool> bw-enabled;
+    // Each band's weight, -1 to 1, as the filter or the slider left it:
+    // under Studio a bar under each band's swatch.
+    in property <[float]> bw-weights;
     in-out property <int> bw-band;
     in-out property <float> bw-weight;
     in-out property <float> bw-strength;
@@ -709,6 +712,15 @@ export component BlackWhiteSection inherits Section {
     // filter is a choice of conversion, so it
     // turns the section on rather than
     // needing the switch thrown first.
+    // Under Studio the two rows of color say what they are: the
+    // filters, which set every band's weight at once, and the bands,
+    // whose weights the bars under them show and the slider moves.
+    if Theme.mac: Text {
+        // Black & white: over the row of color filters
+        text: @tr("Filter");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+    }
     if Theme.mac: FilterSwatches {
         name: @tr("Filter");
         options: ["None", "Red", "Orange", "Yellow", "Green", "Blue"];
@@ -733,6 +745,12 @@ export component BlackWhiteSection inherits Section {
     // Under Studio the filters' names and the bands' swatches a step
     // further apart, two rows of color that are not one.
     Rectangle { height: Theme.mac ? Theme.space-3 : Theme.space-2; }
+    if Theme.mac: Text {
+        // Black & white: over the row of the bands, each adjusted on its own
+        text: @tr("By color");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+    }
     Swatches {
         name: @tr("Color");
         names: BandWords.names;
@@ -740,6 +758,31 @@ export component BlackWhiteSection inherits Section {
         enabled: root.bw-enabled;
         current <=> root.bw-band;
         selected(i) => { root.bw-band-changed(); }
+    }
+    // Under each band its weight: a bar up from the middle line where
+    // the band's grey goes lighter, down where it goes darker, so the
+    // filter picked above shows what it does to each color.
+    if Theme.mac: HorizontalLayout {
+        spacing: Theme.space-1;
+        padding-top: Theme.space-1;
+        height: Theme.control-height + Theme.space-1;
+        for w[i] in root.bw-weights: Rectangle {
+            property <float> amount: max(-1, min(1, w));
+            property <bool> on: i == root.bw-band;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 1px;
+                background: Theme.border;
+            }
+            Rectangle {
+                width: parent.width / 3;
+                height: abs(parent.amount) * (parent.height / 2);
+                y: parent.amount >= 0 ? parent.height / 2 - self.height : parent.height / 2;
+                border-radius: Theme.radius-sm / 2;
+                background: i < root.band-colors.length ? root.band-colors[i] : Theme.text-muted;
+                opacity: !root.bw-enabled ? 0.3 : parent.on ? 1 : 0.55;
+            }
+        }
     }
     Rectangle { height: Theme.space-2; }
     weight-slider := EditSlider {

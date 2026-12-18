@@ -1032,6 +1032,10 @@ msgstr "Restablecer {}"
 msgid "{} {} +{}"
 msgstr "{} {} +{}"
 
+#: crates/greycard-slint/ui/panel/color.slint
+msgid "By color"
+msgstr "Por color"
+
 #: crates/greycard-slint/ui/kit/section.slint
 msgid "Turn off"
 msgstr "Desactivar"

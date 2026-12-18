@@ -135,6 +135,13 @@ color behind words; the names keep the row apart from the bands'
 swatches under it, which have none, and a step more room lies
 between the two.
 
+The two rows say what they are: "Filter" over the filters, "By color"
+over the bands, and under each band's swatch a bar of its weight, up
+from a middle line where its grey goes lighter and down where it goes
+darker, the chosen band's at full strength. A filter is a set of the
+bands' weights, and the bars show it: Red lifts red and orange and
+drops blue, and the slider moves the chosen band's bar with it.
+
 **The window keeps its least height in every theme.** Since the
 Studio panel was drawn over the layout from the toolbar down, it asked
 the window for no room, and the least height fell from 511 to 142 in

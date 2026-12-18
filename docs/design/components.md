@@ -71,7 +71,7 @@ A pop-up menu of a list's names (`kit/combo.slint`), `label` for a screen reader
 
 ## Filter swatches
 
-The black and white's color filters under Studio (D22): a `control-height` disc of each filter's color, its name under it at `font-xs`, None an empty ring struck through; the chosen one ringed 2 px in `text`, its name `text` and medium, the rest `text-secondary`. A radio group to a screen reader. Elsewhere the row of segments.
+The black and white's color filters under Studio (D22): a `control-height` disc of each filter's color, its name under it at `font-xs`, None an empty ring struck through; the chosen one ringed 2 px in `text`, its name `text` and medium, the rest `text-secondary`. A radio group to a screen reader. Elsewhere the row of segments. Under Studio "Filter" over the row and "By color" over the bands' swatches (`font-sm`, `text-secondary`), and under each band a bar of its weight from a hairline through the middle of a `control-height` row, a third of the swatch wide, in the band's color; the chosen band's at full opacity, the rest at 0.55.
 
 ## TextTabs
 
