@@ -907,7 +907,7 @@ const STALE: &[u8] = br#"{"saved": 1}"#;
 fn a_newer_build_s_orphan_is_neither_written_over_nor_taken_away() {
     let (dir, rejects) = shoot_with_rejects("newer-orphan");
     let hidden = greycard_edit::SIDECAR_FOLDER;
-    let newer = r#"{"floors": {"read": 10, "write": 19}, "current": {"version": 19}}"#;
+    let newer = r#"{"floors": {"read": 10, "write": 29}, "current": {"version": 29}}"#;
     for (name, orphan, body) in [
         ("A.CR3", rejects.join("A.CR3.gcd"), newer.as_bytes()),
         (
@@ -1495,7 +1495,7 @@ fn a_raw_with_no_camera_picture_is_developed_for_the_loupe_and_the_lightbox() {
     thumbs.seed_split(Default::default());
     let cache: crate::worker::ThumbCache = Arc::new(Mutex::new(Some(thumbs)));
     let previews = Arc::new(crate::previews::Previews::new(cache));
-    previews.set_roots(vec![dir.clone()]);
+    previews.set_roots(vec![dir.to_path_buf()]);
     let (hash, stamp) = crate::previews::Previews::key_of(&raw).unwrap();
     previews.note(&raw, crate::worker::file_stat(&raw).unwrap(), &hash);
     let run = |want: &Want| {
@@ -1685,4 +1685,19 @@ fn a_dropped_worker_and_prefetcher_leave_no_threads() {
         );
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
+}
+
+#[test]
+fn a_step_beside_a_kept_frame_goes_past_it() {
+    let shown = [2, 4, 6, 8];
+    assert_eq!(step_beside(&shown, 0, 1, 8), 1);
+    assert_eq!(step_beside(&shown, 0, 1, 4), 2, "past it");
+    assert_eq!(step_beside(&shown, 2, -1, 4), 0);
+    assert_eq!(step_beside(&shown, 2, 1, 8), 2, "kept at the end");
+    assert_eq!(step_beside(&shown, 1, -1, 2), 1);
+    assert_eq!(step_beside(&shown, 3, 1, 2), 3, "the end itself");
+    assert_eq!(nearest_beside(&shown, 5, 2), Some(2), "the one after");
+    assert_eq!(nearest_beside(&shown, 5, 6), Some(3));
+    assert_eq!(nearest_beside(&shown, 8, 8), Some(2), "else before");
+    assert_eq!(nearest_beside(&[8], 8, 8), None);
 }

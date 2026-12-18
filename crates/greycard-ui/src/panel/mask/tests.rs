@@ -130,12 +130,11 @@ fn a_look_change_hides_the_overlay_and_a_shape_change_does_not() {
 }
 
 /// A mask's Opacity: a new mask's is whole; the slider reads into
-/// the mask and not its look, leaves the overlay while the mask has
-/// no edit and hides it as a look slider does once it has one, is
-/// named in the history, and is shown again from the edit; another
-/// mask shows its own.
+/// the mask and not its look, leaves the overlay whether the mask has
+/// an edit or not, is named in the history, and is shown again from
+/// the edit; another mask shows its own.
 #[test]
-fn a_masks_opacity_reads_into_the_mask_and_is_a_look_control() {
+fn a_masks_opacity_reads_into_the_mask_and_leaves_the_overlay() {
     use greycard_edit::history::describe;
     let app = window(1);
     let (state, _worker) = crate::testing::state_for(&app, Vec::new());
@@ -164,15 +163,103 @@ fn a_masks_opacity_reads_into_the_mask_and_is_a_look_control() {
     assert_eq!(app.get_mask_opacity(), 1.0, "the second mask's");
     app.invoke_target_changed(1);
     assert_eq!(app.get_mask_opacity(), 0.7, "shown again from the edit");
-    // With an edit in the mask the Opacity changes what is seen of it,
-    // and hides the overlay as a look slider does.
+    // With an edit in the mask the Opacity leaves the overlay too: the
+    // red is as strong as the Opacity, so it shows what the slider did
+    // (issue 471).
     app.set_exposure(0.5);
     app.invoke_view_changed();
     app.set_show_mask(true);
     app.invoke_view_changed();
     app.set_mask_opacity(0.4);
     app.invoke_view_changed();
-    assert!(!app.get_show_mask(), "an edit to see: Opacity hides it");
+    assert!(app.get_show_mask(), "an edit too: Opacity leaves it");
+}
+
+/// With an edit in the mask and Show mask on, every way of moving the
+/// Opacity (a drag, the keys, a typed number, and the double-click's
+/// reset) leaves the overlay up, and the mask the frame loop paints
+/// carries the new Opacity, which the red is mixed in by; a look
+/// slider moved after still takes it down (issue 471).
+#[test]
+fn moving_a_masks_opacity_leaves_the_overlay_on_and_it_follows() {
+    use slint::platform::Key;
+    let app = window(1);
+    app.window()
+        .set_size(slint::LogicalSize::new(1500.0, 4000.0));
+    let (state, _worker) = crate::testing::state_for(&app, crate::testing::folder(1));
+    app.invoke_select(0);
+    rest();
+    app.set_panel_tab("Masks".into());
+    app.invoke_new_mask();
+    app.invoke_add_shape("Luminance".into(), "Add".into());
+    app.invoke_stop_placing();
+    crate::testing::settle(&app);
+    app.set_exposure(0.5);
+    app.invoke_view_changed();
+    assert!(!app.get_show_mask(), "a look slider hides it");
+    app.set_show_mask(true);
+    rest();
+    const OPACITY: &str = "AdjustmentsSection::opacity-slider";
+    // The Opacity the overlay is drawn at: the shown mask's, baked as
+    // the frame loop bakes it.
+    let painted = || {
+        let mut st = state.borrow_mut();
+        let st = &mut *st;
+        let target = st.develop.target;
+        let edit = read_edit(&app, &st.develop.edit, target);
+        let locals = bake_locals(
+            &edit,
+            &mut st.develop.rasters,
+            &mut st.develop.learned,
+            1.5,
+            None,
+        )
+        .0;
+        shown_mask(&app, target).map(|i| locals[i].opacity)
+    };
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
+    let check = |how: &str, want: f32| {
+        crate::testing::settle(&app);
+        assert!(app.get_show_mask(), "{how}: the overlay stays");
+        assert!(
+            near(app.get_mask_opacity(), want),
+            "{how}: {}",
+            app.get_mask_opacity()
+        );
+        let at = painted().unwrap_or_else(|| panic!("{how}: a mask shown"));
+        assert!(near(at, want), "{how}: the overlay at {at}");
+        rest();
+    };
+    assert_eq!(painted(), Some(1.0));
+
+    // A drag from the track's middle to its left end.
+    let (x, y) = crate::testing::track_middle(&app, OPACITY);
+    let (at, _) = crate::testing::by_id(&app, OPACITY);
+    crate::testing::drag(&app, &[(x, y), (x - 10.0, y), (at.x - 20.0, y)]);
+    check("a drag", 0.0);
+    // The keys, the slider focused by its label.
+    let (lx, ly) = crate::testing::slider_label(&app, OPACITY);
+    click(&app, lx, ly);
+    crate::testing::press(&app, Key::UpArrow);
+    let keyed = app.get_mask_opacity();
+    assert!(keyed > 0.0, "a key up moved it");
+    check("a key", keyed);
+    // A typed number.
+    let (fat, fsize) = crate::testing::slider_field(&app, OPACITY);
+    click(&app, fat.x + fsize.width / 2.0, fat.y + fsize.height / 2.0);
+    crate::testing::type_text(&app, "40");
+    crate::testing::press(&app, Key::Return);
+    check("a typed number", 0.4);
+    // A double-click on the label: back to whole.
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(2));
+    click(&app, lx, ly);
+    click(&app, lx, ly);
+    check("a double-click", 1.0);
+
+    // A look slider still takes it down.
+    app.set_exposure(0.8);
+    app.invoke_view_changed();
+    assert!(!app.get_show_mask(), "a look slider hides it");
 }
 
 /// A mask's Detail: its sliders read into the mask's look and not
@@ -408,7 +495,11 @@ fn a_masks_grain_is_its_own_section_and_a_look_control() {
         "GrainSection::local-amount-slider",
         "GrainSection::size-slider",
     );
+    // The picture's is the Effects tab's, and not on Develop.
     app.set_panel_tab("Develop".into());
+    open_grain();
+    assert_eq!((count(picture), count(local), count(size)), (0, 0, 0));
+    app.set_panel_tab("Effects".into());
     open_grain();
     assert_eq!((count(picture), count(local), count(size)), (1, 0, 1));
     app.set_panel_tab("Masks".into());
@@ -500,7 +591,7 @@ fn the_pictures_grain_has_a_roughness_and_runs_to_200() {
         "GrainSection::amount-slider",
         "GrainSection::roughness-slider",
     );
-    app.set_panel_tab("Develop".into());
+    app.set_panel_tab("Effects".into());
     open_grain();
     let slider = |id: &str| ElementHandle::find_by_element_id(&app, id).next().unwrap();
     assert_eq!(slider(amount).accessible_value_maximum(), Some(2.0));
@@ -1069,7 +1160,7 @@ fn every_open_asks_for_the_learned_rasters_again() {
     };
     let open = |st: &mut State, version: Option<&str>| {
         st.cells[0].version = version.map(Arc::from);
-        let _ = crate::panel::browser::open_job(st, 0, edit.clone());
+        let _ = crate::panel::browser::open_job(st, &app, 0, edit.clone());
         (st.develop.learned.len(), st.develop.asked.len())
     };
     open(st, Some("a"));
@@ -1458,12 +1549,13 @@ fn a_handle_off_the_picture_does_not_take_the_left_bars_clicks() {
         let grabbed = grabbed.clone();
         app.on_mask_grabbed(move |_, _| grabbed.set(true));
     }
-    // A handle at these view pixels sits at `LEFT_BAR + x` of the
+    // A handle at these view pixels sits at `edge_l + LEFT_BAR + x` of the
     // window, so a negative x is over the left bar.
+    let left = app.get_edge_l() + LEFT_BAR;
     let at = |x: f32| {
         app.set_mask_handles(ModelRc::new(VecModel::from(vec![Pt { x, y: 400.0 }])));
         grabbed.set(false);
-        click(&app, LEFT_BAR + x, 400.0);
+        click(&app, left + x, crate::testing::TOP_BAR + 400.0);
         grabbed.get()
     };
     assert!(!at(-180.0), "a handle over the left bar took a click");
@@ -1496,11 +1588,12 @@ fn a_handles_press_reports_shift() {
             WindowEvent::KeyReleased { text }
         });
     };
+    let left = app.get_edge_l() + LEFT_BAR;
     shift(true);
-    click(&app, LEFT_BAR + 360.0, 400.0);
+    click(&app, left + 360.0, crate::testing::TOP_BAR + 400.0);
     shift(false);
     assert_eq!(held.get(), Some(true), "Shift held at the press");
-    click(&app, LEFT_BAR + 360.0, 400.0);
+    click(&app, left + 360.0, crate::testing::TOP_BAR + 400.0);
     assert_eq!(held.get(), Some(false), "a plain press");
 }
 
@@ -2529,9 +2622,10 @@ fn the_shape_buttons_and_new_mask_each_appear_once() {
 fn the_mode_row_is_hidden_until_the_mask_has_a_shape() {
     let empty = window(1);
     // The tall desktop window the test was written at.
-    empty
-        .window()
-        .set_size(slint::LogicalSize::new(1500.0, 950.0));
+    empty.window().set_size(slint::LogicalSize::new(
+        1500.0,
+        950.0 + crate::testing::STRIP_BAR,
+    ));
     let (_state, _worker) = crate::testing::state_for(&empty, Vec::new());
     empty.set_panel_tab("Masks".into());
     empty.invoke_new_mask();
@@ -2542,9 +2636,10 @@ fn the_mode_row_is_hidden_until_the_mask_has_a_shape() {
 
     let with_shape = window(1);
     // The tall desktop window the test was written at.
-    with_shape
-        .window()
-        .set_size(slint::LogicalSize::new(1500.0, 950.0));
+    with_shape.window().set_size(slint::LogicalSize::new(
+        1500.0,
+        950.0 + crate::testing::STRIP_BAR,
+    ));
     let (_state, _worker) = crate::testing::state_for(&with_shape, Vec::new());
     with_shape.set_panel_tab("Masks".into());
     with_shape.invoke_new_mask();
@@ -3534,8 +3629,10 @@ fn placed_id(app: &App, id: &str) -> Vec<(slint::LogicalPosition, slint::Logical
 fn the_adjustments_list_stays_in_reach_from_far_down_the_tab() {
     let app = window(1);
     // Tall enough for all three rows in sight.
-    app.window()
-        .set_size(slint::LogicalSize::new(1500.0, 900.0));
+    app.window().set_size(slint::LogicalSize::new(
+        1500.0,
+        900.0 + crate::testing::STRIP_BAR,
+    ));
     let (state, _worker) = crate::testing::state_for(&app, Vec::new());
     app.set_panel_tab("Masks".into());
     app.invoke_new_mask();
@@ -3583,8 +3680,10 @@ fn a_long_adjustments_list_scrolls_inside_itself() {
     let app = window(1);
     // A tall desktop window, the whole of the mask's section on it
     // with Refine edge under the toggles.
-    app.window()
-        .set_size(slint::LogicalSize::new(1500.0, 1000.0));
+    app.window().set_size(slint::LogicalSize::new(
+        1500.0,
+        1000.0 + crate::testing::STRIP_BAR,
+    ));
     let (_state, _worker) = crate::testing::state_for(&app, Vec::new());
     app.set_panel_tab("Masks".into());
     settle_layout(&app);
@@ -3673,14 +3772,14 @@ fn the_folded_adjustments_list_names_the_chosen_row() {
     );
 }
 
-/// Where the bottom of the panel's footer (Fit and Export) is: its
-/// Fit button's top.
+/// Where the panel's view ends: what a list in the panel would push
+/// down past the window's foot.
 fn footer_y(app: &App) -> f32 {
-    placed_id(app, "App::fit-button")
+    let (at, size) = placed_id(app, "App::panel-view")
         .last()
-        .expect("the footer")
-        .0
-        .y
+        .copied()
+        .expect("the panel's view");
+    at.y + size.height
 }
 
 /// In a short window, or under a tall scope, the list gives up
@@ -3698,9 +3797,12 @@ fn a_short_panel_keeps_its_footer_with_a_long_list() {
     let shown = |app: &App| (0..=10).filter(|i| !mask_row(app, *i).is_empty()).count();
     for scope in ["RGB", "Wave", "Vector"] {
         app.set_scope(scope.into());
-        for height in [650.0, 700.0, 800.0, 900.0] {
-            app.window()
-                .set_size(slint::LogicalSize::new(1500.0, height));
+        // Heights of the body, under the top bar.
+        for height in [670.0, 700.0, 800.0, 900.0] {
+            app.window().set_size(slint::LogicalSize::new(
+                1500.0,
+                height + crate::testing::TOP_BAR,
+            ));
             app.set_panel_tab("Develop".into());
             settle_layout(&app);
             let develop = footer_y(&app);
@@ -3737,8 +3839,10 @@ fn a_short_panel_keeps_its_footer_with_a_long_list() {
     }
     // And with the room, all six.
     app.set_scope("RGB".into());
-    app.window()
-        .set_size(slint::LogicalSize::new(1500.0, 1100.0));
+    app.window().set_size(slint::LogicalSize::new(
+        1500.0,
+        1100.0 + crate::testing::TOP_BAR,
+    ));
     settle_layout(&app);
     assert_eq!(shown(&app), 6, "six rows in a tall window");
 }
@@ -3765,8 +3869,11 @@ fn the_masks_sections_keep_their_room_under_the_list() {
         app.invoke_target_changed(1);
         for height in [720.0, 768.0, 800.0, 900.0, 1000.0] {
             let what = format!("{masks} masks at {height} px");
-            app.window()
-                .set_size(slint::LogicalSize::new(1500.0, height));
+            // The panel's room at each height, the strip's bar added.
+            app.window().set_size(slint::LogicalSize::new(
+                1500.0,
+                height + crate::testing::STRIP_BAR,
+            ));
             app.set_panel_scroll(0.0);
             settle_layout(&app);
             let one = |id: &str| {
@@ -4431,8 +4538,10 @@ fn a_hovered_masks_row_lights_its_mask() {
     use slint::platform::WindowEvent;
     let app = window(1);
     // Tall enough for all three rows in sight.
-    app.window()
-        .set_size(slint::LogicalSize::new(1500.0, 900.0));
+    app.window().set_size(slint::LogicalSize::new(
+        1500.0,
+        900.0 + crate::testing::STRIP_BAR,
+    ));
     let (state, _worker) = crate::testing::state_for(&app, Vec::new());
     {
         let mut st = state.borrow_mut();
@@ -4994,7 +5103,7 @@ fn a_depth_shape_without_its_model_offers_the_fetch_and_is_not_failed() {
 fn a_subject_added_and_declined(
     name: &str,
     more: &[&str],
-) -> Option<(App, Rc<Shared>, std::path::PathBuf)> {
+) -> Option<(App, Rc<Shared>, crate::testing::Scratch)> {
     let (app, state, dir) = a_mask_with_no_models(name)?;
     for kind in more {
         app.invoke_add_shape((*kind).into(), "Add".into());
@@ -5151,7 +5260,7 @@ fn a_declined_download_leaves_the_mask_its_other_shapes() {
 /// A window on the Masks tab with a new mask chosen and no model in
 /// the store, for a shape's button to be pressed in. Nothing where the
 /// runtime cannot be had at all.
-fn a_mask_with_no_models(name: &str) -> Option<(App, Rc<Shared>, std::path::PathBuf)> {
+fn a_mask_with_no_models(name: &str) -> Option<(App, Rc<Shared>, crate::testing::Scratch)> {
     let dir = crate::testing::scratch_dir(name);
     let app = window(1);
     let (state, _worker) = crate::testing::state_for(&app, Vec::new());
@@ -5524,7 +5633,7 @@ fn a_depth_shape_with_no_store_is_offered_its_model() {
         st.sheets.fetch,
         Some(crate::Fetch::Model(&greycard_ai::DEPTH))
     );
-    assert!(app.get_fetch_text().contains("no cache directory"));
+    assert!(app.get_fetch_text().contains("no cache folder"));
     assert!(!st.develop.masks_failed.contains_key(&keys[0]));
     assert!(!st.develop.asked.contains_key(&keys[0]));
     assert!(!app.get_status().contains("not downloaded"));
@@ -5653,5 +5762,64 @@ fn the_invert_tip_goes_with_the_pointer_after_a_click() {
         tips(),
         0,
         "gone with the pointer, the keys still on the button"
+    );
+}
+
+/// A text field keeps what the window's own had: a right click offers
+/// cut, copy and paste, and while it has the keys and holds words a
+/// cross at its end empties it, the keys still its own.
+#[test]
+fn a_text_field_has_its_menu_and_its_cross() {
+    use slint::platform::{Key, PointerEventButton};
+    const NAME: &str = "AdjustmentsSection::name-field";
+    let app = window(3);
+    app.window()
+        .set_size(slint::LogicalSize::new(1500.0, 1200.0));
+    let (state, _worker) = crate::testing::state_for(&app, crate::testing::folder(3));
+    {
+        let mut st = state.borrow_mut();
+        st.develop.edit.adjustments.push(greycard_edit::Adjustment {
+            id: 1,
+            name: "Mask 1".into(),
+            ..Default::default()
+        });
+        st.develop.target = Some(0);
+        show_names(&st.develop.edit, &app);
+    }
+    app.set_panel_tab("Masks".into());
+    app.set_target(1);
+    crate::testing::settle(&app);
+    let (at, size) = crate::testing::by_id(&app, NAME);
+    let middle = (at.x + size.width / 2.0, at.y + size.height / 2.0);
+
+    // The menu, on a right click.
+    click(&app, middle.0, middle.1);
+    crate::testing::settle(&app);
+    app.set_adjustment_name("Sky".into());
+    const ITEMS: [&str; 6] = ["Undo", "Redo", "Cut", "Copy", "Paste", "Select all"];
+    let before = ITEMS.map(|item| crate::testing::count_menu_entries(&app, item));
+    crate::testing::click_with(&app, PointerEventButton::Right, middle.0, middle.1);
+    for (item, before) in ITEMS.iter().zip(before) {
+        assert_eq!(
+            crate::testing::count_menu_entries(&app, item),
+            before + 1,
+            "{item}"
+        );
+    }
+    crate::testing::press(&app, Key::Escape);
+    crate::testing::settle(&app);
+
+    // The cross, at the field's end while it has the keys.
+    click(&app, middle.0, middle.1);
+    crate::testing::settle(&app);
+    assert!(app.global::<crate::Typing>().get_boxes() > 0, "the keys");
+    click(&app, at.x + size.width - 19.0, middle.1);
+    crate::testing::settle(&app);
+    assert_eq!(app.get_adjustment_name(), "", "the cross emptied it");
+    crate::testing::type_text(&app, "Sea");
+    assert_eq!(
+        app.get_adjustment_name(),
+        "Sea",
+        "the keys are still its own"
     );
 }

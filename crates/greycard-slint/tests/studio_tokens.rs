@@ -1,6 +1,6 @@
 //! The Studio themes draw with the design system's tokens alone
 //! (`Theme` in `ui/theme.slint`, after the design system's
-//! `tokens.json`; §915): a scan of the Slint files for a length or a
+//! `tokens.json`; §950): a scan of the Slint files for a length or a
 //! colour written out where only the Studio themes draw: the `then` of
 //! a `Theme.mac ? … : …` (the `else` of a `!Theme.mac ? … : …`), and
 //! the element under an `if` whose condition holds only under them

@@ -30,17 +30,27 @@ impl Ai {
         let Some(((engine, lesser), stored, data)) = read else {
             return false;
         };
+        let hidden = self.hidden_key(window, size);
+        let made = (patch.clone(), window, hidden, stored, engine, lesser, data);
+        // LaMa's fill of a removal past the remove's old size cap: the
+        // remove makes it where it can hold it here, and its fill takes
+        // the slot; LaMa's is shown meanwhile ([`Ai::stand_in`]), and
+        // served if the card is short of the remove when asked.
+        if engine == Engine::Lama && self.remove_runs_here(patch, window) {
+            tracing::info!(
+                "fill {}: the fill cache's was LaMa's, made past the remove's old size cap; the remove makes it now",
+                patch.name()
+            );
+            self.superseded.insert((patch.id, patch.seed), made);
+            return false;
+        }
         tracing::info!(
             "fill {}: read from the fill cache, {}x{} made by {engine:?}",
             patch.name(),
             region.width,
             region.height
         );
-        let hidden = self.hidden_key(window, size);
-        self.fills.insert(
-            (patch.id, patch.seed),
-            (patch.clone(), window, hidden, stored, engine, lesser, data),
-        );
+        self.fills.insert((patch.id, patch.seed), made);
         true
     }
 
@@ -132,6 +142,9 @@ impl Ai {
             );
         }
         let hidden = self.hidden_key(window, size);
+        // LaMa's kept from before the remove took the window has served
+        // its turn once another fill takes the slot.
+        self.superseded.remove(&(patch.id, patch.seed));
         self.fills.insert(
             (patch.id, patch.seed),
             (
@@ -160,8 +173,11 @@ impl Ai {
 /// and a fill made on the smoother base would sit smooth in a grainier
 /// surround; 7, the remove's sampler started from the window with the
 /// hole filled from round it, so a large colored object is no longer
-/// painted back ([`greycard_ai::remove::prefilled`]).
-pub(super) const FILL_VERSION: u8 = 7;
+/// painted back ([`greycard_ai::remove::prefilled`]); 8, a deep hole
+/// in one smooth surface made that surface, whatever the model drew
+/// there ([`greycard_ai::remove::surfaced`]); 9, that surface made only
+/// where the surround decides it and the model departs from it.
+pub(super) const FILL_VERSION: u8 = 9;
 
 /// The version before the print was kept in the file, whose file holds
 /// none: what [`read_fill`] and [`write_fill`] tell the two layouts

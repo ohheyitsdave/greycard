@@ -14,14 +14,20 @@ pub mod clipcodes;
 pub mod defringe;
 pub mod dehaze;
 pub mod denoise;
+pub mod depth_edge;
 pub mod dual;
+pub mod effects;
+pub mod foreground;
 pub mod gain_map;
 pub mod gain_table;
 pub mod highlight_fill;
 pub mod highlights;
 pub mod hotpixels;
 pub mod lens;
+pub mod lens_blur;
 pub mod local_contrast;
+pub mod mimizan;
+pub mod negative;
 pub mod nlm;
 pub mod noise;
 pub mod profile;
@@ -39,6 +45,7 @@ pub mod warp;
 pub mod xtrans;
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use rayon::prelude::*;
 
@@ -188,8 +195,9 @@ impl std::str::FromStr for HighlightMode {
 /// The demosaic algorithms the engine has. Every one is a CPU reference
 /// with tests; the benchmark harness scores them against reference images.
 ///
-/// Each is defined on a mosaic: bilinear on Bayer and X-Trans both, the
-/// Markesteijn pair on X-Trans alone, the rest on Bayer alone.
+/// Each is defined on a mosaic: bilinear on every RGB mosaic (Bayer,
+/// X-Trans, and [`Mosaic::OtherRgb`]), the Markesteijn pair and
+/// Mimizan on X-Trans alone, the rest on Bayer alone.
 /// [`DemosaicMethod::for_pattern`] lists a mosaic's, and
 /// [`demosaic_cfa_with`] refuses a method its mosaic does not take. A
 /// develop asked for a method of the other mosaic (a setting carried
@@ -225,6 +233,11 @@ pub enum DemosaicMethod {
     /// Markesteijn's X-Trans demosaic in three passes and eight
     /// directions, the X-Trans default: the sharper. See [`xtrans`].
     Markesteijn3,
+    /// Dragan Bojovic's Mimizan, X-Trans only: luminance and color
+    /// separated by their carriers under a prior searched on the frame
+    /// itself, not interpolated. Many times the time of Markesteijn.
+    /// See [`mimizan`].
+    Mimizan,
 }
 
 impl DemosaicMethod {
@@ -237,6 +250,7 @@ impl DemosaicMethod {
         DemosaicMethod::AmazeVng4,
         DemosaicMethod::Markesteijn1,
         DemosaicMethod::Markesteijn3,
+        DemosaicMethod::Mimizan,
     ];
 
     /// A Bayer mosaic's methods, the default first.
@@ -253,8 +267,13 @@ impl DemosaicMethod {
     const XTRANS: &[DemosaicMethod] = &[
         DemosaicMethod::Markesteijn3,
         DemosaicMethod::Markesteijn1,
+        DemosaicMethod::Mimizan,
         DemosaicMethod::Bilinear,
     ];
+
+    /// Another RGB mosaic's one method: bilinear, which reads each
+    /// color's neighbors wherever the pattern puts them.
+    const OTHER_RGB: &[DemosaicMethod] = &[DemosaicMethod::Bilinear];
 
     /// The methods defined on a `mosaic`, its default first; none for
     /// a mosaic the engine does not demosaic.
@@ -262,6 +281,7 @@ impl DemosaicMethod {
         match mosaic {
             Mosaic::XTrans => Self::XTRANS,
             Mosaic::Bayer => Self::BAYER,
+            Mosaic::OtherRgb => Self::OTHER_RGB,
             Mosaic::Other => &[],
         }
     }
@@ -327,6 +347,7 @@ impl DemosaicMethod {
             DemosaicMethod::AmazeVng4 => "amaze-vng4",
             DemosaicMethod::Markesteijn1 => "markesteijn-1",
             DemosaicMethod::Markesteijn3 => "markesteijn-3",
+            DemosaicMethod::Mimizan => "mimizan",
         }
     }
 }
@@ -374,9 +395,11 @@ fn unsupported_mosaic(pattern: &CfaPattern) -> Error {
     ))
 }
 
-/// Whether the engine demosaics this pattern: 2x2 Bayer, or X-Trans.
+/// Whether the engine demosaics this pattern: 2x2 Bayer, X-Trans, or
+/// another pattern of red, green, and blue ([`Mosaic::OtherRgb`]), which
+/// bilinear alone takes.
 pub fn demosaics(pattern: &CfaPattern) -> bool {
-    rcd::is_bayer(pattern) || pattern.is_xtrans()
+    pattern.mosaic() != Mosaic::Other
 }
 
 /// [`demosaic_cfa`] with the dual methods' contrast threshold chosen, and
@@ -389,6 +412,43 @@ pub fn demosaic_cfa_with(
     method: DemosaicMethod,
     contrast: dual::DualContrast,
 ) -> Result<(Vec<f32>, Option<dual::DualStats>)> {
+    demosaic_cfa_balanced(samples, width, height, pattern, method, contrast, None)
+}
+
+/// [`demosaic_cfa_with`] told the white balance `gains` the samples
+/// carry. [`DemosaicMethod::Mimizan`] reads them as how much more noise
+/// red and blue have than green; without them it takes one noise for
+/// all three. The other methods do not read them.
+pub fn demosaic_cfa_balanced(
+    samples: &[f32],
+    width: usize,
+    height: usize,
+    pattern: &CfaPattern,
+    method: DemosaicMethod,
+    contrast: dual::DualContrast,
+    gains: Option<[f32; 3]>,
+) -> Result<(Vec<f32>, Option<dual::DualStats>)> {
+    let never = || false;
+    demosaic_cfa_until(
+        samples, width, height, pattern, method, contrast, gains, &never,
+    )
+    .map(|out| out.expect("never asked to give way"))
+}
+
+/// [`demosaic_cfa_balanced`], asking `give_way` part way through a
+/// method slow enough to stop there, [`DemosaicMethod::Mimizan`] alone:
+/// None when it said yes. The others run through and never ask.
+#[allow(clippy::too_many_arguments)]
+fn demosaic_cfa_until(
+    samples: &[f32],
+    width: usize,
+    height: usize,
+    pattern: &CfaPattern,
+    method: DemosaicMethod,
+    contrast: dual::DualContrast,
+    gains: Option<[f32; 3]>,
+    give_way: &dyn Fn() -> bool,
+) -> Result<Option<(Vec<f32>, Option<dual::DualStats>)>> {
     if !demosaics(pattern) {
         return Err(unsupported_mosaic(pattern));
     }
@@ -431,7 +491,14 @@ pub fn demosaic_cfa_with(
             pattern,
             xtrans::Passes::Three,
         )),
+        DemosaicMethod::Mimizan => {
+            return mimizan::demosaic_mimizan_until(
+                samples, width, height, pattern, gains, give_way,
+            )
+            .map(|rgb| rgb.map(|rgb| (rgb, None)));
+        }
     }
+    .map(Some)
 }
 
 /// A developed frame plus the white balance that was applied to it.
@@ -537,6 +604,31 @@ pub struct Prepared {
     /// ([`DevelopSettings::gain_table`]). A bin of the buffer says so
     /// here.
     pub gain_table: Option<gain_table::PlacedGainTable>,
+    /// The seconds each step of the prepare took, in the order they
+    /// ran, for a consumer's log.
+    pub seconds: Vec<(&'static str, f64)>,
+}
+
+/// A clock read at the end of each step of a prepare.
+struct Laps {
+    from: Instant,
+    laps: Vec<(&'static str, f64)>,
+}
+
+impl Laps {
+    fn start() -> Self {
+        Self {
+            from: Instant::now(),
+            laps: Vec::new(),
+        }
+    }
+
+    /// The step `name` ended now, and the next begins.
+    fn lap(&mut self, name: &'static str) {
+        let now = Instant::now();
+        self.laps.push((name, (now - self.from).as_secs_f64()));
+        self.from = now;
+    }
 }
 
 impl Prepared {
@@ -624,6 +716,7 @@ fn prepare_inner(
     clip: bool,
     ca_follows: bool,
 ) -> Result<Prepared> {
+    let mut laps = Laps::start();
     let settings = &resolve_settings(frame, settings);
     // At the door, before the levels are normalized and the frame is
     // copied: preparing a 101 MP mosaic this build cannot demosaic
@@ -657,6 +750,7 @@ fn prepare_inner(
         measure_noise || wants_noise(settings),
         settings.hot_pixels,
         headroom,
+        &mut laps,
     )?;
 
     // The mosaic's point spread, from its sharpest green pair, before
@@ -671,12 +765,14 @@ fn prepare_inner(
             gains[1] * CLIP_FRACTION,
         )
     });
+    laps.lap("sharpen radius");
 
     // Read before opposed rewrites the clipped photosites, at its clips.
     let clip_codes = pattern
         .as_ref()
         .filter(|_| settings.clip_codes)
         .map(|p| clipcodes::clip_codes(&samples, width, height, p, gains, headroom));
+    laps.lap("clip map");
 
     // A DNG whose warps correct each color has corrected its lateral
     // aberration itself: the warp after the demosaic is the authority.
@@ -761,6 +857,7 @@ fn prepare_inner(
     } else {
         ceiling = gains.iter().copied().fold(1.0, f32::max);
     }
+    laps.lap("highlights");
 
     let mut prepared = Prepared {
         samples,
@@ -783,6 +880,7 @@ fn prepare_inner(
         monochrome: frame.layout == SensorLayout::Monochrome,
         clip_codes,
         gain_table: gain_table::placed_of(frame),
+        seconds: Vec::new(),
     };
     if let (Some(pattern), Some(options)) = (&prepared.pattern, &settings.chromatic_aberration)
         && ca_runs(pattern)
@@ -797,7 +895,9 @@ fn prepare_inner(
             _ => correct_prepared_ca(&mut prepared, options)?,
         };
         prepared.chromatic_aberration = Some(s);
+        laps.lap("CA");
     }
+    prepared.seconds = laps.laps;
     Ok(prepared)
 }
 
@@ -823,12 +923,17 @@ pub fn correct_prepared_ca(
         return Err(Error::Unsupported("a CA correction of no mosaic".into()));
     };
     let (w, h) = (prepared.width, prepared.height);
+    // The noise the prepare measured, which the X-Trans correction's
+    // guards read rather than measure again. The reference differs from
+    // the samples only where they clipped, so it is the same noise.
+    let noise = prepared.noise_model();
     match prepared.ca_reference.take() {
         Some(reference) => {
             let measured = reference.mosaic(&prepared.samples);
             drop(reference);
             if pattern.is_xtrans() {
-                let (_, fit) = ca::fit_ca(&measured, w, h, &pattern, options)?;
+                let (_, fit) =
+                    ca::fit_ca_knowing(&measured, w, h, &pattern, options, noise.as_ref())?;
                 prepared.samples = ca::apply_ca(&prepared.samples, w, h, &pattern, &fit)?;
                 return Ok(fit.stats);
             }
@@ -838,9 +943,10 @@ pub fn correct_prepared_ca(
             Ok(stats)
         }
         None => {
-            let (corrected, s) = ca::correct_ca(&prepared.samples, w, h, &pattern, options)?;
+            let (corrected, fit) =
+                ca::fit_ca_knowing(&prepared.samples, w, h, &pattern, options, noise.as_ref())?;
             prepared.samples = corrected;
-            Ok(s)
+            Ok(fit.stats)
         }
     }
 }
@@ -926,21 +1032,45 @@ fn reaches(frame: &RawFrame, share: f32) -> bool {
 pub fn demosaic_prepared(
     prepared: &Prepared,
     settings: &DevelopSettings,
-) -> Result<(
+) -> Result<DemosaicedCamera> {
+    demosaic_prepared_until(prepared, settings, &|| false)
+        .map(|out| out.expect("never asked to give way"))
+}
+
+/// What [`demosaic_prepared`] makes: the camera RGB, and what the dual
+/// demosaic and the denoise reported.
+pub type DemosaicedCamera = (
     Vec<f32>,
     Option<dual::DualStats>,
     Option<denoise::DenoiseStats>,
-)> {
+);
+
+/// [`demosaic_prepared`], asking `give_way` part way through a demosaic
+/// slow enough to stop there ([`DemosaicMethod::Mimizan`], between its
+/// bank's priors): None when it said yes, with nothing half made.
+pub fn demosaic_prepared_until(
+    prepared: &Prepared,
+    settings: &DevelopSettings,
+    give_way: &dyn Fn() -> bool,
+) -> Result<Option<DemosaicedCamera>> {
     let (width, height) = (prepared.width, prepared.height);
     let (mut rgb, dual_stats) = match &prepared.pattern {
-        Some(pattern) => demosaic_cfa_with(
-            &prepared.samples,
-            width,
-            height,
-            pattern,
-            prepared.demosaic,
-            dual_contrast(settings, prepared.noise.as_ref(), prepared.gains),
-        )?,
+        Some(pattern) => {
+            let made = demosaic_cfa_until(
+                &prepared.samples,
+                width,
+                height,
+                pattern,
+                prepared.demosaic,
+                dual_contrast(settings, prepared.noise.as_ref(), prepared.gains),
+                Some(prepared.gains),
+                give_way,
+            )?;
+            match made {
+                Some(made) => made,
+                None => return Ok(None),
+            }
+        }
         None => (prepared.samples.clone(), None),
     };
     let denoise_stats = match (&settings.denoise, prepared.noise_model()) {
@@ -954,7 +1084,7 @@ pub fn demosaic_prepared(
         )?),
         _ => None,
     };
-    Ok((rgb, dual_stats, denoise_stats))
+    Ok(Some((rgb, dual_stats, denoise_stats)))
 }
 
 /// Everything [`develop`] does after the demosaic: the matrix into the
@@ -973,7 +1103,15 @@ pub fn finish(
     settings: &DevelopSettings,
 ) -> Result<Developed> {
     let mut image = WorkingImage::from_data(prepared.width, prepared.height, rgb)?;
-    apply_matrix(&mut image.data, prepared.white_balance.matrix_f32());
+    // The matrix waits for the first stage that reads the working
+    // space; when none does, it goes in with the turn, one pass for
+    // both ([`orient_matrixed`]).
+    let mut matrix = Some(prepared.white_balance.matrix_f32());
+    let mut into_working = |image: &mut WorkingImage| {
+        if let Some(cols) = matrix.take() {
+            apply_matrix(&mut image.data, cols);
+        }
+    };
     // The profile's map, straight after the matrix it is defined
     // against, and before anything that moves a pixel: this is the
     // last of the camera's own color. A map that does nothing is not
@@ -982,12 +1120,15 @@ pub fn finish(
         && let Some(map) = profile.map_at_cct(prepared.white_balance.temp_tint.cct)?
         && !map.is_identity()
     {
-        profile::MapStage::new(map)?.apply(&mut image);
+        let stage = profile::MapStage::new(map)?;
+        into_working(&mut image);
+        stage.apply(&mut image);
     }
     // The file's gain table map, where DNG puts it: after the profile's
     // map and before its look table, and before the turn, while the
     // picture is still the image the map is over.
     if let (Some(stops), Some(at)) = (settings.gain_table, &prepared.gain_table) {
+        into_working(&mut image);
         gain_table::apply(&mut image, at, stops);
     }
     // Then its look table, where DNG puts it: after the map and before
@@ -1000,9 +1141,14 @@ pub fn finish(
         && !look.is_identity()
     {
         let stops = settings.look_baseline + profile.baseline_exposure_offset.unwrap_or(0.0);
-        profile::MapStage::look((**look).clone(), stops)?.apply(&mut image);
+        let stage = profile::MapStage::look((**look).clone(), stops)?;
+        into_working(&mut image);
+        stage.apply(&mut image);
     }
-    let image = orient(image, prepared.orientation);
+    let image = match matrix {
+        Some(cols) => orient_matrixed(image, prepared.orientation, cols),
+        None => orient(image, prepared.orientation),
+    };
     let clip_level = prepared.ceiling * CLIP_FRACTION;
     Ok(Developed {
         image,
@@ -1082,16 +1228,18 @@ pub fn demosaic(frame: &RawFrame, settings: &DevelopSettings) -> Result<Demosaic
         wants_noise(settings),
         settings.hot_pixels,
         1.0,
+        &mut Laps::start(),
     )?;
     let mut rgb = match &pattern {
         Some(pattern) => {
-            demosaic_cfa_with(
+            demosaic_cfa_balanced(
                 &samples,
                 width,
                 height,
                 pattern,
                 settings.demosaic,
                 dual_contrast(settings, noise.as_ref(), gains),
+                Some(gains),
             )?
             .0
         }
@@ -1138,6 +1286,16 @@ pub fn resolve_settings(frame: &RawFrame, settings: &DevelopSettings) -> Develop
             );
         }
         resolved.demosaic = method;
+        // Another RGB mosaic takes none of the steps that read a Bayer
+        // or X-Trans layout. The noise measure, the hot pixels and the
+        // CA correction already stand down by their own tests
+        // ([`noise::measures`], [`hotpixels::repairs`], [`ca::corrects`]),
+        // and with no noise measured the profiled denoise has no model
+        // to run on; the highlight reconstruction is turned off here.
+        if pattern.mosaic() == Mosaic::OtherRgb && resolved.highlights.reconstructs() {
+            log::debug!("no highlight reconstruction on a {pattern} mosaic; clipped instead");
+            resolved.highlights = HighlightMode::Clip;
+        }
     }
     resolved
 }
@@ -1202,22 +1360,27 @@ type BalancedSamples = (
 /// interleaved RGB with no pattern, and monochrome ones as three equal
 /// channels. With `estimate_noise`, a Bayer or
 /// X-Trans frame's noise is measured before the gains go on, and with
-/// `hot_pixels` the defects are repaired against it.
+/// `hot_pixels` the defects are repaired against it. Each step's end is
+/// read on `laps`.
 fn balanced_samples(
     frame: &RawFrame,
     gains: [f32; 3],
     estimate_noise: bool,
     hot_pixels: Option<hotpixels::HotPixelOptions>,
     top: f32,
+    laps: &mut Laps,
 ) -> Result<BalancedSamples> {
     let normalized = normalize_levels_to(frame, top);
+    laps.lap("levels");
     let crop = frame.effective_crop();
     let (mut samples, width, height) = crop_samples(&normalized, frame.width, frame.channels, crop);
     drop(normalized);
+    laps.lap("crop");
     // A DNG's first two opcode lists go on the linear samples before
     // anything reads them, as the specification runs them: the noise
     // measured and every pass after see the mosaic the file meant.
     apply_dng_mosaic(frame, &mut samples, width, height, crop);
+    laps.lap("DNG opcodes");
 
     let mut noise = None;
     let mut hot = None;
@@ -1241,6 +1404,7 @@ fn balanced_samples(
                 let read: &[f32] = cut.as_deref().unwrap_or(&samples);
                 noise = Some(noise::estimate_noise(read, width, height, &pattern)?);
             }
+            laps.lap("noise");
             if let (Some(options), Some(estimate)) = (hot_pixels, &noise)
                 && hotpixels::repairs(&pattern)
             {
@@ -1268,7 +1432,9 @@ fn balanced_samples(
                 });
             }
             drop(cut);
+            laps.lap("hot pixels");
             apply_gains_cfa(&mut samples, width, &pattern, gains);
+            laps.lap("white balance");
             Some(pattern)
         }
         SensorLayout::Linear => {
@@ -1287,6 +1453,7 @@ fn balanced_samples(
                 });
             }
             apply_gains_rgb(&mut samples, gains);
+            laps.lap("white balance");
             None
         }
         SensorLayout::Monochrome => {
@@ -1308,6 +1475,7 @@ fn balanced_samples(
             } else if estimate_noise {
                 noise = Some(noise::estimate_noise(&samples, width, height, &plane)?.pooled());
             }
+            laps.lap("noise");
             if let (Some(options), Some(estimate), false) = (hot_pixels, &noise, merged) {
                 hot = Some(hotpixels::fix_hot_pixels(
                     &mut samples,
@@ -1730,8 +1898,39 @@ pub fn apply_matrix(rgb: &mut [f32], cols: [[f32; 3]; 3]) {
     });
 }
 
+/// One pixel through [`apply_matrix`]'s matrix, the same sums in the
+/// same order.
+#[inline]
+fn matrix_pixel(cols: [[f32; 3]; 3], [r, g, b]: [f32; 3]) -> [f32; 3] {
+    std::array::from_fn(|ch| cols[0][ch] * r + cols[1][ch] * g + cols[2][ch] * b)
+}
+
 /// Rotate or flip an image into display orientation.
 pub fn orient(image: WorkingImage, orientation: Orientation) -> WorkingImage {
+    orient_through(image, orientation, |px| px)
+}
+
+/// [`apply_matrix`] then [`orient`], in one pass when there is a turn:
+/// the matrix is the pixel's alone, so it goes in as the turn copies.
+fn orient_matrixed(
+    mut image: WorkingImage,
+    orientation: Orientation,
+    cols: [[f32; 3]; 3],
+) -> WorkingImage {
+    if orientation == Orientation::Normal {
+        apply_matrix(&mut image.data, cols);
+        return image;
+    }
+    orient_through(image, orientation, |px| matrix_pixel(cols, px))
+}
+
+/// [`orient`] with each pixel taken through `f` on its way; `f` is not
+/// run when there is no turn.
+fn orient_through(
+    image: WorkingImage,
+    orientation: Orientation,
+    f: impl Fn([f32; 3]) -> [f32; 3] + Sync,
+) -> WorkingImage {
     if orientation == Orientation::Normal {
         return image;
     }
@@ -1762,10 +1961,10 @@ pub fn orient(image: WorkingImage, orientation: Orientation) -> WorkingImage {
         .par_chunks_mut(ow * 3)
         .enumerate()
         .for_each(|(oy, row)| {
-            for ox in 0..ow {
+            for (ox, px) in row.as_chunks_mut::<3>().0.iter_mut().enumerate() {
                 let (sx, sy) = source(ox, oy);
-                let src = &image.data[(sy * w + sx) * 3..(sy * w + sx) * 3 + 3];
-                row[ox * 3..ox * 3 + 3].copy_from_slice(src);
+                let at = (sy * w + sx) * 3;
+                *px = f([image.data[at], image.data[at + 1], image.data[at + 2]]);
             }
         });
     out
@@ -2458,6 +2657,27 @@ pub(crate) mod tests {
         assert_eq!(rgb, vec![0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
     }
 
+    /// The matrix taken in with the turn is the matrix and then the
+    /// turn, to the bit, for every tag.
+    #[test]
+    fn the_matrix_with_the_turn_is_the_matrix_then_the_turn() {
+        let data: Vec<f32> = (0..3 * 5 * 3).map(|i| (i as f32 * 0.37).sin()).collect();
+        let img = WorkingImage::from_data(5, 3, data).unwrap();
+        let cols = [[0.9, 0.1, -0.05], [0.2, 1.1, 0.03], [-0.1, -0.2, 1.3]];
+        for tag in (1..=8u16).map(|c| Orientation::from_exif(c).unwrap()) {
+            let mut matrixed = img.clone();
+            apply_matrix(&mut matrixed.data, cols);
+            let apart = orient(matrixed, tag);
+            let together = orient_matrixed(img.clone(), tag, cols);
+            assert_eq!(
+                (together.width, together.height),
+                (apart.width, apart.height),
+                "{tag:?}"
+            );
+            assert_eq!(together.data, apart.data, "{tag:?}");
+        }
+    }
+
     #[test]
     fn orientation_rotates_clockwise_for_rotate90() {
         // 2 wide, 1 tall: [A B]
@@ -2672,12 +2892,14 @@ pub(crate) mod tests {
         }
     }
 
-    /// A mosaic of neither layout goes no further than the door, and
-    /// what it is refused with is a sentence, not a pattern dump.
+    /// A mosaic no demosaic takes (here one with no blue in it) goes no
+    /// further than the door, and what it is refused with is a
+    /// sentence, not a pattern dump.
     #[test]
     fn a_mosaic_of_neither_layout_is_refused_in_words() {
-        use CfaColor::{Blue as B, Green as G, Red as R};
-        let pattern = CfaPattern::new(3, 3, vec![G, R, G, B, G, B, G, R, G]).unwrap();
+        use CfaColor::{Green as G, Red as R};
+        let pattern = CfaPattern::new(3, 3, vec![G, R, G, R, G, R, G, R, G]).unwrap();
+        assert_eq!(pattern.mosaic(), Mosaic::Other);
         let mut frame = flat_frame();
         frame.width = 12;
         frame.height = 12;
@@ -2690,7 +2912,7 @@ pub(crate) mod tests {
             };
             let complaint = develop(&frame, &settings).unwrap_err().to_string();
             assert!(
-                complaint.contains("3x3 GRGBGBGRG"),
+                complaint.contains("3x3 GRGRGRGRG"),
                 "{method:?}: {complaint}"
             );
             assert!(
@@ -2707,7 +2929,7 @@ pub(crate) mod tests {
             .to_string();
         assert_eq!(
             early,
-            "unsupported: this build does not develop a 3x3 GRGBGBGRG mosaic; \
+            "unsupported: this build does not develop a 3x3 GRGRGRGRG mosaic; \
              it demosaics 2x2 Bayer and 6x6 X-Trans"
         );
         // The demosaic keeps the same words for a consumer that comes
@@ -2726,6 +2948,273 @@ pub(crate) mod tests {
             complaint,
             "unsupported: RCD needs a 2x2 Bayer pattern, got 6x6 (X-Trans)"
         );
+    }
+
+    /// The 4x2 RGBGBGRG a DNG converter writes for a Super CCD body,
+    /// Fujifilm's S100FS (issue 556).
+    fn super_ccd_pattern() -> CfaPattern {
+        use CfaColor::{Blue as B, Green as G, Red as R};
+        CfaPattern::new(4, 2, vec![R, G, B, G, B, G, R, G]).unwrap()
+    }
+
+    /// [`flat_frame`]'s field on the 4x2 pattern, `width` by `height`.
+    fn super_ccd_frame(width: usize, height: usize) -> RawFrame {
+        let pattern = super_ccd_pattern();
+        let samples = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (y, x)))
+            .map(|(y, x)| match pattern.color_at(y, x) {
+                CfaColor::Red => 600u16,
+                CfaColor::Green => 1100,
+                CfaColor::Blue => 350,
+                CfaColor::Other(_) => unreachable!(),
+            })
+            .collect();
+        let mut frame = flat_frame();
+        frame.width = width;
+        frame.height = height;
+        frame.samples = Samples::U16(samples);
+        frame.layout = SensorLayout::Cfa(pattern);
+        frame
+    }
+
+    /// Another pattern of the three colors is its own kind of mosaic,
+    /// which bilinear alone takes; a method asked of it resolves there.
+    /// A pattern missing a color is still no mosaic of ours.
+    #[test]
+    fn a_super_ccd_pattern_takes_bilinear_alone() {
+        let pattern = super_ccd_pattern();
+        assert_eq!(pattern.mosaic(), Mosaic::OtherRgb);
+        assert!(demosaics(&pattern));
+        assert_eq!(
+            DemosaicMethod::for_pattern(&pattern),
+            &[DemosaicMethod::Bilinear]
+        );
+        assert_eq!(
+            DemosaicMethod::default_for(&pattern),
+            DemosaicMethod::Bilinear
+        );
+        for method in DemosaicMethod::ALL {
+            assert_eq!(method.for_mosaic(&pattern), DemosaicMethod::Bilinear);
+            assert_eq!(
+                method.takes(&pattern),
+                *method == DemosaicMethod::Bilinear,
+                "{method:?}"
+            );
+        }
+        // Bayer and X-Trans keep their own kinds at every phase.
+        assert_eq!(CfaPattern::rggb().shifted(1, 0).mosaic(), Mosaic::Bayer);
+        assert_eq!(CfaPattern::xtrans().shifted(2, 3).mosaic(), Mosaic::XTrans);
+        // Every phase of the 4x2 is the same kind.
+        for dy in 0..2 {
+            for dx in 0..4 {
+                assert_eq!(pattern.shifted(dx, dy).mosaic(), Mosaic::OtherRgb);
+            }
+        }
+        use CfaColor::{Blue as B, Green as G, Other as O, Red as R};
+        let no_blue = CfaPattern::new(4, 2, vec![R, G, R, G, G, R, G, R]).unwrap();
+        assert_eq!(no_blue.mosaic(), Mosaic::Other);
+        let emerald = CfaPattern::new(2, 2, vec![R, G, O(3), B]).unwrap();
+        assert_eq!(emerald.mosaic(), Mosaic::Other);
+        assert!(!demosaics(&no_blue) && !demosaics(&emerald));
+    }
+
+    /// A flat field on the 4x2 develops flat, whatever demosaic the
+    /// settings name: the camera's values out of the demosaic, and the
+    /// balanced field in the working space, as on Bayer.
+    #[test]
+    fn a_super_ccd_mosaic_develops_flat_through_bilinear() {
+        let frame = super_ccd_frame(16, 8);
+        for method in DemosaicMethod::ALL {
+            let settings = DevelopSettings {
+                demosaic: *method,
+                ..Default::default()
+            };
+            let out = demosaic(&frame, &settings).unwrap();
+            assert_eq!((out.image.width, out.image.height), (16, 8));
+            for px in out.image.pixels() {
+                assert!(
+                    close(px[0], 0.5) && close(px[1], 1.0) && close(px[2], 0.25),
+                    "{method:?}: {px:?}"
+                );
+            }
+            let out = develop(&frame, &settings).unwrap();
+            for px in out.image.pixels() {
+                for (i, v) in px.iter().enumerate() {
+                    assert!((v - 1.0).abs() < 2e-2, "{method:?}: channel {i} = {v}");
+                }
+            }
+        }
+    }
+
+    /// The steps that read a Bayer or X-Trans layout stand down on the
+    /// 4x2, asked for or not: no noise measured (so no profiled denoise),
+    /// no hot pixels, no CA correction, no highlight reconstruction.
+    #[test]
+    fn a_super_ccd_mosaic_takes_none_of_the_layout_steps() {
+        let mut frame = super_ccd_frame(64, 32);
+        // A blown corner, which the reconstruction would rebuild.
+        if let Samples::U16(samples) = &mut frame.samples {
+            samples[..8].fill(1100);
+        }
+        for highlights in HighlightMode::ALL {
+            let settings = DevelopSettings {
+                highlights: *highlights,
+                hot_pixels: Some(hotpixels::HotPixelOptions::default()),
+                chromatic_aberration: Some(ca::CaOptions::default()),
+                denoise: Some(denoise::DenoiseOptions::default()),
+                ..Default::default()
+            };
+            assert_eq!(
+                resolve_settings(&frame, &settings).highlights,
+                HighlightMode::Clip
+            );
+            let prepared = prepare(&frame, &settings, true).unwrap();
+            assert_eq!(prepared.demosaic, DemosaicMethod::Bilinear);
+            assert!(prepared.highlights.is_none(), "{highlights:?}");
+            assert!(prepared.segments.is_none(), "{highlights:?}");
+            assert!(prepared.noise.is_none(), "{highlights:?}");
+            assert!(prepared.hot_pixels.is_none(), "{highlights:?}");
+            assert!(prepared.chromatic_aberration.is_none(), "{highlights:?}");
+            assert!(prepared.samples.iter().all(|&v| v <= 1.0));
+            develop(&frame, &settings).unwrap();
+        }
+        // And a Bayer frame keeps its reconstruction.
+        let settings = DevelopSettings::default();
+        assert_eq!(
+            resolve_settings(&flat_frame(), &settings).highlights,
+            HighlightMode::InpaintOpposed
+        );
+    }
+
+    /// A pattern by its letters, `width` across.
+    fn letters(width: usize, rows: &str) -> CfaPattern {
+        let colors: Vec<CfaColor> = rows
+            .chars()
+            .map(|c| match c {
+                'R' => CfaColor::Red,
+                'G' => CfaColor::Green,
+                'B' => CfaColor::Blue,
+                _ => CfaColor::Other(3),
+            })
+            .collect();
+        CfaPattern::new(width, colors.len() / width, colors).unwrap()
+    }
+
+    /// Bilinear on a flat field of `pattern`, `width` by `height`, at
+    /// every phase: whether every pixel came out the field's color
+    /// (none of it the 0 the fill writes for a color it cannot find).
+    fn bilinear_fills_flat(pattern: &CfaPattern, width: usize, height: usize) -> bool {
+        let want = [0.5f32, 1.0, 0.25];
+        (0..pattern.height).all(|dy| {
+            (0..pattern.width).all(|dx| {
+                let p = pattern.shifted(dx, dy);
+                let samples: Vec<f32> = (0..height)
+                    .flat_map(|y| (0..width).map(move |x| (y, x)))
+                    .map(|(y, x)| want[p.color_at(y, x).rgb_index().unwrap()])
+                    .collect();
+                demosaic_bilinear(&samples, width, height, &p)
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .all(|px| (0..3).all(|c| close(px[c], want[c])))
+            })
+        })
+    }
+
+    /// Another RGB pattern is taken only where bilinear gives every
+    /// site every color, at every phase and up to a frame's corner:
+    /// every 3x3 window of it holds all three. One with a color past
+    /// the fill's 5x5 reach, or one past it only at a frame's edge,
+    /// is refused at the door in the words a mosaic of no kind gets.
+    #[test]
+    fn another_rgb_pattern_is_taken_only_where_bilinear_fills_it() {
+        // Taken: the Super CCD 4x2, the smallest stripes, a 3x3, and a
+        // 16x16 repeat of the 4x2, at every phase and down to frames of
+        // three sites a side.
+        let big = {
+            let small = super_ccd_pattern();
+            let colors = (0..16)
+                .flat_map(|y| (0..16).map(move |x| (y, x)))
+                .map(|(y, x)| small.color_at(y, x))
+                .collect();
+            CfaPattern::new(16, 16, colors).unwrap()
+        };
+        for pattern in [
+            super_ccd_pattern(),
+            letters(3, "RGB"),
+            letters(1, "RGB"),
+            letters(3, "GRGBGBGRG"),
+            big,
+        ] {
+            assert_eq!(pattern.mosaic(), Mosaic::OtherRgb, "{pattern}");
+            assert!(demosaics(&pattern), "{pattern}");
+            for (w, h) in [(3, 3), (7, 5), (17, 18)] {
+                assert!(bilinear_fills_flat(&pattern, w, h), "{pattern} {w}x{h}");
+            }
+        }
+        // Refused: blue and red past the 5x5 of the sites between them;
+        // a 4x1 RGBG, red within two sites of each but not inside a
+        // frame that starts on its second column, which bilinear would
+        // leave black there; a 16x16 with one blue; and patterns too
+        // small to hold the three colors.
+        let one_blue = {
+            let mut colors = vec![CfaColor::Green; 256];
+            colors[0] = CfaColor::Blue;
+            colors[1] = CfaColor::Red;
+            CfaPattern::new(16, 16, colors).unwrap()
+        };
+        let stripes = letters(4, "RGBG");
+        assert!(!bilinear_fills_flat(&stripes, 8, 4));
+        for pattern in [
+            letters(8, "RGBGGGGG"),
+            stripes,
+            letters(6, "RGBGGG"),
+            one_blue,
+            letters(2, "RG"),
+            letters(1, "G"),
+        ] {
+            assert_eq!(pattern.mosaic(), Mosaic::Other, "{pattern}");
+            let mut frame = super_ccd_frame(16, 8);
+            frame.layout = SensorLayout::Cfa(pattern.clone());
+            let refused = develop(&frame, &DevelopSettings::default())
+                .unwrap_err()
+                .to_string();
+            assert_eq!(
+                refused,
+                format!(
+                    "unsupported: this build does not develop a {pattern} mosaic; \
+                     it demosaics 2x2 Bayer and 6x6 X-Trans"
+                )
+            );
+        }
+    }
+
+    /// Staggered photosites (a DNG's `CFALayout` other than 1) are no
+    /// mosaic of ours, whatever their colors: the 4x2 and a Bayer
+    /// pattern both refused at the door as a mosaic of no kind, never
+    /// developed as if they sat on a square grid. A crop keeps the
+    /// stagger.
+    #[test]
+    fn a_staggered_mosaic_is_refused() {
+        let staggered = super_ccd_pattern().with_stagger(true);
+        assert_eq!(staggered.mosaic(), Mosaic::Other);
+        assert_eq!(staggered.shifted(1, 1).mosaic(), Mosaic::Other);
+        assert!(!demosaics(&staggered));
+        assert!(DemosaicMethod::for_pattern(&staggered).is_empty());
+        let bayer = CfaPattern::rggb().with_stagger(true);
+        assert!(!rcd::is_bayer(&bayer));
+        assert_eq!(bayer.mosaic(), Mosaic::Other);
+        for pattern in [staggered, bayer] {
+            let mut frame = super_ccd_frame(16, 8);
+            frame.layout = SensorLayout::Cfa(pattern.clone());
+            let refused = develop(&frame, &DevelopSettings::default())
+                .unwrap_err()
+                .to_string();
+            assert!(
+                refused.starts_with("unsupported: this build does not develop a "),
+                "{refused}"
+            );
+        }
     }
 
     /// An X-Trans frame, cropped off its pattern's phase, under the
@@ -2776,6 +3265,7 @@ pub(crate) mod tests {
             &[
                 DemosaicMethod::Markesteijn3,
                 DemosaicMethod::Markesteijn1,
+                DemosaicMethod::Mimizan,
                 DemosaicMethod::Bilinear
             ]
         );
@@ -2785,7 +3275,12 @@ pub(crate) mod tests {
             assert_eq!(method.name().parse::<DemosaicMethod>().unwrap(), *method);
         }
         use CfaColor::{Blue as B, Green as G, Red as R};
-        let neither = CfaPattern::new(3, 3, vec![G, R, G, B, G, B, G, R, G]).unwrap();
+        let other_rgb = CfaPattern::new(3, 3, vec![G, R, G, B, G, B, G, R, G]).unwrap();
+        assert_eq!(
+            DemosaicMethod::for_pattern(&other_rgb),
+            &[DemosaicMethod::Bilinear]
+        );
+        let neither = CfaPattern::new(3, 3, vec![G, R, G, R, G, R, G, R, G]).unwrap();
         assert!(DemosaicMethod::for_pattern(&neither).is_empty());
     }
 
@@ -2801,6 +3296,8 @@ pub(crate) mod tests {
         assert_eq!(Markesteijn1.for_mosaic(&bayer), AmazeVng4);
         assert_eq!(Markesteijn3.for_mosaic(&bayer), AmazeVng4);
         assert_eq!(Markesteijn1.for_mosaic(&xtrans), Markesteijn1);
+        assert_eq!(Mimizan.for_mosaic(&xtrans), Mimizan);
+        assert_eq!(Mimizan.for_mosaic(&bayer), AmazeVng4);
         assert_eq!(Rcd.for_mosaic(&bayer), Rcd);
         assert_eq!(Bilinear.for_mosaic(&xtrans), Bilinear);
         assert_eq!(Bilinear.for_mosaic(&bayer), Bilinear);

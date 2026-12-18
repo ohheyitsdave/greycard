@@ -365,6 +365,8 @@ pub(super) fn walk_for_export(
         Step::Keep(_) => false,
         _ => true,
     });
+    // The frame's depth, made before the walk where a stage reads it.
+    let depth_left_out = models.depth_for_export(&mut steps);
     let plan = plan(&steps, &purpose, gpu.is_some());
     let hold = ExportHold {
         stop: models.stop.clone(),
@@ -433,6 +435,7 @@ pub(super) fn walk_for_export(
     left_out.extend(super::masks::profile_left_out(edit, facts.is_raw()));
     left_out.extend(super::masks::look_left_out(edit));
     left_out.extend(masks);
+    left_out.extend(depth_left_out);
     let mut walked = walked;
     // Neither is read by the finish: the base the masks were made on,
     // and the sharpen's blend, which the viewport alone paints.
@@ -445,22 +448,21 @@ pub(super) fn walk_for_export(
     };
     // The develop's line, its denoiser and fills in its words.
     super::develop::warn_failed_fills(&fills);
-    let parts: Vec<String> = super::develop::learned_part(&learned)
+    let parts: Vec<String> = super::develop::learned_part(&learned, &walked.seconds)
         .into_iter()
-        .chain(
-            walked
-                .seconds
-                .iter()
-                .map(|(stage, s)| format!("{stage} {s:.2} s")),
-        )
+        .chain(walked.seconds.iter().map(|t| t.to_string()))
         .chain(super::develop::fill_parts(&fills))
         .collect();
     tracing::info!(
-        "developed {}x{} for the export: {}, total {:.2} s",
+        "developed {}x{} for the export: {}; {}",
         image.width,
         image.height,
         parts.join(", "),
-        started.elapsed().as_secs_f64()
+        super::base::spent(
+            &walked.seconds,
+            fills.seconds + fills.failed_seconds,
+            started.elapsed().as_secs_f64()
+        )
     );
     Ok((image, finish, left_out))
 }

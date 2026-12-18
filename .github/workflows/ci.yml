@@ -5,7 +5,8 @@
 # On Linux, macOS and Windows, since the file chooser, the monitor
 # profile and the window subsystem each have a Linux side and an
 # everywhere-else side behind cfg, and a change to one cannot be seen
-# to compile from the others. The Mac runner is Apple silicon and, on
+# to compile from the others. The macOS side is linted from Linux
+# (clippy-macos-from-linux below), not on the Mac. The Mac runner is Apple silicon and, on
 # a private repo, costs ten Linux minutes to the minute; drop it from
 # the matrix if that is too dear.
 #
@@ -22,13 +23,17 @@ on:
   # Branches only: a tag's push runs this through release.yml instead,
   # which publishes nothing until it is green.
   # A push that changes only the docs runs nothing: no job here reads
-  # them but the layering test, which reads docs/architecture.md.
+  # them but the layering test, which reads docs/architecture.md, and
+  # greycard-edit's census, which reads two guide pages
+  # (tools/affected/rules.toml keeps the list).
   push:
     branches: ['**']
     paths:
       - '**'
       - '!docs/**'
       - 'docs/architecture.md'
+      - 'docs/guide/preset-format.md'
+      - 'docs/guide/presets-and-history.md'
       - '!README.md'
   pull_request:
   workflow_call:
@@ -66,12 +71,75 @@ env:
   CARGO_PROFILE_DEV_OPT_LEVEL: 1
 
 jobs:
-  check:
+  # The tests a change reaches, as a nextest filterset for the check
+  # job (docs/notes/choosing-the-tests-from-the-diff.md). A pull
+  # request is compared with the branch it goes into, a branch's push
+  # with where it left the default branch; the default branch itself,
+  # a tag's release and anything else run every test, so whatever a
+  # selection missed is still caught at the merge. tools/affected's own
+  # tests check its rules against the tree first: a file no rule
+  # covers, or a file a crate reads from outside its folder that does
+  # not reach that crate, fails here.
+  select:
     if: github.event_name != 'schedule'
+    name: choose the tests
+    runs-on: ubuntu-24.04
+    outputs:
+      filterset: ${{ steps.pick.outputs.filterset }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Both ends of the comparison, and the default branch.
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: tools/affected
+          # From master only, as in the check job.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - name: The rules against the tree
+        run: cargo test --locked --release --manifest-path tools/affected/Cargo.toml
+
+      - name: Choose
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          # A pull request's checkout is the merge of its head into the
+          # base branch, whose first parent is the base.
+          case "$EVENT:$REF" in
+            pull_request:*) base=HEAD^1 ;;
+            push:refs/heads/"$DEFAULT") base= ;;
+            push:refs/heads/*) base=$(git merge-base "origin/$DEFAULT" HEAD) ;;
+            *) base= ;;
+          esac
+          filterset='all()'
+          if [ -n "$base" ]; then
+            cargo build --locked --release --manifest-path tools/affected/Cargo.toml
+            tools/affected/target/release/greycard-affected --format json "$base" HEAD
+            filterset=$(tools/affected/target/release/greycard-affected "$base" HEAD)
+          fi
+          echo "filterset=$filterset" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Tests::$filterset"
+
+  check:
+    # After the choice, and still when it failed: then every test runs.
+    needs: select
+    if: ${{ !cancelled() && github.event_name != 'schedule' }}
     name: fmt, clippy, test (${{ matrix.os }})
     # A run takes 70 to 100 minutes; a hung test would otherwise hold
     # the runner for GitHub's six hours.
     timeout-minutes: 150
+    env:
+      # none() skips the build and the tests; clippy still runs.
+      FILTERSET: ${{ needs.select.outputs.filterset || 'all()' }}
     strategy:
       fail-fast: false
       matrix:
@@ -141,17 +209,28 @@ jobs:
           ls -d "/c/Program Files"*"/Microsoft Visual Studio"/*/*/VC/Tools/MSVC/*/ \
             2>/dev/null || echo "no VC/Tools/MSVC directory found"
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           components: rustfmt, clippy
 
+      # Saved from master only: a pull request restores master's cache
+      # and leaves none of its own. A pull request's cache serves only
+      # its own later runs, and each one's three legs saved about 2 GB
+      # against the repository's 10 GB, so master's own were evicted
+      # and the next pull request built every dependency (#359).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: cargo fmt
         run: cargo fmt --check
 
       - name: cargo clippy
+        # Not on the Mac: its code is linted from Linux, in a job of
+        # its own, so the Mac leg holds one of an account's five macOS
+        # runners for less of the hour.
+        if: runner.os != 'macOS'
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: ONNX Runtime library
@@ -159,14 +238,32 @@ jobs:
         # static build into target/debug beside Dawn, so the tests that
         # open a model (a missing file on each provider, the record's
         # build fingerprint) run here as they did when it was linked in.
+        if: env.FILTERSET != 'none()'
         run: scripts/ort-dylib.sh debug
 
       # A prebuilt binary at a pinned version, a few seconds; built
       # from source it is minutes of every run.
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-nextest@0.9.152
+
+      - name: sccache
+        # The workspace's own crates cached by a hash of what goes into
+        # each compile, in the Actions cache: rust-cache keeps only the
+        # dependencies, and without this every run compiles every crate
+        # of ours, greycard-slint's 8 to 19 minutes among them (#359).
+        # Libraries only; anything linked (test binaries, a library's
+        # test build) can't be cached. Written from master only, like
+        # rust-cache: a pull request reads master's entries. Only the
+        # build and test steps go through it, so clippy is untouched.
+        # SCCACHE_IDLE_TIMEOUT is 0 where it runs: its server otherwise
+        # quits ten minutes after the last compile was asked for, even
+        # with one still running, and on the Mac greycard-slint outlasts
+        # that and starts over.
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.21.0
 
       - name: Build the tests
         # The test binaries built apart from their run, so the step
@@ -175,12 +272,26 @@ jobs:
         # opt-level 1 the workspace's own crates build on every run,
         # since rust-cache keeps only the dependencies (issue 359). The
         # same command and environment as the run, so nothing builds
-        # twice.
+        # twice. Every test binary is built whatever the selection: a -p
+        # list would unify features over fewer packages and miss
+        # master's sccache entries, and a selection with greycard-ui in
+        # it (nearly all) waits on greycard-slint and builds the rest
+        # beside it anyway.
+        if: env.FILTERSET != 'none()'
         env:
           GREYCARD_REQUIRE_ORT: '1'
           GREYCARD_REQUIRE_GPU: ${{ runner.os == 'Linux' && '1' || '' }}
           WGPU_BACKEND: ${{ runner.os == 'Linux' && 'vulkan' || '' }}
-        run: cargo nextest run --locked --profile ci --no-run --timings
+          SCCACHE_GHA_ENABLED: 'on'
+          SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/master' && 'READ_WRITE' || 'READ_ONLY' }}
+          SCCACHE_IDLE_TIMEOUT: '0'
+          RUSTC_WRAPPER: sccache
+        run: cargo nextest run --locked --profile ci -E "$FILTERSET" --no-run --timings
+
+      - name: sccache's hits
+        # What came from the cache and what could not, in the log.
+        if: success() || failure()
+        run: sccache --show-stats
 
       - name: The build's timings
         if: success() || failure()
@@ -206,17 +317,59 @@ jobs:
         # run red instead of leaving the runtime paths unchecked.
         # Under nextest, a process a test over all the binaries at once
         # (.config/nextest.toml), where cargo test ran the
-        # binaries in turn.
+        # binaries in turn. Only the tests the select job chose.
+        if: env.FILTERSET != 'none()'
         env:
           GREYCARD_REQUIRE_ORT: '1'
           GREYCARD_REQUIRE_GPU: ${{ runner.os == 'Linux' && '1' || '' }}
           WGPU_BACKEND: ${{ runner.os == 'Linux' && 'vulkan' || '' }}
-        run: cargo nextest run --locked --profile ci
+          SCCACHE_GHA_ENABLED: 'on'
+          SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/master' && 'READ_WRITE' || 'READ_ONLY' }}
+          SCCACHE_IDLE_TIMEOUT: '0'
+          RUSTC_WRAPPER: sccache
+        run: cargo nextest run --locked --profile ci -E "$FILTERSET"
 
       - name: cargo test --doc
         # nextest runs no doctests. The workspace has none today, and
         # this is seconds on the build above; one added later runs here.
+        if: env.FILTERSET != 'none()'
         run: cargo test --locked --doc
+
+  # clippy for aarch64-apple-darwin, on Linux: the macOS-only code is
+  # linted here, where a Linux runner is plentiful, not on the Mac,
+  # where an account may run five at once (#359). Checking does not
+  # link, so no macOS linker or library is needed; zig compiles the four
+  # C build scripts (blake3, ring, lcms2-sys, libsqlite3-sys) with the
+  # macOS C headers it ships, and no Apple SDK is used.
+  clippy-macos-from-linux:
+    if: github.event_name != 'schedule'
+    name: clippy for macOS, on Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          components: clippy
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # From master only, as in the check job.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - name: zig and cargo-zigbuild
+        run: |
+          python3 -m pip install --user --break-system-packages ziglang==0.15.2
+          cargo install --locked cargo-zigbuild@0.24.1
+
+      - name: cargo clippy
+        # cargo-zigbuild's own clippy, called directly: through cargo,
+        # as a zigbuild subcommand, it only builds.
+        run: |
+          cargo-zigbuild clippy --locked --all-targets \
+            --target aarch64-apple-darwin -- -D warnings
 
   # The translators' catalogs: the template against the source and each
   # language's placeholders, in seconds with no build. A catalog behind
@@ -229,12 +382,25 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The words' check compares with the commit before: on a pull
+          # request the merge commit's first parent, the base branch.
+          fetch-depth: 2
 
       - name: The check's own cases
         run: python3 scripts/translations-check.py --self-test
 
       - name: The catalogs against the source
         run: python3 scripts/translations-check.py
+
+      # The window's strings that a pull request adds or changes, against
+      # docs/ui-words.md: an error fails, a warning is an annotation.
+      # Pull requests only, so a push never fails on strings already in.
+      - name: The window's words
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 scripts/ui-words-check.py --self-test
+          python3 scripts/ui-words-check.py --base HEAD^1
 
   # The fuzz targets in fuzz/ still build against the crates they
   # read: a workspace of their own, which nothing above compiles, run
@@ -248,13 +414,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: fuzz
+          # From master only, as in the check job.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: cargo check
         run: cargo check --locked --manifest-path fuzz/Cargo.toml
@@ -272,11 +440,14 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # From master only, as in the check job.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       # Built from source, pinned and locked, and kept under its version
       # and the platform; see release.yml. The paths are release.yml's

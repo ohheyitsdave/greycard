@@ -3,7 +3,7 @@
 // to the crop, the masks' shapes, the repairs and the status plate.
 
 import { Theme } from "../theme.slint";
-import { SliderKeys } from "../controls.slint";
+import { SliderKeys, BrushFeather } from "../controls.slint";
 import { Pt, MaskBox, MaskPick, PersonBox, CompareTile } from "../structs.slint";
 import { CropHandle, ThumbBadges, PanelButton, TipArea } from "../controls.slint";
 
@@ -123,6 +123,14 @@ export component Viewport inherits Rectangle {
     in property <bool> original: false;
     callback original-off();
     property <bool> bare: root.placeholder || root.original;
+    // The frame's Original split against the edit (Shift+Y): drawn
+    // left of the divider, at `beside-at` of the width, under every
+    // overlay; the edit right of it. The picture is the window's, at
+    // the viewport's size, zoom, and pan.
+    in property <bool> beside-split;
+    in property <image> beside;
+    in-out property <float> beside-at: 0.5;
+    property <bool> beside-shows: root.beside-split && !root.culling && root.beside.width > 0;
     in property <[CompareTile]> compare-tiles;
     /// Culling: the frame on screen's badge in the corner, or one on
     /// each compared tile, and a word for the last key pressed.
@@ -261,11 +269,18 @@ export component Viewport inherits Rectangle {
     callback crop-pressed(int);
     callback crop-dragged(int, length, length);
     callback crop-released();
-    // A press outside the crop, on the picture: drawing a new one
-    // from there rather than resizing or moving the one there is.
+    // A drag outside the crop with Draw in hand or Alt held, or inside
+    // it with either: drawing a new one from the press rather than
+    // resizing or moving the one there is.
     callback crop-draw-pressed(length, length);
     callback crop-draw-dragged(length, length);
     callback crop-draw-released();
+    // A drag outside the crop with no tool in hand turns the picture
+    // about the crop's center, as in Lightroom: from the press point,
+    // then to each place the pointer moves to, finer with Shift.
+    callback crop-turn-pressed(length, length);
+    callback crop-turn-dragged(length, length, bool);
+    callback crop-turn-released();
     // A double-click inside the crop, as in Lightroom: the crop is
     // done, as the CROP section's button would make it (issue 74).
     callback crop-done();
@@ -283,6 +298,10 @@ export component Viewport inherits Rectangle {
     in property <string> placeholder-status;
     /// The plate put away with the panels, by Tab.
     in property <bool> plate-hidden: false;
+    // How far the status line's plate starts in from the left: past the
+    // filmstrip's arrow, where that arrow sits over the viewport's left
+    // edge (the before and after view's edit half).
+    in property <length> plate-inset: 0px;
     in-out property <int> canvas-choice;
     in property <[color]> canvas-colors;
     /// A light surround (white): the plates and badges, which often
@@ -350,7 +369,7 @@ export component Viewport inherits Rectangle {
     // coordinates, from the picture's own area (`view`) or another.
     // Another button's release while it pans takes the window's hold
     // on the pan with it, and ends it.
-    function middle-event(e: PointerEvent, x: length, y: length, view: bool) {
+    public function middle-event(e: PointerEvent, x: length, y: length, view: bool) {
         if (e.kind == PointerEventKind.down && e.button == PointerEventButton.middle) {
             root.focus-keys();
             root.mid-down = true;
@@ -406,10 +425,26 @@ export component Viewport inherits Rectangle {
         height: 100%;
         image-fit: fill;
     }
+    if root.beside-shows: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width * root.beside-at;
+        height: 100%;
+        clip: true;
+        Image {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            image-fit: fill;
+            source: root.beside;
+        }
+    }
     // Putting the tool down, or picking another, drops a part of a
     // step the wheel had added up.
     changed placing => {
         ta.size-acc = 0;
+        ta.feather-acc = 0;
     }
     changed retouch-mode => {
         ta.size-acc = 0;
@@ -425,6 +460,8 @@ export component Viewport inherits Rectangle {
         // The wheel's delta toward the next step of the brush's or
         // the patch's size, in px.
         property <float> size-acc: 0;
+        // The same toward the next step of the brush's feather.
+        property <float> feather-acc: 0;
         // Where the press was, and whether it has become a drag.
         property <length> down-x;
         property <length> down-y;
@@ -456,6 +493,13 @@ export component Viewport inherits Rectangle {
         // drag threshold, so the release knows to end the gesture
         // there rather than reading as a click.
         property <bool> crop-drawing;
+        // Likewise, whether such a drag is turning the picture; and
+        // Alt at the press, which draws instead, as inside the crop.
+        property <bool> crop-turning;
+        property <bool> alt-down;
+        // Shift as of the last pointer event, read by `moved` straight
+        // after a move's: a turn goes finer while it is held.
+        property <bool> fine-now;
         // Whether a left press landed on the chosen shape's body, and
         // whether its drag has since cleared the threshold and is
         // moving the shape. A press there that never drags is still a
@@ -525,6 +569,8 @@ export component Viewport inherits Rectangle {
             } else if (ta.crop-drawing) {
                 root.crop-draw-released();
                 root.crop-draw-armed = false;
+            } else if (ta.crop-turning) {
+                root.crop-turn-released();
             } else if (root.crop-draw-armed) {
                 // Draw in hand and nothing drawn: put down, the
                 // crop left as it was and no zoom either.
@@ -546,6 +592,7 @@ export component Viewport inherits Rectangle {
             ta.picked-down = false;
             ta.back-down = false;
             ta.crop-drawing = false;
+            ta.crop-turning = false;
             root.place-line = false;
         }
         pointer-event(e) => {
@@ -568,6 +615,7 @@ export component Viewport inherits Rectangle {
                 return;
             }
             if (e.kind == PointerEventKind.move) {
+                self.fine-now = e.modifiers.shift;
                 // Shift taken or let go in a drag placing a shape holds
                 // it or lets it go from this move on; `moved` follows.
                 if (self.placed-down) { root.place-shift = e.modifiers.shift; }
@@ -650,6 +698,9 @@ export component Viewport inherits Rectangle {
                 self.down-y = self.mouse-y;
                 self.dragged = false;
                 self.crop-drawing = false;
+                self.crop-turning = false;
+                self.alt-down = e.modifiers.alt;
+                self.fine-now = e.modifiers.shift;
                 self.body-moving = false;
                 self.body-down = e.button == PointerEventButton.left && !self.picked-down
                     && !self.placed-down && root.mask-body-live
@@ -666,6 +717,9 @@ export component Viewport inherits Rectangle {
                     root.crop-draw-released();
                     root.crop-draw-armed = false;
                 }
+                if (self.crop-turning) {
+                    root.crop-turn-released();
+                }
                 if (self.body-moving) {
                     root.mask-dropped();
                 }
@@ -678,6 +732,7 @@ export component Viewport inherits Rectangle {
                 self.placed-down = false;
                 self.dragged = false;
                 self.crop-drawing = false;
+                self.crop-turning = false;
                 self.canvas-down = false;
                 self.hand-down = false;
                 root.place-line = false;
@@ -710,17 +765,26 @@ export component Viewport inherits Rectangle {
                     }
                     root.mask-dragged(0, self.mouse-x - self.down-x, self.mouse-y - self.down-y, false, false);
                 } else if (self.dragged && !self.picked-down && !self.placed-down && root.crop-mode && !root.bare) {
-                    // Crop mode is a mode: a drag out here draws,
-                    // whether or not the picture is zoomed in enough
-                    // that a drag would otherwise have panned it. Not
-                    // over the camera's JPEG though, the same as the
-                    // overlay itself: there is nothing there to draw
-                    // against yet, so a drag still just pans.
-                    if (!self.crop-drawing) {
-                        self.crop-drawing = true;
-                        root.crop-draw-pressed(self.down-x, self.down-y);
+                    // Crop mode is a mode: a drag out here turns the
+                    // picture, or with Draw in hand or Alt held draws
+                    // a new crop, whether or not the picture is zoomed
+                    // in enough that a drag would otherwise have
+                    // panned it. Not over the camera's JPEG though,
+                    // the same as the overlay itself: there is nothing
+                    // there to act on yet, so a drag still just pans.
+                    if (self.crop-turning) {
+                        root.crop-turn-dragged(self.mouse-x, self.mouse-y, self.fine-now);
+                    } else if (self.crop-drawing || root.crop-draw-armed || self.alt-down) {
+                        if (!self.crop-drawing) {
+                            self.crop-drawing = true;
+                            root.crop-draw-pressed(self.down-x, self.down-y);
+                        }
+                        root.crop-draw-dragged(self.mouse-x, self.mouse-y);
+                    } else {
+                        self.crop-turning = true;
+                        root.crop-turn-pressed(self.down-x, self.down-y);
+                        root.crop-turn-dragged(self.mouse-x, self.mouse-y, self.fine-now);
                     }
-                    root.crop-draw-dragged(self.mouse-x, self.mouse-y);
                 } else if (self.dragged && !self.picked-down && !self.placed-down && !self.canvas-down) {
                     root.pan(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
                 }
@@ -745,6 +809,25 @@ export component Viewport inherits Rectangle {
             // A size is a value, not content, so under natural
             // scrolling the delta is turned back as a slider's is: the
             // brush grows with a swipe up.
+            // With Shift the brush's wheel feathers it instead, a
+            // twentieth a step, as Shift and a bracket do. A Mac, and
+            // some mice elsewhere, send Shift and the wheel sideways,
+            // so the larger of the two deltas is the step. The patch
+            // has no feather on the keys, so it keeps its sizing.
+            if (root.placing == "Brush" && e.modifiers.shift) {
+                let d = abs(e.delta-x) > abs(e.delta-y) ? e.delta-x : e.delta-y;
+                let dy = SliderKeys.natural ? -d : d;
+                if (self.feather-acc * dy < 0) {
+                    self.feather-acc = 0;
+                }
+                self.feather-acc += dy / 1px;
+                if (abs(self.feather-acc) >= 60) {
+                    let steps = (self.feather-acc > 0 ? 1 : -1) * floor(abs(self.feather-acc) / 60);
+                    self.feather-acc -= steps * 60;
+                    root.brush-feather = BrushFeather.stepped(root.brush-feather, steps);
+                }
+                return accept;
+            }
             if (root.placing == "Brush" || root.retouch-mode != "") {
                 let dy = SliderKeys.natural ? -e.delta-y : e.delta-y;
                 if (self.size-acc * dy < 0) {
@@ -913,7 +996,7 @@ export component Viewport inherits Rectangle {
         height: t.h * 1px;
         border-width: t.on ? 2px : 0;
         border-color: Theme.overlay;
-        Rectangle {
+        name-plate := Rectangle {
             x: Theme.space-2;
             y: Theme.space-2;
             width: tile-name.width + 2 * Theme.space-2;
@@ -923,6 +1006,22 @@ export component Viewport inherits Rectangle {
             tile-name := Text {
                 text: t.name;
                 color: t.on ? Theme.over-text : Theme.over-text-secondary;
+                font-size: Theme.font-xs;
+                vertical-alignment: center;
+            }
+        }
+        // The frame that stays while the arrows change the other.
+        if t.kept: Rectangle {
+            x: name-plate.x + name-plate.width + Theme.space-1;
+            y: name-plate.y;
+            width: kept-word.width + 2 * Theme.space-2;
+            height: name-plate.height;
+            border-radius: Theme.radius-sm;
+            background: Theme.accent;
+            kept-word := Text {
+                // Compare view: on the photo pinned on the left
+                text: @tr("Pinned");
+                color: Theme.on-accent;
                 font-size: Theme.font-xs;
                 vertical-alignment: center;
             }
@@ -1129,8 +1228,8 @@ export component Viewport inherits Rectangle {
     // under the camera's JPEG, the Original key, or crop mode left
     // mid-drag takes the held one away with no release ever heard:
     // the drag is ended here then, as a release would end it, so
-    // nothing that waits on the drop (the edit's drag in Rust, the
-    // window's hold on the edge arrows) is left holding.
+    // nothing that waits on the drop (the edit's drag in Rust) is
+    // left holding.
     property <bool> crop-handle-down;
     property <bool> crop-shown: root.crop-mode && !root.bare;
     changed crop-shown => {
@@ -1561,11 +1660,12 @@ export component Viewport inherits Rectangle {
         }
     }
     // The perspective guide: two strokes along lines that
-    // should stand up, or lie flat. The first is kept in
+    // should stand up, or lie flat, or four, two of each in
+    // that order. The ones before the last are kept in
     // source pixels by Rust and drawn back through the view
     // each frame, so a zoom or a pan between the strokes
-    // moves the line with the picture rather than under it;
-    // the pair gives the turn and the keystone at once, and
+    // moves the lines with the picture rather than under it;
+    // the last gives the turn and the keystone at once, and
     // the tool lets go.
     if root.guide-mode != "" && !root.bare: guider := Rectangle {
         // The stroke in hand.
@@ -1608,8 +1708,8 @@ export component Viewport inherits Rectangle {
                     // A stroke too short to say which way a
                     // line runs is no stroke at all.
                     if (abs(self.mouse-x - guider.x0) + abs(self.mouse-y - guider.y0) < 12px) { return; }
-                    // Which of the two this is, Rust says:
-                    // it holds the first one.
+                    // Which of the set this is, Rust says:
+                    // it holds the ones before.
                     root.guide-stroke(guider.x0, guider.y0, self.mouse-x, self.mouse-y);
                 }
             }
@@ -1617,7 +1717,7 @@ export component Viewport inherits Rectangle {
                 if (self.pressed) { guider.x1 = self.mouse-x; guider.y1 = self.mouse-y; }
             }
         }
-        if root.guide-kept.length == 2: Path {
+        for i in floor(root.guide-kept.length / 2): Path {
             width: 100%;
             height: 100%;
             viewbox-x: 0;
@@ -1626,8 +1726,8 @@ export component Viewport inherits Rectangle {
             viewbox-height: self.height / 1px;
             stroke: Theme.overlay;
             stroke-width: 2px;
-            MoveTo { x: root.guide-kept[0].x; y: root.guide-kept[0].y; }
-            LineTo { x: root.guide-kept[1].x; y: root.guide-kept[1].y; }
+            MoveTo { x: root.guide-kept[2 * i].x; y: root.guide-kept[2 * i].y; }
+            LineTo { x: root.guide-kept[2 * i + 1].x; y: root.guide-kept[2 * i + 1].y; }
         }
         if guider.dragging: Path {
             width: 100%;
@@ -1649,9 +1749,12 @@ export component Viewport inherits Rectangle {
             border-radius: Theme.radius-md;
             background: root.plate-ground;
             hint := Text {
-                text: root.guide-kept.length == 2
+                // Two points a kept line; four lines are the
+                // uprights, then the levels.
+                text: root.guide-kept.length == 2 || root.guide-kept.length == 6
                     ? @tr("Now the second line")
                     : root.guide-mode == "Vertical"
+                            || (root.guide-mode == "Four" && root.guide-kept.length == 0)
                         ? @tr("Drag along two lines that should stand upright")
                         : @tr("Drag along two lines that should lie flat");
                 color: #ffffff;
@@ -1665,7 +1768,7 @@ export component Viewport inherits Rectangle {
     plate := Rectangle {
         visible: !root.plate-hidden
             && (status-text.text != "" || root.busy || root.filling || root.sync-note != "");
-        x: Theme.space-3;
+        x: Theme.space-3 + root.plate-inset;
         y: parent.height - self.height - Theme.space-3;
         width: status-text.width + 2 * Theme.space-3 + (root.busy || root.filling ? 72px : 0)
             + (root.sync-note != "" ? sync-text.width + Theme.space-3 : 0);
@@ -1733,6 +1836,26 @@ export component Viewport inherits Rectangle {
             height: 100%;
             TouchArea {
                 clicked => { root.sync-retry(); }
+            }
+        }
+    }
+    // The split's divider, over everything else, dragged across.
+    if root.beside-shows: Rectangle {
+        x: root.width * root.beside-at - 6px;
+        y: 0;
+        width: 12px;
+        height: 100%;
+        Rectangle {
+            width: 2px;
+            height: 100%;
+            background: Theme.over-text;
+        }
+        TouchArea {
+            mouse-cursor: MouseCursor.col-resize;
+            moved => {
+                if (self.pressed) {
+                    root.beside-at = clamp((parent.x + self.mouse-x) / root.width, 0.02, 0.98);
+                }
             }
         }
     }

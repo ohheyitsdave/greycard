@@ -119,7 +119,7 @@ The inspector's section for one develop step. Despite the name it is no card: a 
 
 **Measures**
 - Row `section-row` 44 px: icon (`icon`), name (`section-title` 14 px), the edited dot, then at the end, folded, what the section holds (`summary`, `callout` in `text-tertiary`), open, its action and Reset
-- Open, the row lies on the tinted strip (`section-head`, corners `radius-sm`); folded, on the panel. Under the pointer `control`. A `line` hairline under every section, open or folded
+- Open, the row lies on the tinted strip (`section-strip`, corners `radius-sm`); folded, on the panel. Under the pointer `control`. A `line` hairline under every section, open or folded
 - Body inner margin `space-2` at the sides and below, `space-3` above, so the first control (Crop's buttons, Culling's Picture) does not lean on the strip; no ground, border or shadow round it, nor round a group inside it (a mask's name and sliders lie on the panel too)
 
 **Heading**
@@ -137,7 +137,7 @@ The inspector's section for one develop step. Despite the name it is no card: a 
 
 **Curves**: the point curve names the input's quarters along its top (Shadows, Darks, Lights, Highlights) in `scope-text`; a channel's moved curve puts a 4 px `accent` dot after its name in the channels' row.
 
-**Color mixer**: over the swatches, `hue-bars` 48 px of the picture's hues, a bar each 5°, in its hue; the chosen band's stretch lit with `section-head`.
+**Color mixer**: over the swatches, `hue-bars` 48 px of the picture's hues, a bar each 5°, in its hue; the chosen band's stretch lit with `section-strip`.
 
 **Scope views**: RGB, Wave, Parade and Vector over the scope's foot at the left, shown while the pointer is over the scope (not its top 16 px, the clipping marks') or Selection is on, `space-1` in, on a veil of `scope` at 80 %, each with `space-2` either side of its words; Selection after a `scope-line` hairline only while a mask can weigh the scope.
 
@@ -171,7 +171,7 @@ The left sidebar arranges sources and history in flat groups with one heading, o
 - At the foot Settings, Help, Report as icon buttons under a hairline.
 
 **Group heading** (`sidebar-head`, 30 px): the inspector's section heading in the left pane (D21)
-- A tinted strip, `section-head`, corners `radius-sm`; `control` under the pointer
+- A tinted strip, `section-strip`, corners `radius-sm`; `control` under the pointer
 - Name `headline` in `text`, on the rows' left edge (`space-2`)
 - At the right at most one extra: a count (`caption`), a checkbox (Subfolders), action icons, or a link at 11 px
 - Chevron `icon-small` in `text-tertiary`, always: folded (›) or open (⌄). A click on the heading folds.

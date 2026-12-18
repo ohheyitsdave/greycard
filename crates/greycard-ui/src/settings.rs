@@ -41,6 +41,10 @@ pub struct Settings {
     /// stands, with no sheet, and before it opens the sheet. Written
     /// as the first export starts.
     pub exported: bool,
+    /// Recently used export preset names, most recent first. Displayed at the
+    /// top of the Export menu's Presets section and pruned of deleted names on read.
+    #[serde(deserialize_with = "strings_leniently")]
+    pub export_recent_presets: Vec<String>,
     /// The apps Edit in hands a frame to, as added on the Settings
     /// sheet and in that order: application bundles, programs, or
     /// desktop entries, each with what it is handed (a TIFF, or the raw
@@ -81,9 +85,20 @@ pub struct Settings {
     /// block, at whole zooms only (`magnify::blocked`); off by
     /// default, when it is smooth. Written as the switch is flipped.
     pub actual_pixels: bool,
+    /// Whether a frame chosen keeps the zoom of the frame left, in
+    /// Develop and in Cull's loupe, on the frame's own place from
+    /// earlier in the session or else the same spot of the frame
+    /// (`viewport::leaving`). Off by default, when Develop opens each
+    /// frame fitted. Written as the switch is flipped.
+    pub keep_zoom: bool,
     /// The panel's sections folded away, by the names the panel
     /// keeps them under.
     pub collapsed: Vec<String>,
+    /// Sections that start folded (`panel::edit::FOLDED_BY_DEFAULT`)
+    /// the user has opened: absence from `collapsed` alone cannot
+    /// tell never-seen from deliberately opened.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unfolded: Vec<String>,
     /// Each view's sections in the order the user dragged them into, by
     /// the names `panel::order` gives them: only a view whose order is
     /// not its first. Read leniently: a view's order that is no list of
@@ -105,11 +120,6 @@ pub struct Settings {
     /// others of its tab. Off by default. Written as the switch is
     /// flipped.
     pub one_section: bool,
-    /// Whether the panels' arrows, shown or put away, show only under
-    /// the pointer, as all three do once everything is away. Off by
-    /// default.
-    /// Written as the switch is flipped.
-    pub quiet_arrows: bool,
     /// The grid's cell, logical pixels: the zoom it was left at.
     pub grid_cell: f32,
     /// Whether Ctrl and the wheel size the grid's cells. On by
@@ -118,6 +128,9 @@ pub struct Settings {
     /// flipped.
     #[serde(default = "on", deserialize_with = "bool_on_leniently")]
     pub grid_wheel: bool,
+    /// Whether the photo info card is expanded (persisted on click).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) info_expanded: bool,
     /// How many tiles go across the lightbox, as it was left. Held to
     /// the lightbox's own range when read.
     pub lightbox_across: i32,
@@ -127,10 +140,27 @@ pub struct Settings {
     pub range_sample: i32,
     /// The left pane, the develop panel and the strip, each as put
     /// away (F7, F8, F6, Tab for all three) or not when the window
-    /// closed.
+    /// closed. `hide_strip` is the strip under one picture (the Loupe,
+    /// Compare, and Develop); `hide_grid_strip` the one under Library's
+    /// grid, kept apart, and showing in a file from before it.
     pub hide_left: bool,
     pub hide_right: bool,
     pub hide_strip: bool,
+    pub hide_grid_strip: bool,
+    /// Per-workspace sidebar fold state (`[left, right]` hidden) for
+    /// `"library"` (its grid, Loupe and Compare alike) and `"develop"`; a
+    /// `"cull"` from an earlier build is let be. Missing entries fall back to
+    /// `hide_left` and `hide_right`, except Library's right panel, which
+    /// starts closed (`panes::show_folds`).
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) sidebars: std::collections::BTreeMap<String, [bool; 2]>,
+    /// Whether Library's right panel has been opened or closed, by its
+    /// first-time default or by hand. Until it has, the grid leaves it
+    /// closed and the Loupe or Compare opens it (`panes::library_right_set`).
+    /// None in a file from before the key, where a saved Library fold
+    /// counts as set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) library_right_set: Option<bool>,
     /// The left pane's and the develop panel's widths and the strip's
     /// pictures' height, logical pixels, as their edges were last
     /// dragged; none for the default, and only a size dragged from its
@@ -209,18 +239,50 @@ pub struct Settings {
     /// Written as it is chosen.
     #[serde(deserialize_with = "string_leniently")]
     pub start_folder: String,
-    /// The view a launch opens on, one of [`START_VIEWS`]: the Loupe,
-    /// as every earlier build did, or the Library's grid. A file named
-    /// on the command line opens in the Loupe whatever this says
-    /// ([`opens_on_library`]). Written as it is chosen.
-    #[serde(deserialize_with = "start_view_leniently")]
+    /// Whether Library's grid was open when the window last closed: a
+    /// launch opens where the last left off ([`opens_on_library`]),
+    /// Library's Loupe or Develop being `loupe_cull`'s to say. An
+    /// earlier build's `start_view` of "Library" seeds it as the file
+    /// is read ([`Settings::carry_start_view`]).
+    pub last_grid: bool,
+    /// An earlier build's first view, "Loupe" or "Library", chosen in
+    /// its Settings sheet: read once to seed `last_grid`, emptied there,
+    /// and never written, so the first write after it leaves it out.
+    #[serde(skip_serializing, deserialize_with = "string_leniently")]
     pub start_view: String,
-    /// Whether the filter bar is shown, over the grid and in culling's
-    /// section. On by default; off, the bar's room goes to the frames,
+    /// Whether the filter bar is shown in Library's toolbar. On by default; off, the bar's room goes to the frames,
     /// and a filter set before still applies. Written as the switch
     /// is flipped.
     #[serde(default = "on", deserialize_with = "bool_on_leniently")]
     pub filter_bar: bool,
+    /// Library filter Metadata columns from left to right, stored by facet
+    /// field name (e.g. `"camera"`); empty means the default four. Unknown
+    /// fields are skipped when reading. Updated when a column is changed,
+    /// added, or removed.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "strings_leniently"
+    )]
+    pub filter_columns: Vec<String>,
+    /// Which of the grid's filter sections are open ("text",
+    /// "attribute", "metadata"); empty by default, so all three start
+    /// shut. Written as a section's tab is toggled.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "strings_leniently"
+    )]
+    pub filter_tabs: Vec<String>,
+    /// The same for the Loupe and Compare (the one-picture views, the
+    /// lightbox's loupe among them), kept apart from the grid's: empty
+    /// by default, and in a file from before it, so they start shut.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "strings_leniently"
+    )]
+    pub filter_tabs_loupe: Vec<String>,
     /// Whether a folder chosen in a root's tree in the left pane opens
     /// with the frames of the folders under it too, or only its own.
     /// Off by default: a folder's own frames are the cheap way into a
@@ -328,6 +390,14 @@ pub struct Settings {
     /// file reads as the first.
     #[serde(deserialize_with = "scroll_bars_leniently")]
     pub scroll_bars: String,
+    /// Where a double-click on a photo in Library opens it, one of
+    /// [`DOUBLE_CLICK`], as leniently.
+    #[serde(deserialize_with = "double_click_leniently")]
+    pub double_click: String,
+    /// Which view Library comes back to from another module, one of
+    /// [`LIBRARY_RETURN`], as leniently.
+    #[serde(deserialize_with = "library_return_leniently")]
+    pub library_return: String,
     /// How thick the scroll bars are, one of [`SCROLL_BAR_SIZES`], as
     /// leniently.
     #[serde(deserialize_with = "scroll_bar_size_leniently")]
@@ -400,6 +470,24 @@ pub fn theme_named(name: &str) -> &'static str {
 /// the first is the default.
 pub const SCROLL_BARS: [&str; 2] = ["Fade", "Stay"];
 
+/// Where a double-click in Library opens a photo, as the sheet names
+/// it; the first is the default.
+pub const DOUBLE_CLICK: [&str; 2] = ["Loupe", "Develop"];
+
+/// Which view Library comes back to, as the sheet names it; the first,
+/// the view it was left in, is the default.
+pub const LIBRARY_RETURN: [&str; 2] = ["Last view", "Grid"];
+
+/// The one of `names` that `name` is, or the first for a name that is
+/// none.
+pub fn named<'a>(names: &[&'a str], name: &str) -> &'a str {
+    names
+        .iter()
+        .find(|t| **t == name)
+        .copied()
+        .unwrap_or(names[0])
+}
+
 /// The way `name` names, or the first for a name that is none.
 pub fn scroll_bars_named(name: &str) -> &'static str {
     SCROLL_BARS
@@ -456,12 +544,20 @@ where
     one_of(value, &THEMES, "theme").map_err(serde::de::Error::custom)
 }
 
-/// The `start_view` of a file edited by hand, as leniently.
-fn start_view_leniently<'de, D>(d: D) -> Result<String, D::Error>
+/// The `double_click` of a file edited by hand, as leniently.
+fn double_click_leniently<'de, D>(d: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    one_of(d, &START_VIEWS, "start_view")
+    one_of(d, &DOUBLE_CLICK, "double_click")
+}
+
+/// The `library_return` of a file edited by hand, as leniently.
+fn library_return_leniently<'de, D>(d: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    one_of(d, &LIBRARY_RETURN, "library_return")
 }
 
 /// The `scroll_bars` of a file edited by hand, as leniently.
@@ -511,6 +607,30 @@ where
         other => {
             tracing::warn!("settings: {other} is not a string; empty");
             Ok(String::new())
+        }
+    }
+}
+
+/// A list of strings in a file edited by hand: its strings in order,
+/// anything else in it left out; anything but a list reads as empty.
+fn strings_leniently<'de, D>(d: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    match serde_json::Value::deserialize(d)? {
+        serde_json::Value::Array(list) => Ok(list
+            .into_iter()
+            .filter_map(|v| match v {
+                serde_json::Value::String(s) => Some(s),
+                other => {
+                    tracing::warn!("settings: {other} is not a string; left out");
+                    None
+                }
+            })
+            .collect()),
+        other => {
+            tracing::warn!("settings: {other} is not a list; empty");
+            Ok(Vec::new())
         }
     }
 }
@@ -674,16 +794,13 @@ where
     Ok(out)
 }
 
-/// The views a launch may open on, as the Settings sheet's row spells
-/// them; the first is the default.
-pub const START_VIEWS: [&str; 2] = ["Loupe", "Library"];
-
-/// Whether a launch opens on the Library's grid: asked for by `grid`
-/// (the command line's flag), or chosen in `start_view` for a launch
-/// that names no file and that its flags do not own (a capture, a
-/// timing run, or culling asked for). A file named opens on itself.
-pub fn opens_on_library(grid: bool, start_view: &str, file_named: bool, flags_own: bool) -> bool {
-    grid || (start_view == START_VIEWS[1] && !file_named && !flags_own)
+/// Whether a launch opens on Library's grid: asked for by `grid` (the
+/// command line's flag), or left there by the last run (`last_grid`)
+/// for a launch that names no file and that its flags do not own (a
+/// capture, a timing run, or culling asked for). A file named opens on
+/// itself.
+pub fn opens_on_library(grid: bool, last_grid: bool, file_named: bool, flags_own: bool) -> bool {
+    grid || (last_grid && !file_named && !flags_own)
 }
 
 /// What a launch with no path opens first ([`start_listing`]).
@@ -732,23 +849,29 @@ pub fn start_listing<T>(
     }
 }
 
-/// Whether `dir` holds a folder that is not hidden (no dot to its
-/// name). The listing stops at the first; one that cannot be read
-/// holds none.
+/// Whether `dir` holds a folder a walk goes into: not hidden (no dot
+/// to its name) and not another program's package. The listing stops
+/// at the first; one that cannot be read holds none.
 fn holds_folders(dir: &std::path::Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
     };
     entries.flatten().any(|e| {
-        !e.file_name().to_string_lossy().starts_with('.')
+        !greycard_core::decode::is_passed_over(std::path::Path::new(&e.file_name()))
             && e.file_type()
                 .is_ok_and(|t| t.is_dir() || (t.is_symlink() && e.path().is_dir()))
     })
 }
 
+/// Actions renamed since a build that stored rebinds under the old
+/// name, old to new: V's was "compare" while it opened Compare.
+const KEYS_RENAMED: [(&str, &str); 1] = [("compare", "black-white")];
+
 /// The `keys` of a file edited by hand: each string kept, anything
 /// else logged and left out, so one bad value never costs the rest of
-/// the file its settings.
+/// the file its settings. An action stored under its old name
+/// ([`KEYS_RENAMED`]) is read under its new one, unless the file has
+/// that too.
 fn keys_leniently<'de, D>(d: D) -> Result<std::collections::BTreeMap<String, String>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -770,6 +893,11 @@ where
         }
         serde_json::Value::Null => {}
         other => tracing::warn!("settings: keys is {other}, not a map of chords; left out"),
+    }
+    for (old, new) in KEYS_RENAMED {
+        if let Some(chord) = out.remove(old) {
+            out.entry(new.to_string()).or_insert(chord);
+        }
     }
     Ok(out)
 }
@@ -836,6 +964,9 @@ pub struct ImportChoices {
     pub backup: String,
     /// The develop preset by name, empty for none.
     pub preset: String,
+    /// Which files it takes, by `import::Kinds`'s key: "All" or
+    /// "Raws".
+    pub kinds: String,
 }
 
 impl Default for ImportChoices {
@@ -846,6 +977,7 @@ impl Default for ImportChoices {
             name: "{name}".into(),
             backup: String::new(),
             preset: String::new(),
+            kinds: crate::import::Kinds::ALL.into(),
         }
     }
 }
@@ -857,6 +989,7 @@ impl Default for Settings {
             export_last_folder: String::new(),
             export_profiles: Vec::new(),
             exported: false,
+            export_recent_presets: Vec::new(),
             edit_in: Vec::new(),
             scope: crate::scope::Scope::default().name().into(),
             curve_mode: "Point".into(),
@@ -872,18 +1005,23 @@ impl Default for Settings {
             canvas_color: crate::render::CANVAS_NAMES[0].into(),
             mat: false,
             actual_pixels: false,
+            keep_zoom: false,
             collapsed: Vec::new(),
+            unfolded: Vec::new(),
             section_orders: Default::default(),
             shares: Default::default(),
             one_section: false,
-            quiet_arrows: false,
             grid_cell: crate::grid::CELL,
             grid_wheel: true,
+            info_expanded: false,
             lightbox_across: crate::lightbox::ACROSS,
             range_sample: crate::panel::viewport::SAMPLE_SIZES[0],
             hide_left: false,
             hide_right: false,
             hide_strip: false,
+            hide_grid_strip: false,
+            sidebars: Default::default(),
+            library_right_set: None,
             left_width: None,
             right_width: None,
             strip_photo: None,
@@ -898,8 +1036,12 @@ impl Default for Settings {
             recent_folders: Vec::new(),
             recent_collections: Vec::new(),
             start_folder: String::new(),
-            start_view: START_VIEWS[0].into(),
+            last_grid: false,
+            start_view: String::new(),
             filter_bar: true,
+            filter_columns: Vec::new(),
+            filter_tabs: Vec::new(),
+            filter_tabs_loupe: Vec::new(),
             folder_tree_subfolders: false,
             profiles_all_cameras: false,
             thumb_cache_mb: greycard_library::thumbs::DEFAULT_CAP / (1024 * 1024),
@@ -923,6 +1065,8 @@ impl Default for Settings {
             settings_category: CATEGORIES[0].into(),
             theme: THEMES[0].into(),
             scroll_bars: SCROLL_BARS[0].into(),
+            double_click: DOUBLE_CLICK[0].into(),
+            library_return: LIBRARY_RETURN[0].into(),
             scroll_bar_size: SCROLL_BAR_SIZES[0].into(),
             language: String::new(),
             windows: Default::default(),
@@ -1141,8 +1285,11 @@ impl Settings {
                 return Default::default();
             }
         };
-        let e = match serde_json::from_slice(&bytes) {
-            Ok(settings) => return (settings, false),
+        let e = match serde_json::from_slice::<Self>(&bytes) {
+            Ok(mut settings) => {
+                settings.carry_start_view();
+                return (settings, false);
+            }
             Err(e) => e,
         };
         if !aside {
@@ -1170,6 +1317,16 @@ impl Settings {
             ),
         }
         (Self::default(), true)
+    }
+
+    /// An earlier build's `start_view` carried over: "Library" opens the
+    /// next launch on the grid, as it chose, until the window closes
+    /// elsewhere. Those builds never wrote `last_grid`, and this one
+    /// never writes `start_view`, so a file holds one or the other.
+    fn carry_start_view(&mut self) {
+        if std::mem::take(&mut self.start_view) == "Library" {
+            self.last_grid = true;
+        }
     }
 
     /// Whether this process has written the file at `path`: the close
@@ -1385,6 +1542,25 @@ mod tests {
         crate::testing::remove_dir_retry(&dir);
     }
 
+    /// The switch to keep the zoom between frames round-trips through
+    /// the file, and a file from before it reads off, each frame opening
+    /// fitted.
+    #[test]
+    fn the_keep_zoom_switch_round_trips() {
+        let dir = crate::testing::scratch_dir("settings-keep-zoom");
+        let file = dir.join("settings.json");
+        let mine = Settings {
+            keep_zoom: true,
+            ..Settings::default()
+        };
+        mine.save_to(&file);
+        assert!(Settings::load_from(&file).keep_zoom);
+        assert!(!Settings::default().keep_zoom);
+        let read: Settings = serde_json::from_str(r#"{"ui_scale": 150}"#).unwrap();
+        assert!(!read.keep_zoom);
+        crate::testing::remove_dir_retry(&dir);
+    }
+
     /// A good file changed keeps every field it held.
     #[test]
     fn a_change_keeps_the_rest_of_a_good_file() {
@@ -1491,18 +1667,23 @@ mod tests {
             canvas_color: "Mid grey".into(),
             mat: true,
             actual_pixels: true,
+            keep_zoom: true,
             collapsed: vec!["grain".into(), "demosaic".into()],
+            unfolded: vec!["negative".into()],
             section_orders: Default::default(),
             shares: [("presets".to_string(), 1.5), ("history".to_string(), 0.5)].into(),
             one_section: true,
-            quiet_arrows: true,
             grid_cell: 256.0,
             grid_wheel: false,
+            info_expanded: true,
             lightbox_across: 5,
             range_sample: 21,
             hide_left: true,
             hide_right: false,
             hide_strip: true,
+            hide_grid_strip: true,
+            sidebars: [("develop".to_string(), [true, true])].into(),
+            library_right_set: Some(true),
             left_width: Some(300.0),
             right_width: Some(420.0),
             strip_photo: Some(150.0),
@@ -1517,6 +1698,7 @@ mod tests {
             export_last_folder: "/home/x/Pictures/out".into(),
             export_profiles: vec!["/home/x/profiles/paper.icc".into()],
             exported: true,
+            export_recent_presets: vec!["Web".into(), "Print".into()],
             edit_in: vec![
                 crate::edit_in::EditInApp::tiff("/Applications/Photoshop.app"),
                 crate::edit_in::EditInApp::tiff("/usr/share/applications/gimp.desktop"),
@@ -1529,8 +1711,12 @@ mod tests {
             recent_folders: vec!["/home/x/Pictures/b".into(), "/mnt/gone/a".into()],
             recent_collections: vec!["collection-b".into(), "collection-a".into()],
             start_folder: "~/Pictures/start".into(),
-            start_view: "Library".into(),
+            last_grid: true,
+            start_view: String::new(),
             filter_bar: false,
+            filter_columns: vec!["iso".into(), "camera".into()],
+            filter_tabs: vec!["attribute".into(), "metadata".into()],
+            filter_tabs_loupe: vec!["text".into()],
             folder_tree_subfolders: true,
             profiles_all_cameras: true,
             thumb_cache_mb: 1024,
@@ -1542,6 +1728,7 @@ mod tests {
                 name: "{date}-{seq}".into(),
                 backup: "/mnt/backup".into(),
                 preset: "Faded film".into(),
+                kinds: "Raws".into(),
             },
             filter: crate::filter::Saved {
                 stars: 3,
@@ -1595,6 +1782,8 @@ mod tests {
             settings_category: "Keys".into(),
             theme: "Light".into(),
             scroll_bars: "Stay".into(),
+            double_click: "Develop".into(),
+            library_return: "Grid".into(),
             scroll_bar_size: "Wide".into(),
             language: "fr".into(),
             windows: [(
@@ -1757,6 +1946,32 @@ mod tests {
         }
     }
 
+    /// V rebound under its action's old name, "compare", keeps its
+    /// chord under "black-white", and is written under that; a file
+    /// with both keeps the new name's.
+    #[test]
+    fn a_key_rebound_under_an_old_name_is_kept() {
+        let read: Settings = serde_json::from_str(r#"{"keys": {"compare": "Shift+B"}}"#).unwrap();
+        let map = crate::keys::Keymap::from_saved(&read.keys);
+        let mut want = crate::keys::Keymap::default();
+        assert!(want.set("black-white", "Shift+B"));
+        assert_eq!(map, want);
+        let text = serde_json::to_string(&Settings {
+            keys: map.saved(),
+            ..Settings::default()
+        })
+        .unwrap();
+        assert!(
+            text.contains(r#""keys":{"black-white":"Shift+B"}"#),
+            "{text}"
+        );
+        let read: Settings =
+            serde_json::from_str(r#"{"keys": {"compare": "Shift+B", "black-white": "Shift+N"}}"#)
+                .unwrap();
+        assert_eq!(read.keys.len(), 1);
+        assert_eq!(read.keys["black-white"], "Shift+N");
+    }
+
     /// The sheet's category: a file without one opens at the first; a
     /// name that is no category, or a value that is no string, reads
     /// as the first and costs the rest of the file nothing.
@@ -1803,42 +2018,88 @@ mod tests {
         }
     }
 
-    /// The view a launch opens on: kept by its row's word, a file
-    /// without it the Loupe, and any other value the Loupe at no cost
-    /// to the rest of the file.
+    /// The Export menu's recent presets: a list's names kept, anything
+    /// else in it left out, and a value that is no list reads as none,
+    /// at no cost to the rest of the file.
     #[test]
-    fn the_start_view_is_kept_by_its_word_and_read_leniently() {
-        let read: Settings = serde_json::from_str("{}").unwrap();
-        assert_eq!(read.start_view, "Loupe");
-        let mine = Settings {
-            start_view: "Library".into(),
-            ..Settings::default()
-        };
-        let text = serde_json::to_value(&mine).unwrap();
-        assert_eq!(text["start_view"], "Library");
-        let read: Settings = serde_json::from_value(text).unwrap();
-        assert_eq!(read.start_view, "Library");
+    fn the_recent_export_presets_are_read_leniently() {
+        let read: Settings =
+            serde_json::from_str(r#"{"export_recent_presets": ["Web", "Print"]}"#).unwrap();
+        assert_eq!(read.export_recent_presets, ["Web", "Print"]);
+        let read: Settings =
+            serde_json::from_str(r#"{"ui_scale": 150, "export_recent_presets": ["Web", 3, null]}"#)
+                .unwrap();
+        assert_eq!(read.ui_scale, 150);
+        assert_eq!(read.export_recent_presets, ["Web"]);
         for text in [
-            r#"{"ui_scale": 150, "start_view": "Grid"}"#,
-            r#"{"ui_scale": 150, "start_view": true}"#,
-            r#"{"ui_scale": 150, "start_view": null}"#,
+            r#"{"ui_scale": 150, "export_recent_presets": "Web"}"#,
+            r#"{"ui_scale": 150, "export_recent_presets": null}"#,
+            r#"{"ui_scale": 150, "export_recent_presets": {"Web": 1}}"#,
         ] {
             let read: Settings = serde_json::from_str(text).expect(text);
             assert_eq!(read.ui_scale, 150, "{text}");
-            assert_eq!(read.start_view, "Loupe", "{text}");
+            assert!(read.export_recent_presets.is_empty(), "{text}");
         }
     }
 
-    /// The first view: the Library when chosen, or asked for on the
-    /// command line; the Loupe for a file named, or a launch its flags
-    /// own, whatever the setting says.
+    /// Where the last run left off: kept, and a file without it opens
+    /// as before it, off the grid. An earlier build's `start_view` is
+    /// read at no cost to the rest of the file, and never written.
     #[test]
-    fn a_launch_opens_on_the_view_chosen_unless_a_file_is_named() {
-        assert!(!opens_on_library(false, "Loupe", false, false));
-        assert!(opens_on_library(false, "Library", false, false));
-        assert!(!opens_on_library(false, "Library", true, false));
-        assert!(!opens_on_library(false, "Library", false, true));
-        assert!(opens_on_library(true, "Loupe", true, false));
+    fn the_last_grid_is_kept_and_an_old_start_view_is_not_written() {
+        let read: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!read.last_grid);
+        let mine = Settings {
+            last_grid: true,
+            ..Settings::default()
+        };
+        let text = serde_json::to_value(&mine).unwrap();
+        assert_eq!(text["last_grid"], true);
+        assert!(text.get("start_view").is_none());
+        let read: Settings = serde_json::from_value(text).unwrap();
+        assert!(read.last_grid);
+        let read: Settings = serde_json::from_str(
+            r#"{"ui_scale": 150, "start_view": "Library", "last_grid": true}"#,
+        )
+        .unwrap();
+        assert_eq!(read.ui_scale, 150);
+        assert!(read.last_grid);
+    }
+
+    /// An earlier build's Start in of Library opens the next launch on
+    /// the grid, its Loupe as before; the first write leaves the old
+    /// field out and keeps what it seeded.
+    #[test]
+    fn an_old_start_view_of_library_seeds_the_last_grid() {
+        let dir = crate::testing::scratch_dir("settings-start-view");
+        let file = dir.join("settings.json");
+        std::fs::write(&file, r#"{"ui_scale": 150, "start_view": "Loupe"}"#).unwrap();
+        assert!(!Settings::load_from(&file).last_grid);
+        std::fs::write(&file, r#"{"ui_scale": 150, "start_view": "Library"}"#).unwrap();
+        let read = Settings::load_from(&file);
+        assert!(read.last_grid);
+        assert_eq!(read.ui_scale, 150);
+        let changed = Settings::change_at(&file, |s| s.ui_scale = 125);
+        assert!(changed.last_grid);
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("start_view"), "{text}");
+        assert!(Settings::load_from(&file).last_grid);
+        // Closed elsewhere since, the grid is not brought back.
+        Settings::change_at(&file, |s| s.last_grid = false);
+        assert!(!Settings::load_from(&file).last_grid);
+        crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// The first view: Library's grid where the last run left it, or
+    /// when the command line asks; never over a file named or a run
+    /// its flags own.
+    #[test]
+    fn a_launch_opens_where_the_last_left_off_unless_a_file_is_named() {
+        assert!(!opens_on_library(false, false, false, false));
+        assert!(opens_on_library(false, true, false, false));
+        assert!(!opens_on_library(false, true, true, false));
+        assert!(!opens_on_library(false, true, false, true));
+        assert!(opens_on_library(true, false, true, false));
     }
 
     /// The Edit in apps: an earlier build's one app, a string, reads
@@ -1988,6 +2249,34 @@ mod tests {
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(text["edit_in"], serde_json::json!(["/opt/gimp"]));
         crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// `info_expanded` defaults to false, is omitted when false, and round-trips when true.
+    #[test]
+    fn the_photo_cards_state_is_kept_in_the_file() {
+        let read: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!read.info_expanded);
+        let shut = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!shut.contains("info_expanded"), "shut is not written");
+        let open = Settings {
+            info_expanded: true,
+            ..Settings::default()
+        };
+        let text = serde_json::to_string(&open).unwrap();
+        let read: Settings = serde_json::from_str(&text).unwrap();
+        assert!(read.info_expanded);
+    }
+
+    /// Older settings files containing the removed `quiet_arrows` field
+    /// still deserialize cleanly and drop the field on the next write.
+    #[test]
+    fn a_file_with_the_arrows_switch_still_reads() {
+        let text = r#"{"ui_scale": 150, "quiet_arrows": true, "one_section": true}"#;
+        let read: Settings = serde_json::from_str(text).expect(text);
+        assert_eq!(read.ui_scale, 150);
+        assert!(read.one_section);
+        let written = serde_json::to_string(&read).unwrap();
+        assert!(!written.contains("quiet_arrows"));
     }
 
     /// The wheel's switch: a file without it, or with a value of the

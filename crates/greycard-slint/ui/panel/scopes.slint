@@ -5,9 +5,107 @@ import { Theme } from "../theme.slint";
 import { NameTip, PanelButton, Segmented, ClipMark } from "../controls.slint";
 import { ScopeMark } from "../structs.slint";
 
-// The scope's views and Selection. Under Studio over the scope's foot,
-// in the instrument, at their own width (D22); under the other themes
-// a row under it.
+// Crisp vector graticule, skin-tone line, and Rec.709 75% targets and
+// rim labels drawn over the vectorscope trace bitmap at native display
+// resolution (following §804's wheel overlay pattern).
+component VectorOverlay inherits Rectangle {
+    in property <bool> zoomed;
+    property <float> w: self.width / 1px;
+    // Outer chroma ring radius as a fraction of the picture's side:
+    // `RADIUS / (WHEEL + 12)` = `104 / 220`.
+    property <float> r-outer: 104.0 / 220.0;
+
+    // Concentric chroma rings at 25% and 50% chroma.
+    Rectangle {
+        width: 2 * root.r-outer * parent.width + 1px;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: #ffffff28;
+    }
+    Rectangle {
+        width: root.r-outer * parent.width + 1px;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: #ffffff18;
+    }
+
+    // Crosshair axes (Cb horizontal, Cr vertical).
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: root.w;
+        viewbox-height: root.w;
+        stroke: #ffffff1a;
+        stroke-width: 1px;
+        MoveTo { x: (0.5 - root.r-outer) * root.w; y: 0.5 * root.w; }
+        LineTo { x: (0.5 + root.r-outer) * root.w; y: 0.5 * root.w; }
+        MoveTo { x: 0.5 * root.w; y: (0.5 - root.r-outer) * root.w; }
+        LineTo { x: 0.5 * root.w; y: (0.5 + root.r-outer) * root.w; }
+    }
+
+    // Skin-tone line (I axis, 123 degrees from +Cb).
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: root.w;
+        viewbox-height: root.w;
+        stroke: #c8825a99;
+        stroke-width: 1.25px;
+        MoveTo { x: 0.5 * root.w; y: 0.5 * root.w; }
+        LineTo { x: 0.242534 * root.w; y: 0.103537 * root.w; }
+    }
+
+    // Rec.709 75% saturation primary/secondary target boxes (shown at 1x).
+    for t in [
+        { x: 0.4188, y: 0.1455, c: #ff5a5a },
+        { x: 0.7733, y: 0.1779, c: #e060e0 },
+        { x: 0.8545, y: 0.5325, c: #6a9cff },
+        { x: 0.5812, y: 0.8545, c: #4ad8d8 },
+        { x: 0.2267, y: 0.8221, c: #5ae05a },
+        { x: 0.1455, y: 0.4675, c: #e8d84a },
+    ]: Rectangle {
+        visible: !root.zoomed;
+        width: 5px;
+        height: 5px;
+        x: t.x * parent.width - self.width / 2;
+        y: t.y * parent.height - self.height / 2;
+        border-width: 1px;
+        border-color: t.c.with-alpha(0.75);
+        background: transparent;
+    }
+
+    // Rec.709 primary/secondary axis labels around the rim.
+    for lbl in [
+        { text: "R",  x: 0.401, y: 0.066, c: #ff6b6b },
+        { text: "Mg", x: 0.788, y: 0.161, c: #e678e6 },
+        { text: "B",  x: 0.943, y: 0.540, c: #78a8ff },
+        { text: "Cy", x: 0.599, y: 0.934, c: #5ae0e0 },
+        { text: "G",  x: 0.212, y: 0.839, c: #6ae06a },
+        { text: "Yl", x: 0.057, y: 0.460, c: #ede05a },
+    ]: Text {
+        text: lbl.text;
+        color: lbl.c.with-alpha(0.85);
+        font-size: 9px;
+        font-weight: Theme.weight-semibold;
+        x: lbl.x * parent.width - self.preferred-width / 2;
+        y: lbl.y * parent.height - self.preferred-height / 2;
+        accessible-role: none;
+    }
+}
+
+// Under Studio the scope's views and Selection over the scope's foot,
+// in the instrument, at their own width (D22); the other themes have
+// the row under it (`PanelHead`).
 component ScopeViews inherits HorizontalLayout {
     in property <[string]> scopes;
     in-out property <string> scope;
@@ -103,6 +201,9 @@ export component PanelHead inherits VerticalLayout {
     in property <string> file-name;
     /// The camera's JPEG beside the raw, in words; empty for none.
     in property <string> file-companion;
+    /// Whether the file's name and the shot's lines show: not under a
+    /// panel that heads with the photo's card, as Library's Loupe does.
+    in property <bool> card: true;
     in property <string> shot-camera;
     in property <string> shot-exposure;
     in property <string> shot-size;
@@ -130,6 +231,9 @@ export component PanelHead inherits VerticalLayout {
     in-out property <bool> scope-selection;
     in property <bool> scope-mask-active;
     callback scope-selection-changed();
+    // Vectorscope radial zoom (false = 1x full chroma, true = 2x inner chroma).
+    in-out property <bool> vector-zoom: false;
+    callback vector-zoom-changed();
     in property <bool> clip-shadows-lit;
     in property <color> clip-shadows-mark;
     in property <bool> clip-highlights-lit;
@@ -151,17 +255,23 @@ export component PanelHead inherits VerticalLayout {
     /// Folded by the arrow before the file's name: the shot's lines
     /// and the scopes away, the name and the undo buttons left.
     in-out property <bool> folded: false;
+    /// Whether Cull's camera JPEG shows its scopes: in the loupe, not
+    /// behind the grid, whose panel is the CULLING section's alone.
+    in property <bool> jpeg-scopes: true;
+    // The scopes show, of the develop or of the camera's JPEG.
+    property <bool> scopes-shown: !root.folded && (!root.culling || root.jpeg-scopes);
     // While the vectorscope shows, the shot's lines fold away to make
     // room for its circle; the file's name and the undo buttons stay.
-    // Under Studio every scope is one height, and nothing folds: its
-    // fold is the caption's, which Studio does not show.
-    property <bool> shot-folded: !Theme.mac && (root.folded || (!root.culling && root.scope == "Vector"));
+    // A panel with the photo's card of its own shows none of them.
+    property <bool> shot-folded: root.folded || !root.card || (root.scopes-shown && root.scope == "Vector");
 
-    // Under Studio the side panels' margin all round, the file's name,
-    // the shot and the undo in the toolbar.
+    // Under Studio the side panels' margin all round; the file's name
+    // and the shot are in the toolbar.
     padding-left: Theme.mac ? Theme.inset-panel : Theme.space-1;
     padding-right: Theme.mac ? Theme.inset-panel : Theme.space-1;
     padding-top: Theme.mac ? Theme.inset-panel : Theme.space-3;
+    // The margin to the first section, which meets the head's foot.
+    padding-bottom: Theme.space-1;
     spacing: Theme.space-2;
     // The file and what it was shot at, as one
     // caption: the name, then the body and its
@@ -173,12 +283,11 @@ export component PanelHead inherits VerticalLayout {
     // does not jump between one picture and the
     // next. The companion's line comes and goes
     // with it. The vectorscope folds them away
-    // (`shot-folded`).
-    // Under Studio none of it: the toolbar has the name, the shot and
-    // the undo, and an empty block here would take the gap below it.
+    // (`shot-folded`). Under Studio none of it: the toolbar has the
+    // name and the shot.
     if !Theme.mac: VerticalLayout {
         spacing: 2px;
-        if !Theme.mac: HorizontalLayout {
+        HorizontalLayout {
             // The arrow where a section's is, the name a section's
             // gap after it.
             padding-left: 0;
@@ -207,7 +316,10 @@ export component PanelHead inherits VerticalLayout {
                     clicked => { root.folded = !root.folded; }
                 }
             }
-            file-text := Text {
+            // The card says the name where the panel has one: the
+            // undo buttons keep their place at the right.
+            if !root.card: Rectangle { horizontal-stretch: 1; }
+            if root.card: file-text := Text {
                 text: root.file-name;
                 color: Theme.text;
                 font-size: Theme.font-lg;
@@ -234,7 +346,7 @@ export component PanelHead inherits VerticalLayout {
                 }
             }
             undo-button := PanelButton {
-                icon: @image-url("../icons/rotate-ccw.svg");
+                icon: @image-url("../icons/undo.svg");
                 words: @tr("Undo");
                 accessible-role: button;
                 accessible-label: @tr("Undo");
@@ -244,7 +356,7 @@ export component PanelHead inherits VerticalLayout {
                 clicked => { root.undo(); }
             }
             redo-button := PanelButton {
-                icon: @image-url("../icons/rotate-cw.svg");
+                icon: @image-url("../icons/redo.svg");
                 words: @tr("Redo");
                 accessible-role: button;
                 accessible-label: @tr("Redo");
@@ -254,8 +366,8 @@ export component PanelHead inherits VerticalLayout {
                 clicked => { root.redo(); }
             }
         }
-        if !root.shot-folded && !Theme.mac: Rectangle { height: Theme.space-1 + 2px; }
-        if !Theme.mac: VerticalLayout {
+        if !root.shot-folded: Rectangle { height: Theme.space-1 + 2px; }
+        VerticalLayout {
             padding-left: Theme.space-1 - 2px;
             padding-right: Theme.space-1 - 2px;
             if !root.shot-folded: Text {
@@ -308,19 +420,12 @@ export component PanelHead inherits VerticalLayout {
         clicked => { root.sync-asked(); }
         middle-clicked => { root.sync-now-asked(); }
     }
-    // The scopes read the develop; in culling
-    // there is none, and they are not shown.
-    // Under Studio the scope and its row are one instrument on the
-    // scope's dark ground, the row over the picture's foot (D22), in the
-    // scope's own colours under both themes: it reads as the scope's.
-    if !root.culling && !(root.folded && !Theme.mac): Rectangle {
-        background: Theme.mac ? Theme.hist : transparent;
-        border-radius: Theme.mac ? Theme.radius-group : 0px;
-        VerticalLayout {
-        padding-left: 0px;
-        padding-right: 0px;
-        padding-top: 0px;
-        padding-bottom: 0px;
+    // The scopes read the develop, or in culling (`culling`) the camera's
+    // JPEG the loupe shows, so a switch of Cull's picture between the two
+    // moves nothing under them. What reads the develop alone stays off
+    // on the JPEG: the color under the pointer, the clipping squares, and
+    // Selection, whose room is kept.
+    if root.scopes-shown: VerticalLayout {
         spacing: Theme.space-1;
         scope-box := Rectangle {
             // A waveform wants height to hold its trace apart; the
@@ -329,14 +434,12 @@ export component PanelHead inherits VerticalLayout {
             // away to make room for it, so the panel below moves by
             // tens of pixels when it is chosen rather than a hundred.
             // Under Studio all four are one height, so nothing below
-            // moves at all.
+            // moves at all, on the scope's own dark plate (D22).
             height: Theme.mac ? Theme.scope-height
                 : root.scope == "Vector" ? 180px
-                : root.scope == "RGB" ? 84px : 144px;
-            background: Theme.hist;
+                : (root.scope == "RGB" ? 84px : 144px);
+            background: Theme.mac ? Theme.hist : Theme.base;
             border-radius: Theme.mac ? Theme.radius-group : 0px;
-            border-width: 0px;
-            border-color: Theme.border;
             clip: true;
             // What the scope's picture fills, and its marks are placed
             // on as fractions of.
@@ -350,10 +453,17 @@ export component PanelHead inherits VerticalLayout {
                     image-fit: fill;
                     image-rendering: smooth;
                 }
+                if root.scope == "Vector": VectorOverlay {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    zoomed: root.vector-zoom && !root.culling;
+                }
                 // The color under the pointer in numbers, drawn before
                 // its marks so they lie over it: a mark at the top of
                 // the trace is never hidden.
-                if !Theme.mac && root.scope-readout != "": Rectangle {
+                if !root.culling && root.scope-readout != "": Rectangle {
                     y: 3px;
                     width: readout.preferred-width + 2 * Theme.space-2;
                     height: readout.preferred-height + 2px;
@@ -362,7 +472,7 @@ export component PanelHead inherits VerticalLayout {
                     readout := Text {
                         text: root.scope-readout;
                         color: root.scope-marks-outside ? Theme.text-secondary : Theme.text;
-                        font-size: Theme.callout-or-xs;
+                        font-size: Theme.font-xs;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -403,29 +513,42 @@ export component PanelHead inherits VerticalLayout {
                         border-color: #000000c0;
                     }
                 }
-                // Under Studio the numbers over the marks, on the scope's
-                // own ground: on its dark trace a line through the words
-                // made them hard to read, and a plate the panel's colour
-                // did not show there.
-                if Theme.mac && root.scope-readout != "": Rectangle {
-                    x: (parent.width - self.width) / 2;
-                    y: Theme.space-1;
-                    width: studio-readout.preferred-width + 2 * Theme.space-2;
-                    height: studio-readout.preferred-height + Theme.space-1;
-                    border-radius: Theme.radius-sm;
-                    background: Theme.hist;
-                    border-width: 1px;
-                    border-color: Theme.scope-line;
-                    studio-readout := Text {
-                        text: root.scope-readout;
-                        color: root.scope-marks-outside ? Theme.scope-text : Theme.scope-text-strong;
-                        font-size: Theme.callout-or-xs;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+            }
+            if root.scope == "Vector" && !root.culling: Rectangle {
+                x: 4px;
+                y: parent.height - self.height - 4px;
+                width: zoom-lbl.preferred-width + 8px;
+                height: 18px;
+                border-radius: Theme.radius-sm;
+                border-width: 1px;
+                border-color: root.vector-zoom ? Theme.accent : Theme.border;
+                background: root.vector-zoom ? Theme.raised
+                    : (zoom-ta.has-hover ? Theme.hover : Theme.base.with-alpha(0.85));
+                zoom-lbl := Text {
+                    text: root.vector-zoom ? "2×" : "1×";
+                    color: root.vector-zoom ? Theme.text : Theme.text-secondary;
+                    font-size: Theme.font-xs;
+                    font-weight: root.vector-zoom ? Theme.weight-semibold : Theme.weight-regular;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                zoom-ta := TouchArea {
+                    accessible-role: button;
+                    accessible-label: @tr("Vectorscope 2× zoom");
+                    accessible-checkable: true;
+                    accessible-checked: root.vector-zoom;
+                    accessible-action-default => {
+                        root.vector-zoom = !root.vector-zoom;
+                        root.vector-zoom-changed();
+                    }
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => {
+                        root.vector-zoom = !root.vector-zoom;
+                        root.vector-zoom-changed();
                     }
                 }
             }
-            if root.scope == "RGB": ClipMark {
+            if root.scope == "RGB" && !root.culling: ClipMark {
                 x: 1px;
                 y: 1px;
                 // Spoken by a screen reader: the histogram's square that
@@ -439,7 +562,7 @@ export component PanelHead inherits VerticalLayout {
                     root.warn-changed();
                 }
             }
-            if root.scope == "RGB": ClipMark {
+            if root.scope == "RGB" && !root.culling: ClipMark {
                 x: parent.width - self.width - 1px;
                 y: 1px;
                 // Spoken by a screen reader: the histogram's square that
@@ -493,14 +616,74 @@ export component PanelHead inherits VerticalLayout {
                 }
             }
         }
-        if !Theme.mac: ScopeViews {
-            scopes: root.scopes;
-            scope <=> root.scope;
-            scope-selection <=> root.scope-selection;
-            scope-mask-active: root.scope-mask-active;
-            scope-changed(name) => { root.scope-changed(name); }
-            scope-selection-changed => { root.scope-selection-changed(); }
+        if !Theme.mac: HorizontalLayout {
+            spacing: Theme.space-1;
+            scope-row := Segmented {
+                // The panel's Tab is the window's: no stop here.
+                tab-stop: false;
+                // Spoken by a screen reader: the row that picks the
+                // histogram or a scope
+                name: @tr("Scope");
+                horizontal-stretch: 1;
+                options: root.scopes;
+                rounded: Theme.mac;
+                padded: Theme.mac;
+                bordered: false;
+                current <=> root.scope;
+                selected(name) => { root.scope-changed(name); }
+            }
+            // Selection: every bin weighed by the mask, so a skin mask
+            // shows the skin cloud on the vectorscope and a face its
+            // level on the waveform. On the camera's JPEG there is no
+            // mask: its room alone.
+            selection-room := Rectangle {
+                property <bool> on: root.scope-selection && root.scope-mask-active;
+                horizontal-stretch: 0;
+                width: selection-label.preferred-width + 2 * Theme.space-2;
+                height: Theme.control-height;
+                opacity: root.scope-mask-active ? 1 : 0.45;
+                if !root.culling: Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: selection-room.on ? Theme.raised
+                        : (selection-touch.has-hover && root.scope-mask-active ? Theme.hover : Theme.base);
+                    animate background { duration: Theme.quick; }
+                    selection-touch := TouchArea {
+                        // To a screen reader a button, named by its words.
+                        accessible-role: button;
+                        accessible-label: selection-label.text;
+                        accessible-checkable: true;
+                        accessible-checked: selection-room.on;
+                        accessible-enabled: root.scope-mask-active;
+                        accessible-action-default => {
+                            if (root.scope-mask-active) {
+                                root.scope-selection = !root.scope-selection;
+                                root.scope-selection-changed();
+                            }
+                        }
+                        enabled: root.scope-mask-active;
+                        mouse-cursor: root.scope-mask-active ? MouseCursor.pointer : MouseCursor.default;
+                        clicked => {
+                            root.scope-selection = !root.scope-selection;
+                            root.scope-selection-changed();
+                        }
+                    }
+                }
+                selection-label := Text {
+                    visible: !root.culling;
+                    // Said once, by its button.
+                    accessible-role: none;
+                    // Scopes: the button that reads the selected area only
+                    text: @tr("Selection");
+                    color: parent.on ? Theme.text : Theme.text-secondary;
+                    font-size: Theme.font-xs;
+                    font-weight: parent.on ? Theme.weight-medium : Theme.weight-regular;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
         }
-    }
     }
 }

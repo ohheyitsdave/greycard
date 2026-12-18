@@ -1151,7 +1151,20 @@ fn decode_source(source: &RawSource) -> Result<(RawFrame, RawMetadata)> {
         frame.orientation = o;
     }
     frame.shot = shot_of(&metadata);
-    frame.shot.camera_frame = camera_frame_of(source, frame.crop);
+    // A DNG with no crop develops whole, and its mask's frame is of
+    // that whole; any other raw's frame is kept only for its crop.
+    let dng = decoder.format_hint() == ::rawler::decoders::FormatHint::DNG;
+    let cut = match frame.crop {
+        None if dng => Some(Rect {
+            x: 0,
+            y: 0,
+            width: frame.width,
+            height: frame.height,
+        }),
+        crop => crop,
+    };
+    frame.shot.camera_frame = camera_frame_of(source, cut);
+    frame.shot.merged = merged_of(source);
     let area = frame
         .crop
         .map_or((frame.width, frame.height), |c| (c.width, c.height));
@@ -1513,6 +1526,24 @@ fn camera_frame_of(source: &RawSource, crop: Option<Rect>) -> Option<crate::raw:
     }
 }
 
+/// Whether another program merged the raw from several frames, as its
+/// DNG says (`style::merged_stream`); a file the reader cannot read was
+/// not.
+fn merged_of(source: &RawSource) -> bool {
+    match super::style::merged_stream(std::io::Cursor::new(source.buf())) {
+        Ok(merged) => {
+            if merged {
+                log::info!("a merge another program made: no lens profile picked by itself");
+            }
+            merged
+        }
+        Err(e) => {
+            log::debug!("whether it is a merge: {e}");
+            false
+        }
+    }
+}
+
 /// The pixels a photosite of a frame the camera merged into more
 /// pixels than its sensor has (`style::merged_sensor_stream`), its
 /// valid `area` over the sensor's; none for every other frame, and for
@@ -1588,6 +1619,7 @@ pub(crate) fn shot_of(metadata: &RawMetadata) -> Shot {
         focus_distance: exif.subject_distance.as_ref().and_then(rational),
         iso: iso_of(exif),
         exposure_time: exif.exposure_time.as_ref().and_then(rational),
+        merged: false,
         camera_frame: None,
         focus_point: None,
         exposure_lift: None,
@@ -1595,17 +1627,17 @@ pub(crate) fn shot_of(metadata: &RawMetadata) -> Shot {
     }
 }
 
-/// [`Probe::own_render`] of `source`: a DNG's, read from its IFDs;
-/// false for any other file, or one whose IFDs will not read (said in
-/// the log).
-fn own_render_of(source: &RawSource) -> bool {
+/// [`Probe::own_render`] and [`Probe::makers_baseline`] of `source`: a
+/// DNG's, read from its IFDs; nothing for any other file, or one whose
+/// IFDs will not read (said in the log).
+fn dng_start_of(source: &RawSource) -> super::style::DngStart {
     let buf = source.buf();
     if !(buf.starts_with(b"II") || buf.starts_with(b"MM")) {
-        return false;
+        return Default::default();
     }
-    super::style::own_render_stream(std::io::Cursor::new(buf)).unwrap_or_else(|e| {
-        log::debug!("the file's own render: {e}");
-        false
+    super::style::dng_start_stream(std::io::Cursor::new(buf)).unwrap_or_else(|e| {
+        log::debug!("the file's own render and baseline: {e}");
+        Default::default()
     })
 }
 
@@ -1860,7 +1892,7 @@ pub(crate) fn iso_of(exif: &::rawler::exif::Exif) -> Option<u32> {
 pub fn frame_from_rawler(image: RawImage) -> Result<RawFrame> {
     let layout = match &image.photometric {
         _ if is_monochrome(&image) => SensorLayout::Monochrome,
-        RawPhotometricInterpretation::Cfa(config) => SensorLayout::Cfa(cfa_pattern(&config.cfa)?),
+        RawPhotometricInterpretation::Cfa(config) => SensorLayout::Cfa(config_pattern(config)?),
         _ => SensorLayout::Linear,
     };
 
@@ -2263,6 +2295,14 @@ fn xyz_to_camera(
         }
     }
     m
+}
+
+/// A mosaic's pattern and layout: [`cfa_pattern`], staggered when its
+/// photosites are (a DNG's `CFALayout` other than 1, a Super CCD RAF
+/// as rawler hands it out), which no demosaic of ours reads.
+fn config_pattern(config: &::rawler::rawimage::CFAConfig) -> Result<CfaPattern> {
+    let staggered = config.layout != ::rawler::cfa::CFALayout::Rectangular;
+    Ok(cfa_pattern(&config.cfa)?.with_stagger(staggered))
 }
 
 fn cfa_pattern(cfa: &CFA) -> Result<CfaPattern> {
@@ -2960,6 +3000,78 @@ mod tests {
             Some(WhiteLevel::new(vec![4000])),
             false,
         )
+    }
+
+    /// A 16x8 mosaic of the 4x2 RGBGBGRG a converter writes for a Super
+    /// CCD body, its photosites laid out as `layout` says, to be
+    /// written as a DNG.
+    fn a_super_ccd_mosaic(layout: ::rawler::cfa::CFALayout) -> RawImage {
+        use ::rawler::cfa::PlaneColor;
+        use ::rawler::decoders::Camera;
+        use ::rawler::pixarray::PixU16;
+        use ::rawler::rawimage::{BlackLevel, CFAConfig, WhiteLevel};
+
+        let (w, h) = (16usize, 8usize);
+        let data: Vec<u16> = (0..w * h).map(|i| 600 + (i as u16 * 37) % 900).collect();
+        let cfa = CFA::try_new_with_size("RGBGBGRG", 4, 2).unwrap();
+        let mut camera = Camera::new();
+        camera.make = "Test".into();
+        camera.model = "Super CCD".into();
+        camera.clean_make = camera.make.clone();
+        camera.clean_model = camera.model.clone();
+        camera.cfa = cfa.clone();
+        RawImage::new(
+            camera,
+            PixU16::new_with(data, w, h),
+            1,
+            [1.0, 1.0, 1.0, f32::NAN],
+            RawPhotometricInterpretation::Cfa(CFAConfig {
+                layout,
+                ..CFAConfig::new(&cfa, &PlaneColor::default())
+            }),
+            Some(BlackLevel::new(&[100u16], 1, 1, 1)),
+            Some(WhiteLevel::new(vec![4000])),
+            false,
+        )
+    }
+
+    /// A DNG whose photosites are staggered (`CFALayout` 2, the S100FS
+    /// DNG's) is a mosaic of no kind, in the decode's pattern and in
+    /// the index's read of its tags alike, and the develop refuses it
+    /// as such; the same pattern on a square grid is another RGB
+    /// mosaic, which the develop takes.
+    #[test]
+    fn a_staggered_dng_is_no_mosaic_of_ours() {
+        use ::rawler::cfa::CFALayout;
+        for (layout, want) in [
+            (CFALayout::Rectangular, Mosaic::OtherRgb),
+            (CFALayout::StaggeredA, Mosaic::Other),
+            (CFALayout::StaggeredC, Mosaic::Other),
+        ] {
+            let bytes = dng_bytes(&a_super_ccd_mosaic(layout), |_| {});
+            let frame = RawlerDecoder.decode_bytes(&bytes).unwrap();
+            let SensorLayout::Cfa(pattern) = &frame.layout else {
+                panic!("{layout:?}: a mosaic");
+            };
+            assert_eq!(pattern.staggered, layout != CFALayout::Rectangular);
+            assert_eq!(pattern.mosaic(), want, "{layout:?}");
+            let source = RawSource::new_from_slice(&bytes);
+            assert_eq!(dng_mosaic(&source).unwrap(), Some(want), "{layout:?}");
+            let developed = crate::develop::develop(&frame, &Default::default());
+            match want {
+                // Past the door: it stops only on the fixture's want of
+                // a color matrix.
+                Mosaic::OtherRgb => assert!(
+                    !matches!(developed, Err(Error::Unsupported(_))),
+                    "{developed:?}"
+                ),
+                _ => assert_eq!(
+                    developed.unwrap_err().to_string(),
+                    "unsupported: this build does not develop a 4x2 RGBGBGRG mosaic; \
+                     it demosaics 2x2 Bayer and 6x6 X-Trans",
+                ),
+            }
+        }
     }
 
     /// `raw` written as an uncompressed DNG through rawler's writer,
@@ -3852,6 +3964,133 @@ mod tests {
         dng.load_base_tags(&raw).unwrap();
         dng.close().unwrap();
         file.into_inner()
+    }
+
+    /// A reader that counts what is read through it.
+    struct Counting<R> {
+        inner: R,
+        read: std::rc::Rc<std::cell::Cell<u64>>,
+    }
+
+    impl<R: std::io::Read> std::io::Read for Counting<R> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.inner.read(buf)?;
+            self.read.set(self.read.get() + n as u64);
+            Ok(n)
+        }
+    }
+
+    impl<R: std::io::Seek> std::io::Seek for Counting<R> {
+        fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+            self.inner.seek(to)
+        }
+    }
+
+    /// The shape of `bytes` and what of them its read took.
+    fn shape_and_read(bytes: Vec<u8>) -> (Result<DngShape>, u64) {
+        let read = std::rc::Rc::new(std::cell::Cell::new(0));
+        let file = Counting {
+            inner: std::io::Cursor::new(bytes),
+            read: read.clone(),
+        };
+        (dng_shape_from(file), read.get())
+    }
+
+    /// A mosaic DNG whose raw comes after a transparency mask, a depth
+    /// map, and an enhanced image larger than it, each its own
+    /// `NewSubFileType` and uncompressed as a raw is, with `root` tags
+    /// added to its root.
+    fn dng_behind_masks(root: &[(u16, Vec<u8>)]) -> Vec<u8> {
+        use ::rawler::dng::writer::DngWriter;
+        use ::rawler::dng::{
+            CompressionParams, CropMode, DNG_VERSION_V1_4, DngCompression, DngPhotometricConversion,
+        };
+        let raw = a_mosaic(::rawler::rawimage::BlackLevel::new(&[100u16], 1, 1, 1));
+        let mut file = std::io::Cursor::new(Vec::new());
+        let mut dng = DngWriter::new(&mut file, DNG_VERSION_V1_4).unwrap();
+        for kind in [4, 8, 16] {
+            let mut sub = dng.subframe(kind);
+            sub.rgb_image_u8(
+                &[9; 40 * 30 * 3],
+                40,
+                30,
+                DngCompression::Uncompressed,
+                &CompressionParams::default(),
+            )
+            .unwrap();
+            sub.finalize().unwrap();
+        }
+        let mut main = dng.subframe(0);
+        main.raw_image(
+            &raw,
+            CropMode::None,
+            DngCompression::Uncompressed,
+            DngPhotometricConversion::Original,
+            &CompressionParams::default(),
+        )
+        .unwrap();
+        main.finalize().unwrap();
+        for (tag, value) in root {
+            dng.root_ifd_mut().add_tag_undefined(*tag, value.clone());
+        }
+        dng.load_base_tags(&raw).unwrap();
+        dng.close().unwrap();
+        file.into_inner()
+    }
+
+    /// A DNG's shape is its raw's, `NewSubFileType` 0, never a larger
+    /// mask's or map's before it, and its mosaic is read from the same.
+    #[test]
+    fn a_dngs_shape_is_its_raws_not_a_mask_beside_it() {
+        let bytes = dng_behind_masks(&[]);
+        let (shape, _) = shape_and_read(bytes.clone());
+        assert_eq!(
+            shape.unwrap(),
+            DngShape {
+                width: 12,
+                height: 10,
+                samples: 1
+            }
+        );
+        let mosaic = dng_mosaic(&RawSource::new_from_slice(&bytes)).unwrap();
+        assert!(mosaic.is_some_and(|m| m != Mosaic::Other), "{mosaic:?}");
+    }
+
+    /// A DNG with an embedded original past the shape read's cap is an
+    /// error, read no further than the cap, and not a whole read.
+    #[test]
+    fn a_dng_with_an_embedded_original_stops_at_the_cap() {
+        let original = vec![7u8; (DNG_SHAPE_CAP + (1 << 20)) as usize];
+        let original_raw_file_data = 50828;
+        let bytes = dng_behind_masks(&[(original_raw_file_data, original)]);
+        let (shape, read) = shape_and_read(bytes);
+        assert!(shape.is_err(), "{shape:?}");
+        assert!(read <= DNG_SHAPE_CAP, "{read} bytes read");
+    }
+
+    /// A small file whose every entry's value is the same bytes, the
+    /// whole file, is read once, whatever its entries ask in all.
+    #[test]
+    fn entries_over_the_same_bytes_are_read_once() {
+        let entries = 4000u32;
+        let len = 8 + 2 + 12 * entries + 4;
+        let mut bytes = Vec::with_capacity(len as usize);
+        bytes.extend_from_slice(b"II*\0");
+        bytes.extend_from_slice(&8u32.to_le_bytes());
+        bytes.extend_from_slice(&(entries as u16).to_le_bytes());
+        for i in 0..entries {
+            bytes.extend_from_slice(&(0x1000 + i as u16).to_le_bytes());
+            bytes.extend_from_slice(&7u16.to_le_bytes());
+            bytes.extend_from_slice(&(len - 8).to_le_bytes());
+            bytes.extend_from_slice(&8u32.to_le_bytes());
+        }
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        assert_eq!(bytes.len() as u32, len);
+        // Every entry's value whole, more than the cap in all.
+        assert!(u64::from(entries) * u64::from(len) > DNG_SHAPE_CAP);
+        let (shape, read) = shape_and_read(bytes);
+        assert!(shape.is_err(), "{shape:?}");
+        assert!(read <= u64::from(len), "{read} bytes read of {len}");
     }
 
     /// The size of the preview `want` gets of `bytes`.
@@ -5149,6 +5388,96 @@ mod tests {
         }
     }
 
+    /// With `GREYCARD_TEST_RAWS` a folder of raws: each raw probed from
+    /// its pieces alone ([`probe_pieces_counted`]) against the whole
+    /// file's probe, required to agree, and the bytes and time of each
+    /// read printed by format, with the probe and stance read together
+    /// beside them. Ignored, since it wants the samples.
+    #[test]
+    #[ignore]
+    fn the_pieces_give_the_whole_files_probe_on_the_samples() {
+        let Some(dir) = std::env::var_os("GREYCARD_TEST_RAWS") else {
+            eprintln!("GREYCARD_TEST_RAWS names no folder; nothing measured");
+            return;
+        };
+        let mut raws = Vec::new();
+        let mut folders = vec![std::path::PathBuf::from(dir)];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).unwrap().flatten() {
+                let path = entry.path();
+                if entry.file_name().to_string_lossy().starts_with('.') {
+                    continue;
+                }
+                if path.is_dir() {
+                    folders.push(path);
+                } else if crate::decode::is_raw_path(&path) {
+                    raws.push(path);
+                }
+            }
+        }
+        raws.sort();
+        // Per format: files, bytes long, and for the whole probe, the
+        // pieces' probe, and the probe and stance together, bytes read
+        // and seconds.
+        type Row = (usize, u64, [(u64, f64); 3]);
+        let mut totals: std::collections::BTreeMap<String, Row> = Default::default();
+        for path in &raws {
+            let len = std::fs::metadata(path).unwrap().len();
+            let format = path
+                .extension()
+                .unwrap()
+                .to_string_lossy()
+                .to_ascii_uppercase();
+            let t = std::time::Instant::now();
+            let whole = probe_path(path);
+            let whole_s = t.elapsed().as_secs_f64();
+            let t = std::time::Instant::now();
+            let pieces = probe_pieces_counted(path);
+            let pieces_s = t.elapsed().as_secs_f64();
+            let t = std::time::Instant::now();
+            let together = probe_and_stance_counted(path);
+            let together_s = t.elapsed().as_secs_f64();
+            match (whole, pieces) {
+                (Ok(whole), Ok((probe, read))) => {
+                    assert_eq!(probe, whole, "{}", path.display());
+                    let row = totals.entry(format).or_default();
+                    row.0 += 1;
+                    row.1 += len;
+                    row.2[0].0 += len;
+                    row.2[0].1 += whole_s;
+                    row.2[1].0 += read;
+                    row.2[1].1 += pieces_s;
+                    if let Ok((_, _, r)) = together {
+                        row.2[2].0 += r;
+                    }
+                    row.2[2].1 += together_s;
+                }
+                (Err(_), Err(_)) => {}
+                (whole, pieces) => {
+                    panic!(
+                        "{}: {whole:?} whole, {pieces:?} from its pieces",
+                        path.display()
+                    )
+                }
+            }
+        }
+        for (format, (n, len, [whole, pieces, together])) in &totals {
+            let ms = |s: f64| 1000.0 * s / *n as f64;
+            let kb = |b: u64| b as f64 / 1e3 / *n as f64;
+            println!(
+                "{format}: {n} files, {:.0} KB a file; whole {:.0} KB {:.1} ms, \
+                 pieces {:.0} KB {:.1} ms, with stance {:.0} KB {:.1} ms",
+                kb(*len),
+                kb(whole.0),
+                ms(whole.1),
+                kb(pieces.0),
+                ms(pieces.1),
+                kb(together.0),
+                ms(together.1)
+            );
+        }
+    }
+
     /// With `GREYCARD_TEST_RAWS` a folder of raws: every raw in it and
     /// its subfolders probed from its ends and whole, the two required
     /// to agree, and the bytes each read printed, a file and a format
@@ -5501,7 +5830,7 @@ mod tests {
             };
             // The index's read: the probe and the mosaic as the whole
             // file gives them, and the style as the file read whole.
-            let ((probe, mosaic, style, frame, _), index_read) = index_read_counted(path).unwrap();
+            let ((probe, mosaic, style, frame, ..), index_read) = index_read_counted(path).unwrap();
             let (whole_probe, whole_mosaic) = probe_and_mosaic_source(&whole(), path).unwrap();
             assert_eq!(probe, whole_probe, "{}", path.display());
             assert_eq!(
@@ -5894,7 +6223,8 @@ mod tests {
         assert_eq!(mosaic, MosaicRead::Mosaic(crate::raw::Mosaic::Bayer));
     }
 
-    /// A body the decoder's table lacks is told by its make and model,
+    /// A body the decoder's table lacks (a made-up one, so that no new
+    /// camera file upstream makes it known) is told by its make and model,
     /// which the directories hold: its row comes from them, its mosaic
     /// unknown, and its samples are never read; its preview still comes
     /// from its directories and strip. Its decode fails as unsupported,
@@ -5902,13 +6232,13 @@ mod tests {
     #[test]
     fn an_unknown_hasselblad_is_indexed_without_its_samples() {
         let dir = Scratch::new("3fr-unknown");
-        let bytes = tfr_like_of("Hasselblad X2D II 100C", (80, 60), 1);
+        let bytes = tfr_like_of("Hasselblad X9D 400C", (80, 60), 1);
         let path = dir.0.join("B.3FR");
         std::fs::write(&path, &bytes).unwrap();
         let len = bytes.len() as u64;
         let ((probe, mosaic, ..), read) = index_read_counted(&path).unwrap();
         assert_eq!(probe.make, "Hasselblad");
-        assert!(probe.model.contains("X2D II 100C"), "{}", probe.model);
+        assert!(probe.model.contains("X9D 400C"), "{}", probe.model);
         assert_eq!(probe.lens_model.as_deref(), Some("XCD 75P"));
         assert_eq!(mosaic, MosaicRead::Unknown);
         assert!(read < len / 2, "{read} of {len}");
@@ -5918,7 +6248,7 @@ mod tests {
         let Err(Error::Unsupported(why)) = RawlerDecoder.decode_bytes(&bytes) else {
             panic!("an unknown body decodes");
         };
-        assert_eq!(why, "Hasselblad X2D II 100C: Unknown camera");
+        assert_eq!(why, "Hasselblad X9D 400C: Unknown camera");
     }
 
     /// An error names the camera by its make and model, the make once
@@ -5972,8 +6302,12 @@ pub struct Probe {
     /// [`Shot::exposure_lift`].
     pub exposure_lift: Option<f32>,
     /// The file carries its own render (`RawFrame::own_render`), as its
-    /// IFDs say (`style::own_render_stream`): a phone's DNG.
+    /// IFDs say (`style::dng_start_stream`): a phone's DNG.
     pub own_render: bool,
+    /// A DNG's `BaselineExposure` as its maker's word
+    /// ([`crate::raw::makers_baseline`]), as its IFD 0 says
+    /// (`style::dng_start_stream`); none for any other file.
+    pub makers_baseline: Option<f32>,
 }
 
 impl Probe {
@@ -6037,6 +6371,7 @@ impl Probe {
                 .unwrap_or_default(),
             exposure_lift: None,
             own_render: false,
+            makers_baseline: None,
         }
     }
 
@@ -6044,9 +6379,11 @@ impl Probe {
     /// beside the metadata ([`Probe::exposure_lift`],
     /// [`Probe::own_render`]).
     fn of_source(metadata: &RawMetadata, source: &RawSource) -> Probe {
+        let dng = dng_start_of(source);
         Probe {
             exposure_lift: exposure_lift_of(source),
-            own_render: own_render_of(source),
+            own_render: dng.own_render,
+            makers_baseline: dng.makers_baseline,
             ..Probe::from_metadata(metadata)
         }
     }
@@ -6145,7 +6482,7 @@ fn white_unguarded(path: &Path) -> Result<CameraWhite> {
 fn mosaic_of(image: &RawImage) -> Option<Mosaic> {
     match &image.photometric {
         RawPhotometricInterpretation::Cfa(config) => {
-            cfa_pattern(&config.cfa).ok().map(|p| p.mosaic())
+            config_pattern(config).ok().map(|p| p.mosaic())
         }
         _ => None,
     }
@@ -6217,14 +6554,17 @@ fn probe_and_mosaic_with(path: &Path, ends: Ends) -> Result<(Probe, MosaicRead, 
 /// What the library's index reads of a raw: its probe, its kind of
 /// mosaic, the maker's style ([`CameraStyle::read`]), the style's failure
 /// apart, since the probe beside it stands, the camera's frame
-/// (`decode::camera_frame_path`), none where it will not read, and the
-/// rating the camera wrote ([`super::CameraRating`]).
+/// (`decode::camera_frame_path`), none where it will not read, the
+/// rating the camera wrote ([`super::CameraRating`]), and the frame's
+/// place in a sequence the camera shot (`decode::sequence_path`), its
+/// failure apart, as the style's is.
 pub type IndexRead = (
     Probe,
     MosaicRead,
     Result<Option<super::style::CameraStyle>>,
     Option<crate::raw::CameraFrame>,
     super::CameraRating,
+    Result<Option<super::Sequence>>,
 );
 
 /// [`IndexRead`] from the pieces of the file its metadata is in (see
@@ -6259,8 +6599,16 @@ fn index_read_with(path: &Path, fetch: Pieces) -> Result<(IndexRead, u64)> {
         let (probe, mosaic, read) = probe_and_mosaic_with(path, cr3_ends)?;
         let frame = super::camera_frame_path(path).ok().flatten();
         let style = super::style::CameraStyle::read(path);
+        let sequence = super::sequence_path(path);
         return Ok((
-            (probe, mosaic, style, frame, super::CameraRating::default()),
+            (
+                probe,
+                mosaic,
+                style,
+                frame,
+                super::CameraRating::default(),
+                sequence,
+            ),
             read,
         ));
     };
@@ -6279,6 +6627,12 @@ fn index_read_with(path: &Path, fetch: Pieces) -> Result<(IndexRead, u64)> {
         log::debug!("{}: the camera's frame: {e}", path.display());
         None
     });
+    // The frame's place in a sequence, from Camera Settings in the note
+    // the frame's read has just walked.
+    let sequence = guarded(
+        || half_copy_at(path),
+        || super::sequence::sequence_stream(&mut sparse),
+    );
     // rawler's box parser, which the CR3's walk runs, panics on some
     // damaged heads; that is a file read whole, as an error is.
     let pieces = match guarded(|| None, || Ok(fetch(&mut sparse)?)) {
@@ -6312,7 +6666,7 @@ fn index_read_with(path: &Path, fetch: Pieces) -> Result<(IndexRead, u64)> {
                 // Kept for a probe or a stance of the file after this
                 // read, which need no more of it than this one did.
                 crate::kept::keep_raw(path, &buf);
-                return Ok(((probe, m, style, frame, rating), tried));
+                return Ok(((probe, m, style, frame, rating, sequence), tried));
             }
             // Told by the compression tag, or by a make and model the
             // decoder's table lacks, which the pieces hold: the whole
@@ -6322,7 +6676,10 @@ fn index_read_with(path: &Path, fetch: Pieces) -> Result<(IndexRead, u64)> {
                 // The probe read from them; a stance that wants more
                 // reads the file again.
                 crate::kept::keep_raw(path, &buf);
-                return Ok(((probe, MosaicRead::Unknown, style, frame, rating), tried));
+                return Ok((
+                    (probe, MosaicRead::Unknown, style, frame, rating, sequence),
+                    tried,
+                ));
             }
             Ok((_, Err(e))) => {
                 log::debug!(
@@ -6357,7 +6714,10 @@ fn index_read_with(path: &Path, fetch: Pieces) -> Result<(IndexRead, u64)> {
                 log::warn!("{}: its mosaic: {e}", path.display());
                 MosaicRead::Unknown
             });
-            Ok(((probe, mosaic, style, frame, rating), tried + read))
+            Ok((
+                (probe, mosaic, style, frame, rating, sequence),
+                tried + read,
+            ))
         },
     )
 }
@@ -6402,30 +6762,200 @@ fn is_dng(path: &Path) -> bool {
     super::may_be_dng(path)
 }
 
+/// A DNG's raw IFD: the one rawler's DNG decoder takes, `NewSubFileType`
+/// 0 exactly (none written is 0; a preview is 1, a transparency mask 4,
+/// a depth map 8, an enhanced image 16, a semantic mask 65540) and
+/// compressed as a raw is. Of several such, the largest by width, height,
+/// and samples a pixel: rawler takes the first it finds, in an order
+/// its sub-IFDs' map does not keep, and a file holds one.
+fn dng_raw_ifd(
+    tiff: &::rawler::formats::tiff::reader::GenericTiffReader,
+) -> Result<&::rawler::formats::tiff::IFD> {
+    use ::rawler::formats::tiff::reader::TiffReader;
+    use ::rawler::tags::TiffCommonTag;
+    let first = |ifd: &::rawler::formats::tiff::IFD, tag: TiffCommonTag| {
+        ifd.get_entry(tag)
+            .and_then(|e| e.value.get_u32(0).ok().flatten())
+    };
+    tiff.find_ifds_with_tag(TiffCommonTag::Compression)
+        .into_iter()
+        .filter(|ifd| {
+            let subfile = first(ifd, TiffCommonTag::NewSubFileType).unwrap_or(0);
+            let compression = first(ifd, TiffCommonTag::Compression).unwrap_or(0);
+            // As rawler's DNG decoder takes them; 9 is a GPR's VC-5.
+            subfile == 0 && matches!(compression, 1 | 7 | 8 | 9 | 0x884c | 52546)
+        })
+        .max_by_key(|ifd| {
+            let of = |tag| u64::from(first(ifd, tag).unwrap_or(0));
+            of(TiffCommonTag::ImageWidth)
+                .saturating_mul(of(TiffCommonTag::ImageLength))
+                .saturating_mul(of(TiffCommonTag::SamplesPerPixel).max(1))
+        })
+        .ok_or_else(|| Error::Decode("DNG with no raw image".into()))
+}
+
+/// The most of a file [`dng_shape_from`] reads, and the most its reader
+/// hands rawler's: what a DNG's directories and their small values take,
+/// many times over. rawler's TIFF reader reads every tag's whole value,
+/// an embedded original raw (`OriginalRawFileData`), `DNGPrivateData`,
+/// and opcode lists among them, so a file whose values pass this is
+/// not read on.
+pub const DNG_SHAPE_CAP: u64 = 16 << 20;
+
+/// The block [`Capped`] reads the file in.
+const SHAPE_BLOCK: u64 = 4 << 10;
+
+/// A reader over `inner` that reads each block of it once, keeps it,
+/// and fails every read once it has read [`DNG_SHAPE_CAP`] from the file
+/// or handed that much on, for a TIFF reader that seeks for every entry
+/// and reads every value whole.
+struct Capped<R> {
+    inner: R,
+    len: u64,
+    at: u64,
+    blocks: std::collections::HashMap<u64, Vec<u8>>,
+    fetched: u64,
+    handed: u64,
+    over: bool,
+}
+
+impl<R: std::io::Read + std::io::Seek> Capped<R> {
+    fn new(mut inner: R) -> std::io::Result<Self> {
+        let len = inner.seek(std::io::SeekFrom::End(0))?;
+        Ok(Self {
+            inner,
+            len,
+            at: 0,
+            blocks: std::collections::HashMap::new(),
+            fetched: 0,
+            handed: 0,
+            over: false,
+        })
+    }
+
+    fn block(&mut self, n: u64) -> std::io::Result<&[u8]> {
+        if !self.blocks.contains_key(&n) {
+            let start = n * SHAPE_BLOCK;
+            let size = SHAPE_BLOCK.min(self.len - start);
+            if self.fetched + size > DNG_SHAPE_CAP {
+                self.over = true;
+                return Err(std::io::Error::other("past the shape read's cap"));
+            }
+            let mut bytes = vec![0; size as usize];
+            self.inner.seek(std::io::SeekFrom::Start(start))?;
+            self.inner.read_exact(&mut bytes)?;
+            self.fetched += size;
+            self.blocks.insert(n, bytes);
+        }
+        Ok(&self.blocks[&n])
+    }
+}
+
+impl<R: std::io::Read + std::io::Seek> std::io::Read for Capped<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.over {
+            return Err(std::io::Error::other("past the shape read's cap"));
+        }
+        if self.at >= self.len || buf.is_empty() {
+            return Ok(0);
+        }
+        let (n, within) = (self.at / SHAPE_BLOCK, (self.at % SHAPE_BLOCK) as usize);
+        let block = self.block(n)?;
+        let take = buf.len().min(block.len() - within);
+        buf[..take].copy_from_slice(&block[within..within + take]);
+        self.handed += take as u64;
+        if self.handed > DNG_SHAPE_CAP {
+            self.over = true;
+            return Err(std::io::Error::other("past the shape read's cap"));
+        }
+        self.at += take as u64;
+        Ok(take)
+    }
+}
+
+impl<R> std::io::Seek for Capped<R> {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        let at = match to {
+            std::io::SeekFrom::Start(at) => Some(at),
+            std::io::SeekFrom::End(by) => self.len.checked_add_signed(by),
+            std::io::SeekFrom::Current(by) => self.at.checked_add_signed(by),
+        };
+        self.at = at.ok_or_else(|| std::io::Error::other("a seek before the start"))?;
+        Ok(self.at)
+    }
+}
+
+/// A DNG's raw image as stored, from its raw IFD's tags ([`dng_raw_ifd`])
+/// read from the file itself: its width, height, and samples a pixel,
+/// never a sample read nor a decoder asked to describe the image. For a
+/// caller that must know what a decode will hold before it reads the
+/// file (the background's memory gate). rawler's TIFF reader reads
+/// every tag's value whole, so the read is held to [`DNG_SHAPE_CAP`] of
+/// the file, each block of it read once: a DNG with an embedded
+/// original raw, or values past that, is an error, and its caller's
+/// count by the file's length stands. rawler sizes a value's buffer by
+/// its count, within the file's length, before it reads it; those
+/// pages are zeroed and untouched past the cap.
+pub fn dng_shape_path(path: &Path) -> Result<DngShape> {
+    not_raw(path)?;
+    let read = || dng_shape_from(std::fs::File::open(path)?);
+    std::panic::catch_unwind(read)
+        .unwrap_or_else(|_| Err(Error::Decode("the reader panicked".into())))
+}
+
+/// [`dng_shape_path`] of a DNG's bytes, unguarded against a panic.
+pub fn dng_shape_from(file: impl std::io::Read + std::io::Seek) -> Result<DngShape> {
+    use ::rawler::formats::tiff::reader::GenericTiffReader;
+    use ::rawler::tags::TiffCommonTag;
+    let mut file = Capped::new(file)?;
+    let tiff = GenericTiffReader::new(&mut file, 0, 0, None, &[]);
+    // rawler passes over an entry that will not read, so a read past the
+    // cap is looked for here and not in its error.
+    if file.over {
+        return Err(Error::Decode(format!(
+            "a DNG whose tags pass {} MiB",
+            DNG_SHAPE_CAP >> 20
+        )));
+    }
+    let tiff = tiff.map_err(|e| Error::Decode(e.to_string()))?;
+    let raw = dng_raw_ifd(&tiff)?;
+    let first = |tag: TiffCommonTag| {
+        raw.get_entry(tag)
+            .and_then(|e| e.value.get_u32(0).ok().flatten())
+    };
+    let (Some(width), Some(height)) = (
+        first(TiffCommonTag::ImageWidth),
+        first(TiffCommonTag::ImageLength),
+    ) else {
+        return Err(Error::Decode("DNG raw image with no size".into()));
+    };
+    Ok(DngShape {
+        width,
+        height,
+        samples: first(TiffCommonTag::SamplesPerPixel).unwrap_or(1),
+    })
+}
+
+/// What [`dng_shape_path`] reads of a DNG's raw image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DngShape {
+    pub width: u32,
+    pub height: u32,
+    /// Samples a pixel: one for a mosaic, three for a linear DNG.
+    pub samples: u32,
+}
+
 /// A DNG's kind of mosaic from its raw IFD's tags. rawler's dummy read
 /// of a DNG decodes every sample (its DNG decoder reads the image data
 /// whatever the flag), 20 ms and more a file, where the tags are a
 /// millisecond. The raw IFD is the one rawler takes: compressed as a
 /// raw is and not a reduced copy.
 fn dng_mosaic(source: &RawSource) -> Result<Option<Mosaic>> {
-    use ::rawler::formats::tiff::reader::{GenericTiffReader, TiffReader};
+    use ::rawler::formats::tiff::reader::GenericTiffReader;
     use ::rawler::tags::TiffCommonTag;
     let tiff = GenericTiffReader::new(&mut source.reader(), 0, 0, None, &[])
         .map_err(|e| Error::Decode(e.to_string()))?;
-    let raw = tiff
-        .find_ifds_with_tag(TiffCommonTag::Compression)
-        .into_iter()
-        .find(|ifd| {
-            let reduced = ifd
-                .get_entry(TiffCommonTag::NewSubFileType)
-                .is_some_and(|e| e.force_u32(0) & 1 != 0);
-            let compression = ifd
-                .get_entry(TiffCommonTag::Compression)
-                .map_or(0, |e| e.force_u32(0));
-            // As rawler's DNG decoder takes them; 9 is a GPR's VC-5.
-            !reduced && matches!(compression, 1 | 7 | 8 | 9 | 0x884c | 52546)
-        })
-        .ok_or_else(|| Error::Decode("DNG with no raw image".into()))?;
+    let raw = dng_raw_ifd(&tiff)?;
     let photometric = raw
         .get_entry(TiffCommonTag::PhotometricInt)
         .map_or(0, |e| e.force_u32(0));
@@ -6448,6 +6978,15 @@ fn dng_mosaic(source: &RawSource) -> Result<Option<Mosaic>> {
         return Ok(Some(Mosaic::Other));
     };
     if dims.value.count() != 2 || pattern.value.count() > MAX_CFA * MAX_CFA {
+        return Ok(Some(Mosaic::Other));
+    }
+    // Staggered photosites (`CFALayout` other than 1) are no mosaic a
+    // demosaic of ours reads, whatever the pattern, as the decode's
+    // pattern says ([`config_pattern`]).
+    let layout = values(raw.get_entry(::rawler::tags::DngTag::CFALayout))
+        .and_then(|v| v.first().copied())
+        .unwrap_or(1);
+    if layout != 1 {
         return Ok(Some(Mosaic::Other));
     }
     let planes = raw
@@ -6686,6 +7225,31 @@ fn probe_ends_counted(path: &Path) -> Result<(Probe, u64)> {
     probe_ends_with(path, ends_of)
 }
 
+/// [`probe_path`] from the pieces of the file its metadata is in, as
+/// the index reads them ([`index_read_path`]), and how many bytes it
+/// read: the probe alone, no image described, so a DNG's samples are
+/// never decoded (rawler's DNG decoder reads them whatever the dummy
+/// flag says, and from the pieces they are zeros). A file the pieces do
+/// not suit, an error, or a panic falls to [`probe_ends_counted`], so
+/// the answer is the whole file's.
+pub fn probe_pieces_counted(path: &Path) -> Result<(Probe, u64)> {
+    not_raw(path)?;
+    let mut tried = 0;
+    match read_pieces(path, super::sparse::fetch_metadata) {
+        Ok(Some((buf, read))) => {
+            let source = buf.source().with_path(path);
+            match guarded(|| None, || probe_source(&source)) {
+                Ok(probe) => return Ok((probe, read)),
+                Err(e) => log::debug!("{}: from its pieces: {e}; read on", path.display()),
+            }
+            tried = read;
+        }
+        Ok(None) => {}
+        Err(e) => log::debug!("{}: its pieces: {e}; read on", path.display()),
+    }
+    probe_ends_counted(path).map(|(probe, read)| (probe, tried + read))
+}
+
 /// [`probe_ends_counted`] with the ends of the file to read given.
 fn probe_ends_with(path: &Path, ends: Ends) -> Result<(Probe, u64)> {
     not_raw(path)?;
@@ -6810,6 +7374,27 @@ fn probe_and_stance_with(
     ends: Ends,
     pieces: Pieces,
 ) -> Result<(Probe, RawStance, u64, Option<Head>)> {
+    probe_and_stance_reading(path, ends, pieces, true)
+}
+
+/// [`probe_and_stance_counted`] from the pieces kept, the pieces, and
+/// the ends alone, never the whole file: for a caller that would rather
+/// go without the size than read a share's file twice (the background's
+/// memory gate, before the decode that reads it whole). An error where
+/// the whole file would have been read.
+pub fn stance_without_whole_read(path: &Path) -> Result<RawStance> {
+    probe_and_stance_reading(path, cr3_ends, super::sparse::fetch_metadata, false)
+        .map(|(_, stance, _, _)| stance)
+}
+
+/// [`probe_and_stance_with`], falling to the whole file only when
+/// `whole` allows it.
+fn probe_and_stance_reading(
+    path: &Path,
+    ends: Ends,
+    pieces: Pieces,
+    whole: bool,
+) -> Result<(Probe, RawStance, u64, Option<Head>)> {
     not_raw(path)?;
     // The pieces the index's read brought in, kept for this look at the
     // file ([`crate::kept`]): the metadata and the image's description
@@ -6834,9 +7419,11 @@ fn probe_and_stance_with(
     match read_pieces(path, pieces) {
         Ok(Some((buf, read))) => {
             let head = head_of(&buf);
+            let buf = std::sync::Arc::new(buf);
             let source = buf.source().with_path(path);
             match guarded(|| None, || probe_and_stance_said(&source, path)) {
                 Ok((probe, stance, _)) if stance.1.is_some() => {
+                    keep_for_rating(path, &buf);
                     return Ok((probe, stance, read, Some(head)));
                 }
                 // Told by the compression tag, or by a make and model the
@@ -6846,6 +7433,7 @@ fn probe_and_stance_with(
                 Ok((probe, stance, Some(why)))
                     if why.contains(NIKON_HE) || why.ends_with(UNKNOWN_CAMERA) =>
                 {
+                    keep_for_rating(path, &buf);
                     return Ok((probe, stance, read, Some(head)));
                 }
                 Ok(_) => log::debug!("{}: no size from its pieces; read on", path.display()),
@@ -6871,6 +7459,11 @@ fn probe_and_stance_with(
         Ok(None) => {}
         Err(e) => log::debug!("{}: its ends: {e}; read whole", path.display()),
     }
+    if !whole {
+        return Err(Error::Unsupported(
+            "no size from the file's pieces or ends".into(),
+        ));
+    }
     guarded(
         || half_copy_at(path),
         || {
@@ -6881,6 +7474,15 @@ fn probe_and_stance_with(
                 .map(|(probe, stance)| (probe, stance, tried + whole, Some(head)))
         },
     )
+}
+
+/// The pieces a probe and stance read, kept for a caller that asks the
+/// camera's rating next ([`crate::kept::Kept::for_rating`]) and for no
+/// other: the buffer is the file's length.
+fn keep_for_rating(path: &Path, pieces: &std::sync::Arc<Filled>) {
+    if crate::kept::wants_rating() {
+        crate::kept::keep_raw(path, pieces);
+    }
 }
 
 /// The file at `path` in a buffer of its length, zeros but for the
@@ -6898,6 +7500,19 @@ fn read_pieces(path: &Path, pieces: Pieces) -> std::io::Result<Option<(Filled, u
         Ok(known) => known,
         Err(e) => return Err(std::io::Error::other(e.to_string())),
     };
+    // For a caller that asks the camera's rating next
+    // ([`crate::kept::Kept::for_rating`]), the rating too, its packet a
+    // block or two past the pieces at the most: the pieces kept then
+    // answer for it, as the index's do ([`index_read_with`]), and the
+    // file is not opened again. A read that fails leaves the pieces
+    // without the packet, and the frame without the camera's stars.
+    if known && crate::kept::wants_rating() {
+        sparse.take_failed();
+        super::rating::read(&mut sparse);
+        if let Some(e) = sparse.take_failed() {
+            log::warn!("{}: its rating was not read: {e}", path.display());
+        }
+    }
     Ok(known.then(|| sparse.into_parts()))
 }
 

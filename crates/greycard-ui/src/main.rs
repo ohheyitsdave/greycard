@@ -24,6 +24,8 @@ mod carry;
 mod cells;
 mod chooser;
 mod clipboard;
+#[cfg(test)]
+mod data_for_tests;
 mod edited;
 mod entry;
 mod finder;
@@ -31,6 +33,7 @@ mod gpu_errors;
 mod gpu_lost;
 mod headless;
 mod hues;
+mod jobs;
 mod keys;
 #[cfg(target_os = "macos")]
 mod layer_space;
@@ -53,6 +56,7 @@ mod runners;
 mod scope;
 mod settings;
 mod shared;
+mod sidebars;
 mod sidecars;
 mod software_start;
 #[cfg(test)]
@@ -72,9 +76,9 @@ mod window_fit;
 // The modules with no window in them, in the library beside this
 // binary; named here as they were when they were the binary's own.
 pub(crate) use greycard_ui::{
-    archive, carried, collections, cull, delete, display, edit_in, export_name, export_queue,
-    files, filter, focus_points, gpu_marker, grid, i18n, import, instance, log, move_frames,
-    naming, outline, placeholder, preset_fit, scrolling, selection, sort, strip, tags,
+    archive, carried, collections, cull, delete, display, edit_in, export_menu, export_name,
+    export_queue, files, filter, focus_points, gpu_marker, grid, i18n, import, instance, log,
+    move_frames, naming, outline, placeholder, preset_fit, scrolling, selection, sort, strip, tags,
     tool_results, wheel, zoom,
 };
 
@@ -216,7 +220,8 @@ struct Cli {
     /// was written as its edit asks (or left, as --on-exists skip
     /// asks); 2 when every frame was written
     /// but some without something the edit names that this machine
-    /// has not got (a look, a learned model) or could not run, each
+    /// has not got (a look, a learned model) or could not run, or
+    /// --all --version-name left some of a folder's frames out, each
     /// named on stderr; 1, with the reason, when a frame was not
     /// written or the run could not begin
     #[arg(long)]
@@ -225,7 +230,9 @@ struct Cli {
     /// the user gave it, rather than the file's own edit; a name two
     /// versions share takes the first by position and says so. When
     /// a frame has no version of that name, the run stops before
-    /// writing anything and exits 1 naming it. (--version prints the
+    /// writing anything and exits 1 naming it; with --all, a frame a
+    /// folder brought in is left out instead, and said, and the run
+    /// stops only when none has it. (--version prints the
     /// build's version, so
     /// this flag is --version-name)
     #[arg(long, requires = "export")]
@@ -428,9 +435,13 @@ struct Cli {
     /// rawtherapee-written (the same, written as its Write button
     /// writes it: point it at a scratch folder), sort (the grid's
     /// Sort menu, open; with --grid), keys (the keys sheet, as ?
-    /// opens it), help (the Help menu, open), zoom (the Fit
-    /// button's menu of zooms, open), or wb-presets (the white
-    /// balance's presets, open off Auto)
+    /// opens it), help (the Help menu, open), jobs (the jobs list,
+    /// open over a sample of jobs), export-menu (the top bar's
+    /// Export menu, open), zoom (the Fit
+    /// button's menu of zooms, open), wb-presets (the white
+    /// balance's presets, open off Auto), strip-filter (the strip
+    /// bar's filter popover, open), or strip-marks (the strip bar's
+    /// marks of the selection, up as under the pointer)
     #[arg(long, value_name = "NAME", value_parser = capture::Shown::sheet, conflicts_with = "tool")]
     sheet: Option<capture::Shown>,
     /// Open the frame menu over this row of the strip (from 0), or of
@@ -449,7 +460,7 @@ struct Cli {
     #[arg(long, value_name = "KEYS")]
     keys: Option<String>,
     /// Put this Crop-tab tool in hand once the picture is up, for a
-    /// snapshot: crop, level or guide; or retouch, the Retouch tab
+    /// snapshot: crop, level, or guide; or retouch or effects, that tab
     /// with no tool in hand
     #[arg(long, value_name = "NAME", value_parser = capture::Shown::tool)]
     tool: Option<capture::Shown>,
@@ -510,6 +521,14 @@ struct Cli {
     /// parser takes it.
     #[arg(long = "after-model-loss", hide = true)]
     _after_model_loss: bool,
+    /// Started again on the CPU after the GPU was lost: the window
+    /// offers the GPU again (`gpu_lost::offer_gpu_again`).
+    #[arg(long = "after-device-loss", hide = true)]
+    after_device_loss: bool,
+    /// Started by Attempt to Re-Enable GPU, or again by a loss in such
+    /// a run: the banner offers no other retry (`gpu_lost::GPU_RETRIED`).
+    #[arg(long = "gpu-retried", hide = true)]
+    gpu_retried: bool,
     /// Once the first develop is on screen, move the sharpen's radius
     /// this many times, logging the time from each move to its frame,
     /// then quit with the mean
@@ -530,6 +549,11 @@ struct Cli {
     /// to its frame, then quit with the mean
     #[arg(long, value_name = "N", hide = true)]
     time_texture: Option<u32>,
+    /// Open with the before and after view on (Y), side by side, or
+    /// split: for the timing runs, a slider timed with the view open
+    /// against the same run without it
+    #[arg(long, value_name = "LAYOUT", value_parser = ["side", "split"], hide = true)]
+    before_after: Option<String>,
     /// Once the first develop is on screen, step to the next frame
     /// this many times, a tenth of a second apart, logging the time
     /// from each step to the frame that develops it, then quit with
@@ -556,7 +580,7 @@ struct Cli {
     #[arg(long)]
     cull: bool,
     /// Open the Loupe in Cull with its Developed switch on: each frame
-    /// developed, under the CULLING section, with no edit panel
+    /// developed, beside VIEW and METADATA, with no edit panel
     #[arg(
         long,
         conflicts_with_all = [
@@ -655,8 +679,8 @@ struct Cli {
     #[arg(long, value_name = "DIR")]
     backup: Option<PathBuf>,
     /// The names --import gives, a pattern of {date}, {yyyy}, {mm},
-    /// {dd}, {hours}, {mins}, {secs}, {ms}, {name}, {camera}, {seq}
-    /// and {folder} with any text
+    /// {dd}, {hours}, {mins}, {secs}, {ms}, {name}, {num}, {camera},
+    /// {seq}, {total}, {date-seq}, and {folder} with any text
     /// between; {name} without it
     #[arg(long, value_name = "PATTERN")]
     name: Option<String>,
@@ -863,6 +887,8 @@ impl State {
                 lenses_wanted: false,
                 lenses_retry: slint::Timer::default(),
                 models: Default::default(),
+                film: Default::default(),
+                local_previews: Default::default(),
                 preset_checks: carry::Checks::new(Vec::new(), |_| false).for_presets(),
                 preset_rows: carry::Shown::default(),
                 sync_checks: carry::Checks::new(Vec::new(), |_| false),
@@ -901,6 +927,7 @@ impl State {
                 sync: sync::Sync::default(),
                 saves: Default::default(),
                 unsaved: Default::default(),
+                jobs: Default::default(),
             },
             culling: owners::Culling {
                 cull: None,
@@ -931,6 +958,18 @@ impl State {
                 drawn: None,
                 owed: None,
                 laid: None,
+                // The scopes come back as the previews do.
+                scope: {
+                    let app_weak = app.as_weak();
+                    cull::scope::Binner::new(move |key, bins, asked| {
+                        let app_weak = app_weak.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(app) = app_weak.upgrade() {
+                                crate::panel::cull::scope_landed(&app, key, bins, asked);
+                            }
+                        });
+                    })
+                },
             },
             views: owners::Views {
                 companions: HashMap::new(),
@@ -950,19 +989,22 @@ impl State {
                 shown: (0..count).collect(),
                 pictured: [(0, 0); 2],
                 filter: filter::Filter::default(),
+                filter_columns: panel::filter_columns::FIRST.to_vec(),
+                date_open: Default::default(),
+                filter_saved: Default::default(),
                 index: None,
                 index_reader: None,
                 index_ids: vec![None; count],
                 index_passed: vec![true; count],
                 index_generation: 0,
+                index_of: String::new(),
                 index_progress: None,
                 index_path: None,
                 index_error: None,
                 index_failed: None,
                 index_tries: 0,
                 index_pass_ready: false,
-                facets_last: RefCell::new(Vec::new()),
-                ranges_last: RefCell::new(None),
+                narrowed: RefCell::default(),
                 library: roots::Library::default(),
                 collections: collections::Store::default(),
                 collections_held: Default::default(),
@@ -1018,6 +1060,9 @@ impl State {
                 white_cache: None,
                 shown_white: None,
                 debounce: slint::Timer::default(),
+                live: None,
+                send_now: false,
+                held_reduced: Default::default(),
                 save_timer: slint::Timer::default(),
                 image_size: (1, 1),
                 opened_sizes: Vec::new(),
@@ -1028,7 +1073,14 @@ impl State {
                 settle_for: None,
                 laid: None,
                 zoom_back: None,
+                zoom_glide: None,
                 stood_view: None,
+                arriving: None,
+                places: HashMap::new(),
+                placed: None,
+                centered_in: (0, 0),
+                scrolled: None,
+                carried_stand_in: None,
                 zoom_free: false,
                 renderer: None,
                 gpu: None,
@@ -1050,6 +1102,7 @@ impl State {
                 turn_pressed: None,
                 crop_drag: None,
                 crop_draw: None,
+                crop_turn: None,
                 crop_start: Default::default(),
                 crop_last: "Free".into(),
                 crop_start_due: false,
@@ -1093,6 +1146,9 @@ impl State {
                 learned: HashMap::new(),
                 depth: None,
                 depth_in_store: false,
+                lens_depth: None,
+                lens_depth_pending: false,
+                focus_shown: None,
                 asked: HashMap::new(),
                 masks_failed: HashMap::new(),
                 mask_tries: HashMap::new(),
@@ -1140,6 +1196,7 @@ impl State {
                 hint: None,
                 peek: None,
                 original: Default::default(),
+                beside: Default::default(),
                 held: None,
                 held_masks: Default::default(),
                 status_kept: None,
@@ -1183,10 +1240,13 @@ fn on_exists_named(name: &str) -> Result<export::OnExists, String> {
 pub(crate) fn install_callbacks(app: &App, state: Rc<Shared>, worker: Rc<Worker>) {
     entry::install(app);
     keys::install(app);
+    sidebars::show(app);
     keys::install_sheet(app, &state);
     window_fit::full_screen::install(app);
     window_fit::install_quit(app);
     panel::cull::install(app, &state, &worker);
+    panel::filter_columns::install(app, &state);
+    panel::filter_presets::install(app, &state);
     panel::delete::install(app, &state, &worker);
     panel::look_remove::install(app, &state);
     panel::look_rename::install(app, &state);
@@ -1205,6 +1265,7 @@ pub(crate) fn install_callbacks(app: &App, state: Rc<Shared>, worker: Rc<Worker>
     panel::viewport::install(app, &state, &worker);
     panel::deliver::install(app, &state, &worker);
     panel::export_profiles::install(app, &state);
+    panel::export_menu::install(app, &state, &worker);
     panel::export_queue::install(app, &state, &worker);
     panel::queue_view::install(app, &state, &worker);
     panel::edit::install(app, &state, &worker);
@@ -1218,9 +1279,12 @@ pub(crate) fn install_callbacks(app: &App, state: Rc<Shared>, worker: Rc<Worker>
     panel::section_reset::install(app, &state, &worker);
     panel::retouch::install(app, &state, &worker);
     panel::original::install(app, &state, &worker);
+    panel::beside::install(app, &state);
     panel::prefs::install(app, &state, &worker);
     panel::sync::install(app, &state, &worker);
     panel::menu::install(app, &state, &worker);
+    panel::strip_bar::install(app, &state, &worker);
+    panel::pop_menu::install(app);
     picture_tip::install(app, &state);
     panel::edit_in::install(app, &state, &worker);
     panel::versions::install(app, &state, &worker);
@@ -1238,6 +1302,7 @@ pub(crate) fn install_callbacks(app: &App, state: Rc<Shared>, worker: Rc<Worker>
     lightbox::install(app, &state, &worker);
     app.on_tab_panes(panes::tab);
     tree::install(app, &state, &worker);
+    panel::local_previews::install(app, &state, &worker);
     report::install(app, &state);
     update::install(app, &state);
 

@@ -7,8 +7,8 @@
 // profile and the soft proof's, the same choices the panel's MONITOR
 // and SOFT PROOF sections make, bound to the window's own properties
 // so a change in either place shows in both, with whether opening a
-// panel section folds the rest and whether the panels' arrows
-// wait for the pointer beside the canvas. Library: the folder a launch opens
+// panel section folds the rest, and whether a frame chosen keeps the zoom of
+// the frame left, beside the canvas. Library: the folder a launch opens
 // and the view it opens in; the grid's filter bar and cell size;
 // where the sidecars go and whether an XMP goes beside them, and with
 // frames open the move that puts their sidecars where the setting
@@ -29,9 +29,7 @@
 // greycard keeps its files.
 import { Theme } from "../theme.slint";
 import { BindRow, CacheLine, ModelLine } from "../structs.slint";
-import { Toggle, PanelButton, Segmented, ScrollPane, Meter } from "../controls.slint";
-import { LineEdit } from "std-widgets.slint";
-import { ComboBox } from "../kit/combo.slint";
+import { Toggle, PanelButton, Segmented, ScrollPane, Meter, Heading, Rule, IconChoice, TextField } from "../controls.slint";
 
 // The Language row's first choice, in the window's language: the Rust
 // side reads it to build the row's list, which also holds each
@@ -79,29 +77,6 @@ component BindChip inherits Rectangle {
     }
 }
 
-// A section's heading within a category.
-component Heading inherits VerticalLayout {
-    in property <string> text <=> words.text;
-    padding-bottom: 2px;
-    // Under Studio the style `headline` in the text's colour, as a
-    // card's title, and in sentence case (its sites say so); at the
-    // inspector's section names' size since D22.
-    words := Text {
-        font-size: Theme.mac ? Theme.section-title : Theme.font-md;
-        font-weight: Theme.mac ? Theme.weight-semibold : Theme.weight-medium;
-        color: Theme.mac ? Theme.text : Theme.text-secondary;
-    }
-}
-
-// The break before a heading within a category: room, a rule, room.
-component Rule inherits VerticalLayout {
-    // Under Studio more room before the rule than after it (D22): it
-    // closes the group above.
-    padding-top: Theme.mac ? Theme.space-4 : Theme.space-2;
-    padding-bottom: Theme.mac ? Theme.space-1 : 0px;
-    Rectangle { height: 1px; background: Theme.border; }
-}
-
 export component SettingsSheet inherits Rectangle {
     in-out property <bool> settings-open;
     /// The interface's scale, percent of the system's: as typed, taken
@@ -122,6 +97,13 @@ export component SettingsSheet inherits Rectangle {
     /// "Wide" (`ScrollBars`).
     in-out property <string> scroll-bars;
     callback scroll-bars-changed();
+    /// Where a double-click in Library opens a photo: "Loupe" or
+    /// "Develop".
+    in-out property <string> double-click;
+    callback double-click-changed();
+    /// Which view Library comes back to: "Last view" or "Grid".
+    in-out property <string> library-return;
+    callback library-return-changed();
     in-out property <string> scroll-bar-size;
     callback scroll-bar-size-changed();
     /// The Language row: "System" and each language a catalog holds,
@@ -133,33 +115,42 @@ export component SettingsSheet inherits Rectangle {
     property <length> interface-label-w: 96px;
     // The room between a category's rows, and the height its segmented
     // rows, fields, and boxes share.
-    // Under Studio a Mac form's: 16 px between rows, 12 under a
-    // heading (D22), where the sheet read cramped.
-    property <length> row-gap: Theme.mac ? Theme.space-4 : Theme.space-3;
+    property <length> row-gap: Theme.space-3;
     // The room between a heading and its rows, and a category's
     // spacing: a `Rule` adds its own above the next heading.
-    property <length> section-gap: Theme.mac ? Theme.space-3 : Theme.space-2;
-    // The Library's filter bar, cell size, and wheel rows: one label
-    // width, the longest of the three, so their controls line up.
-    property <length> grid-label-w: max(root.label-w, filter-bar-toggle.label-preferred, wheel-resizes-toggle.label-preferred);
+    property <length> section-gap: Theme.space-2;
+    // The Library's filter bar, cell size, wheel, double-click and
+    // return rows: one label width, the longest, so their controls line
+    // up.
+    property <length> grid-label-w: max(root.label-w, filter-bar-toggle.label-preferred, wheel-resizes-toggle.label-preferred,
+        double-click-measure.preferred-width, library-return-measure.preferred-width);
+    // Settings: where a double-click on a photo in Library opens it
+    property <string> double-click-label: @tr("Double-click opens");
+    // Settings: the view Library comes back to from another module
+    property <string> library-return-label: @tr("Back to Library");
+    double-click-measure := Text {
+        accessible-role: none;
+        visible: false;
+        width: 0;
+        text: root.double-click-label;
+        font-size: Theme.font-sm;
+    }
+    library-return-measure := Text {
+        accessible-role: none;
+        visible: false;
+        width: 0;
+        text: root.library-return-label;
+        font-size: Theme.font-sm;
+    }
     // The label column of a row with a control beside it, and a number
     // field's width.
     property <length> label-w: 68px;
-    // The Library's start, sidecar and RAW+JPEG rows: under Studio one
-    // column as wide as the longest label, so their segments line up
-    // and the RAW+JPEG one is not left the width its label spares.
-    property <length> library-label-w: Theme.mac ? max(root.label-w, jpeg-words.preferred-width) : root.label-w;
     property <length> field-w: 96px;
-    property <length> control-h: 30px;
-    property <length> segmented-h: 32px;
     // How far a section's rows stand in from its heading.
     property <length> indent: Theme.space-4;
     /// Opening one of the panel's sections folds the others.
     in-out property <bool> one-section;
     callback one-section-changed();
-    /// The panels' arrows show only under the pointer.
-    in-out property <bool> quiet-arrows;
-    callback quiet-arrows-changed();
     // Whether any view's sections are out of their first order, and the
     // button that puts them all back.
     in property <bool> section-order-moved;
@@ -171,10 +162,7 @@ export component SettingsSheet inherits Rectangle {
     in-out property <string> start-choice;
     in property <string> start-folder;
     callback start-picked(string);
-    /// The view a launch opens on: "Loupe" or "Library".
-    in-out property <string> start-view;
-    callback start-view-changed();
-    /// Whether the filter bar is shown, over the grid and in culling.
+    /// Whether the filter bar is shown in Library's toolbar.
     in-out property <bool> filter-bar;
     callback filter-bar-changed();
     /// The grid's cell in logical pixels as typed; taken on Enter or
@@ -183,6 +171,9 @@ export component SettingsSheet inherits Rectangle {
     callback grid-cell-typed-changed();
     in-out property <bool> wheel-resizes;
     callback wheel-resizes-changed();
+    /// Culling's Move on: the next frame after a rating, flag or label.
+    in-out property <bool> move-on;
+    callback move-on-changed();
     /// "Beside the raw" or "Hidden folder", as the row spells it.
     in-out property <string> sidecar-placement;
     in-out property <bool> xmp-sidecars;
@@ -223,6 +214,9 @@ export component SettingsSheet inherits Rectangle {
     /// Picture pixels past 100% drawn as blocks, at whole zooms only.
     in-out property <bool> actual-pixels;
     callback actual-pixels-changed();
+    /// A frame chosen keeps the zoom of the frame left.
+    in-out property <bool> keep-zoom;
+    callback keep-zoom-changed();
     /// The monitor's profile: as the panel's MONITOR section has it.
     in-out property <string> display-profile;
     in-out property <string> display-monitor;
@@ -313,6 +307,12 @@ export component SettingsSheet inherits Rectangle {
     in property <bool> models-fetch-enabled;
     in property <string> models-note;
     callback models-fetch-all();
+    /// The film data: its line as a model's (none with an empty name),
+    /// and its Download's words and whether it can be pressed.
+    in property <ModelLine> film-data-line;
+    in property <string> film-data-fetch-label;
+    in property <bool> film-data-fetch-enabled;
+    callback film-data-fetch();
     /// Where the models are kept: the folder's line (or that it cannot
     /// be found), whether it is one chosen, whether it can be changed
     /// now, and the offer to move the models to the one just picked,
@@ -508,7 +508,7 @@ export component SettingsSheet inherits Rectangle {
                         Text {
                             text: @tr("Settings");
                             font-size: Theme.font-lg;
-                            font-weight: Theme.title-weight;
+                            font-weight: Theme.weight-medium;
                             color: Theme.text;
                         }
                         Rectangle { height: Theme.space-1; }
@@ -534,22 +534,19 @@ export component SettingsSheet inherits Rectangle {
                                 }
                                 return reject;
                             }
-                            // Under Studio a sidebar's list: no box round it, its
-                            // rows the sidebar's, the chosen one in the accent.
                             Rectangle {
                                 border-radius: Theme.radius-md;
-                                background: Theme.mac ? transparent : Theme.base;
-                                border-width: Theme.mac ? 0px : 1px;
+                                background: Theme.base;
+                                border-width: 1px;
                                 border-color: names.has-focus ? Theme.focus-ring : Theme.border;
                                 VerticalLayout {
-                                    padding: Theme.mac ? 0px : 2px;
+                                    padding: 2px;
                                     spacing: 2px;
                                     for name[i] in root.categories: category-tab := Rectangle {
                                         property <bool> on: name == root.category;
-                                        height: Theme.mac ? Theme.list-row : Theme.control-height;
-                                        border-radius: Theme.mac ? Theme.list-radius : Theme.radius-sm;
-                                        background: self.on ? (Theme.mac ? Theme.row-on : Theme.raised)
-                                            : (pick.has-hover ? (Theme.mac ? Theme.control-hover : Theme.hover) : transparent);
+                                        height: Theme.control-height;
+                                        border-radius: Theme.radius-sm;
+                                        background: self.on ? Theme.raised : (pick.has-hover ? Theme.hover : transparent);
                                         animate background { duration: Theme.quick; }
                                         accessible-role: tab;
                                         accessible-label: root.category-words[i];
@@ -560,13 +557,12 @@ export component SettingsSheet inherits Rectangle {
                                         Text {
                                             // Said by its tab, which it names.
                                             accessible-role: none;
-                                            x: Theme.mac ? Theme.space-2 : Theme.space-3;
-                                            width: parent.width - 2 * self.x;
+                                            x: Theme.space-3;
+                                            width: parent.width - 2 * Theme.space-3;
                                             text: root.category-words[i];
-                                            color: parent.on ? (Theme.mac ? Theme.on-row : Theme.text)
-                                                : (Theme.mac ? Theme.list-fg : Theme.text-secondary);
-                                            font-size: Theme.mac ? Theme.list-text : Theme.font-sm;
-                                            font-weight: parent.on && !Theme.mac ? Theme.weight-medium : Theme.weight-regular;
+                                            color: parent.on ? Theme.text : Theme.text-secondary;
+                                            font-size: Theme.font-sm;
+                                            font-weight: parent.on ? Theme.weight-medium : Theme.weight-regular;
                                             vertical-alignment: center;
                                         }
                                         pick := TouchArea {
@@ -602,7 +598,7 @@ export component SettingsSheet inherits Rectangle {
                             padding-right: Theme.space-5 + Theme.scrollbar-band;
                             padding-bottom: Theme.space-2;
                             spacing: root.section-gap;
-                            interface-heading := Heading { text: Theme.mac ? @tr("Appearance") : @tr("APPEARANCE"); }
+                            interface-heading := Heading { text: @tr("APPEARANCE"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -610,16 +606,16 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        scale-words := Text { accessible-role: none; text: @tr("Scale"); width: root.interface-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                        LineEdit {
-                                            height: root.control-h;
-                                            accessible-label: scale-words.text;
+                                        scale-words := Text { accessible-role: none; text: @tr("Scale"); width: root.interface-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                        TextField {
+                                            height: Theme.input-height;
+                                            name: scale-words.text;
                                             width: root.field-w;
                                             text <=> root.ui-scale;
                                             input-type: number;
                                             accepted => { root.ui-scale-changed(); }
                                         }
-                                        Text { text: "%"; color: Theme.text-secondary; font-size: Theme.body-or-sm; vertical-alignment: center; horizontal-stretch: 1; }
+                                        Text { text: "%"; color: Theme.text-secondary; font-size: Theme.font-sm; vertical-alignment: center; horizontal-stretch: 1; }
                                     }
                                     Text {
                                         text: @tr("Type and controls, on top of the system's own scaling.");
@@ -642,26 +638,14 @@ export component SettingsSheet inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    theme-words := Text { accessible-role: none; text: @tr("Theme"); width: root.interface-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                    // Under Studio a pop-up: six themes in one
-                                    // row of segments crowd each other (D22).
-                                    if Theme.mac: theme-menu := ComboBox {
-                                        width: root.interface-label-w * 2;
-                                        height: Theme.control-height;
-                                        label: theme-words.text;
-                                        property <[string]> keys: ["Charcoal", "Grey", "Light", "Lambda", "Studio", "Studio Light"];
-                                        model: [@tr("Charcoal"), @tr("Grey"), @tr("theme" => "Light"), "Lambda", "Studio", "Studio Light"];
-                                        current-index: root.theme == "Charcoal" ? 0 : root.theme == "Grey" ? 1 : root.theme == "Light" ? 2
-                                            : root.theme == "Lambda" ? 3 : root.theme == "Studio" ? 4 : 5;
-                                        selected(v) => {
-                                            root.theme = self.keys[self.current-index];
-                                            root.theme-changed();
-                                        }
-                                    }
-                                    if Theme.mac: Rectangle { horizontal-stretch: 1; }
-                                    if !Theme.mac: theme-row := Segmented {
-                                        dense: true;
-                                        height: root.segmented-h;
+                                    theme-words := Text { accessible-role: none; text: @tr("Theme"); width: root.interface-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                    // Six themes: three a row, as the export's color
+                                    // spaces are; under Studio one row, a pop-up
+                                    // where they crowd each other (`Segmented.pops`).
+                                    theme-row := Segmented {
+                                        per-row: Theme.mac ? 0 : 3;
+                                        // Over two rows, each as tall as the sheet's others.
+                                        option-height: Theme.mac ? Theme.input-height : Theme.input-height - 6px;
                                         name: theme-words.text;
                                         options: ["Charcoal", "Grey", "Light", "Lambda", "Studio", "Studio Light"];
                                         labels: [@tr("Charcoal"), @tr("Grey"), @tr("theme" => "Light"), "Lambda", "Studio", "Studio Light"];
@@ -671,9 +655,9 @@ export component SettingsSheet inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    scroll-bars-words := Text { accessible-role: none; text: @tr("Scroll bars"); width: root.interface-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    scroll-bars-words := Text { accessible-role: none; text: @tr("Scroll bars"); width: root.interface-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     scroll-bars-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: scroll-bars-words.text;
                                         options: ["Fade", "Stay"];
                                         // Scroll bars: fade when idle, or stay
@@ -684,9 +668,9 @@ export component SettingsSheet inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    scroll-bar-size-words := Text { accessible-role: none; text: @tr("Scroll bar size"); width: root.interface-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    scroll-bar-size-words := Text { accessible-role: none; text: @tr("Scroll bar size"); width: root.interface-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     scroll-bar-size-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: scroll-bar-size-words.text;
                                         options: ["Thin", "Medium", "Wide"];
                                         // Scroll bar size
@@ -697,7 +681,7 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Language") : @tr("Language").to-uppercase(); }
+                            Heading { text: @tr("Language").to-uppercase(); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -705,14 +689,14 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        language-words := Text { accessible-role: none; text: @tr("Language"); width: root.interface-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                        language-box := ComboBox {
-                                            height: root.control-h;
+                                        language-words := Text { accessible-role: none; text: @tr("Language"); width: root.interface-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                        language-box := IconChoice {
                                             width: 160px;
-                                            label: language-words.text;
-                                            model: root.languages;
+                                            name: language-words.text;
+                                            by-index: true;
+                                            options: root.languages;
                                             current-index <=> root.language-index;
-                                            selected => { root.language-changed(); }
+                                            selected-index(i) => { root.language-changed(); }
                                         }
                                         Rectangle { horizontal-stretch: 1; }
                                     }
@@ -725,15 +709,15 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Workspace") : @tr("WORKSPACE"); }
+                            Heading { text: @tr("WORKSPACE"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    canvas-words := Text { accessible-role: none; text: @tr("Canvas"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    canvas-words := Text { accessible-role: none; text: @tr("Canvas"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     canvas-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: canvas-words.text;
                                         options: root.canvas-names;
                                         current: root.canvas-names[root.canvas-choice];
@@ -749,25 +733,22 @@ export component SettingsSheet inherits Rectangle {
                                     }
                                 }
                                 actual-pixels-toggle := Toggle {
-                                    as-switch: true;
                                     label: @tr("Show actual pixels at 200% and above");
                                     checked <=> root.actual-pixels;
                                     toggled => { root.actual-pixels-changed(); }
                                 }
                                 Toggle {
-                                    as-switch: true;
+                                    // Workspace: a frame chosen in Develop or
+                                    // Cull opens at the zoom of the frame left
+                                    label: @tr("Keep the zoom between frames");
+                                    checked <=> root.keep-zoom;
+                                    toggled => { root.keep-zoom-changed(); }
+                                }
+                                Toggle {
                                     // Interface: the develop panel's sections
                                     label: @tr("One section open at a time");
                                     checked <=> root.one-section;
                                     toggled => { root.one-section-changed(); }
-                                }
-                                Toggle {
-                                    as-switch: true;
-                                    // Interface: the panels' edge arrows
-                                    // show only under the pointer
-                                    label: @tr("Hide panel arrows until hovered");
-                                    checked <=> root.quiet-arrows;
-                                    toggled => { root.quiet-arrows-changed(); }
                                 }
                                 HorizontalLayout {
                                     reset-order-button := PanelButton {
@@ -781,16 +762,16 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Color management") : @tr("COLOR MANAGEMENT"); }
+                            Heading { text: @tr("COLOR MANAGEMENT"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // Editing: the monitor profile row
-                                    monitor-words := Text { accessible-role: none; text: @tr("Monitor"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    monitor-words := Text { accessible-role: none; text: @tr("Monitor"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     monitor-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: monitor-words.text;
                                         options: ["System", "sRGB", "Adobe RGB", "Display P3", "File"];
                                         labels: [@tr("System"), "sRGB", "Adobe RGB", "Display P3", @tr("File")];
@@ -801,7 +782,7 @@ export component SettingsSheet inherits Rectangle {
                                 if root.display-profile == "System" && root.monitors.length > 1: HorizontalLayout {
                                     padding-left: root.label-w + Theme.space-2;
                                     Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         // Which of several monitors: under the Monitor row,
                                         // named by its label, told apart by its value.
                                         name: monitor-words.text;
@@ -829,9 +810,9 @@ export component SettingsSheet inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // Editing: the soft proof row
-                                    soft-proof-words := Text { accessible-role: none; text: @tr("Soft proof"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    soft-proof-words := Text { accessible-role: none; text: @tr("Soft proof"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     proof-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: soft-proof-words.text;
                                         options: ["sRGB", "Display P3", "Rec.2020", "Adobe RGB", "File"];
                                         labels: ["sRGB", "Display P3", "Rec.2020", "Adobe RGB", @tr("File")];
@@ -858,7 +839,7 @@ export component SettingsSheet inherits Rectangle {
                                 HorizontalLayout {
                                     padding-left: root.label-w + Theme.space-2;
                                     intent-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         // Spoken by a screen reader: the soft proof's rendering intent,
                                         // Perceptual or Relative
                                         name: @tr("Intent");
@@ -880,7 +861,7 @@ export component SettingsSheet inherits Rectangle {
                             padding-right: Theme.space-5 + Theme.scrollbar-band;
                             padding-bottom: Theme.space-2;
                             spacing: root.section-gap;
-                            Heading { text: Theme.mac ? @tr("Startup") : @tr("STARTUP"); }
+                            Heading { text: @tr("STARTUP"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -888,9 +869,9 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        start-in-words := Text { accessible-role: none; text: @tr("Start in"); width: root.library-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                        start-in-words := Text { accessible-role: none; text: @tr("Start in"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                         start-in-row := Segmented {
-                                            height: root.segmented-h;
+                                            height: Theme.input-height;
                                             name: start-in-words.text;
                                             options: ["Last folder", "Chosen folder"];
                                             labels: [@tr("Last folder"), @tr("Chosen folder")];
@@ -906,27 +887,13 @@ export component SettingsSheet inherits Rectangle {
                                         wrap: word-wrap;
                                     }
                                 }
-                                HorizontalLayout {
-                                    spacing: Theme.space-2;
-                                    // Library: the view a launch opens on, Loupe or Library
-                                    start-view-words := Text { accessible-role: none; text: @tr("Start view"); width: root.library-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                    start-view-row := Segmented {
-                                        height: root.segmented-h;
-                                        name: start-view-words.text;
-                                        options: ["Loupe", "Library"];
-                                        labels: [@tr("Loupe"), @tr("Library")];
-                                        current <=> root.start-view;
-                                        selected => { root.start-view-changed(); }
-                                    }
-                                }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Grid") : @tr("GRID"); }
+                            Heading { text: @tr("GRID"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 filter-bar-toggle := Toggle {
-                                    as-switch: true;
                                     label: @tr("Show the filter bar");
                                     column: root.grid-label-w + Theme.space-2;
                                     checked <=> root.filter-bar;
@@ -934,27 +901,66 @@ export component SettingsSheet inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    cell-size-words := Text { accessible-role: none; text: @tr("Cell size"); width: root.grid-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                    LineEdit {
-                                        height: root.control-h;
-                                        accessible-label: cell-size-words.text;
+                                    cell-size-words := Text { accessible-role: none; text: @tr("Cell size"); width: root.grid-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                    TextField {
+                                        height: Theme.input-height;
+                                        name: cell-size-words.text;
                                         width: root.field-w;
                                         text <=> root.grid-cell-typed;
                                         input-type: number;
                                         accepted => { root.grid-cell-typed-changed(); }
                                     }
-                                    Text { text: "px"; color: Theme.text-secondary; font-size: Theme.body-or-sm; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: "px"; color: Theme.text-secondary; font-size: Theme.font-sm; vertical-alignment: center; horizontal-stretch: 1; }
                                 }
                                 wheel-resizes-toggle := Toggle {
-                                    as-switch: true;
                                     label: @tr("Resize with the wheel");
                                     column: root.grid-label-w + Theme.space-2;
                                     checked <=> root.wheel-resizes;
                                     toggled => { root.wheel-resizes-changed(); }
                                 }
+                                HorizontalLayout {
+                                    spacing: Theme.space-2;
+                                    double-click-words := Text { accessible-role: none; text: root.double-click-label; width: root.grid-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                    double-click-row := Segmented {
+                                        height: Theme.input-height;
+                                        name: double-click-words.text;
+                                        options: ["Loupe", "Develop"];
+                                        // Settings: where a double-click opens a photo
+                                        labels: [@tr("Loupe"), @tr("Develop")];
+                                        tips: [@tr("Alt (Option on a Mac) and a double-click open it in Develop"), @tr("Alt (Option on a Mac) and a double-click open it in the Loupe")];
+                                        current <=> root.double-click;
+                                        selected => { root.double-click-changed(); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: Theme.space-2;
+                                    library-return-words := Text { accessible-role: none; text: root.library-return-label; width: root.grid-label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                    library-return-row := Segmented {
+                                        height: Theme.input-height;
+                                        name: library-return-words.text;
+                                        options: ["Last view", "Grid"];
+                                        // Settings: the view Library comes back to
+                                        labels: [@tr("Last view"), @tr("Grid")];
+                                        current <=> root.library-return;
+                                        selected => { root.library-return-changed(); }
+                                    }
+                                }
                             }
                             Rule { }
-                            sidecars-heading := Heading { text: Theme.mac ? @tr("Sidecars") : @tr("SIDECARS"); }
+                            Heading { text: @tr("CULLING"); }
+                            VerticalLayout {
+                                padding-left: root.indent;
+                                spacing: root.row-gap;
+                                // One press instead of two: the key and
+                                // then the arrow. Off until asked for.
+                                move-on-toggle := Toggle {
+                                    label: @tr("Move on after a rating, flag, or label");
+                                    checked <=> root.move-on;
+                                    toggled => { root.move-on-changed(); }
+                                }
+                            }
+                            Rule { }
+                            sidecars-heading := Heading { text: @tr("SIDECARS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -962,9 +968,9 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        edits-go-words := Text { accessible-role: none; text: @tr("Edits go"); width: root.library-label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                        edits-go-words := Text { accessible-role: none; text: @tr("Edits go"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                         Segmented {
-                                            height: root.segmented-h;
+                                            height: Theme.input-height;
                                             name: edits-go-words.text;
                                             options: ["Beside the raw", "Hidden folder"];
                                             labels: [@tr("Beside the raw"), @tr("Hidden folder")];
@@ -1035,13 +1041,12 @@ export component SettingsSheet inherits Rectangle {
                                 VerticalLayout {
                                     spacing: Theme.space-1;
                                     Toggle {
-                                        as-switch: true;
                                         label: @tr("Write XMP sidecars");
                                         checked <=> root.xmp-sidecars;
                                         toggled => { root.xmp-changed(); }
                                     }
                                     Text {
-                                        text: @tr("Rating, label and keywords, for Lightroom and darktable.");
+                                        text: @tr("Rating, label, and keywords, for Lightroom and darktable.");
                                         font-size: Theme.font-xs;
                                         color: Theme.text-muted;
                                         wrap: word-wrap;
@@ -1056,15 +1061,15 @@ export component SettingsSheet inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // Raw+JPEG: what the camera's JPEG beside a raw is
-                                    jpeg-words := Text { accessible-role: none; text: @tr("JPEG beside a raw"); min-width: Theme.mac ? root.library-label-w : self.preferred-width; max-width: Theme.mac ? root.library-label-w : 100000px; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    jpeg-words := Text { accessible-role: none; text: @tr("JPEG beside a raw"); color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     jpeg-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: jpeg-words.text;
                                         options: ["together", "apart"];
                                         labels: [@tr("One frame"), @tr("Separate frames")];
                                         tips: [
-                                            @tr("IMG_0001.JPG goes with IMG_0001.CR3: one frame, marked +JPEG."),
-                                            @tr("IMG_0001.JPG is a frame of its own, with its own rating."),
+                                            @tr("IMG_0001.JPG goes with IMG_0001.CR3: one frame, marked +JPEG"),
+                                            @tr("IMG_0001.JPG is a frame of its own, with its own rating"),
                                         ];
                                         // The host keeps the choice as a switch.
                                         picks: false;
@@ -1077,7 +1082,7 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Thumbnails") : @tr("THUMBNAILS"); }
+                            Heading { text: @tr("THUMBNAILS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -1085,8 +1090,8 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        Text { text: line.name; font-size: Theme.body-or-sm; color: Theme.text; }
-                                        Text { text: line.words; font-size: Theme.body-or-sm; color: Theme.text-secondary; horizontal-alignment: right; horizontal-stretch: 1; }
+                                        Text { text: line.name; font-size: Theme.font-sm; color: Theme.text; }
+                                        Text { text: line.words; font-size: Theme.font-sm; color: Theme.text-secondary; horizontal-alignment: right; horizontal-stretch: 1; }
                                     }
                                     Meter { fill: line.fill; }
                                 }
@@ -1094,7 +1099,7 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-2;
                                     Text {
                                         text: root.thumb-cache-lines.length > 0 ? "" : root.thumb-cache-words;
-                                        font-size: Theme.body-or-sm;
+                                        font-size: Theme.font-sm;
                                         color: Theme.text;
                                         vertical-alignment: center;
                                         wrap: word-wrap;
@@ -1114,10 +1119,10 @@ export component SettingsSheet inherits Rectangle {
                                         HorizontalLayout {
                                             spacing: Theme.space-2;
                                             // Thumbnails: before the size field
-                                            keep-up-to-words := Text { accessible-role: none; text: @tr("Keep up to"); width: max(keep-up-to-words.preferred-width, previews-up-to-words.preferred-width); color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                            LineEdit {
-                                                height: root.control-h;
-                                                accessible-label: keep-up-to-words.text;
+                                            keep-up-to-words := Text { accessible-role: none; text: @tr("Keep up to"); width: max(keep-up-to-words.preferred-width, previews-up-to-words.preferred-width); color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                            TextField {
+                                                height: Theme.input-height;
+                                                name: keep-up-to-words.text;
                                                 width: root.field-w;
                                                 text <=> root.thumb-cache-cap;
                                                 placeholder-text: "300";
@@ -1125,25 +1130,25 @@ export component SettingsSheet inherits Rectangle {
                                                 accepted => { root.thumb-cache-cap-changed(); }
                                             }
                                             // Thumbnails: after the size field
-                                            Text { text: @tr("MB, 0 for none"); color: Theme.text-secondary; font-size: Theme.body-or-sm; vertical-alignment: center; horizontal-stretch: 1; }
+                                            Text { text: @tr("MB, 0 for none"); color: Theme.text-secondary; font-size: Theme.font-sm; vertical-alignment: center; horizontal-stretch: 1; }
                                         }
                                         HorizontalLayout {
                                             spacing: Theme.space-2;
-                                            previews-up-to-words := Text { accessible-role: none; text: @tr("Previews up to"); width: max(keep-up-to-words.preferred-width, previews-up-to-words.preferred-width); color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                            LineEdit {
-                                                height: root.control-h;
-                                                accessible-label: previews-up-to-words.text;
+                                            previews-up-to-words := Text { accessible-role: none; text: @tr("Previews up to"); width: max(keep-up-to-words.preferred-width, previews-up-to-words.preferred-width); color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                            TextField {
+                                                height: Theme.input-height;
+                                                name: previews-up-to-words.text;
                                                 width: root.field-w;
                                                 text <=> root.preview-cache-cap;
                                                 placeholder-text: "8192";
                                                 input-type: number;
                                                 accepted => { root.preview-cache-cap-changed(); }
                                             }
-                                            Text { text: @tr("MB, 0 for none"); color: Theme.text-secondary; font-size: Theme.body-or-sm; vertical-alignment: center; horizontal-stretch: 1; }
+                                            Text { text: @tr("MB, 0 for none"); color: Theme.text-secondary; font-size: Theme.font-sm; vertical-alignment: center; horizontal-stretch: 1; }
                                         }
                                     }
                                     Text {
-                                        text: @tr("Previews let you cull offline drives; about 0.5 MB a frame.");
+                                        text: @tr("Previews allow culling on offline drives; about 0.5 MB a frame.");
                                         font-size: Theme.font-xs;
                                         color: Theme.text-muted;
                                         wrap: word-wrap;
@@ -1151,20 +1156,19 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Network folders") : @tr("NETWORK FOLDERS"); }
+                            Heading { text: @tr("NETWORK FOLDERS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 VerticalLayout {
                                     spacing: Theme.space-1;
                                     rescan-toggle := Toggle {
-                                        as-switch: true;
                                         label: @tr("Rescan network folders");
                                         checked <=> root.network-poll-on;
                                         toggled => { root.network-poll-changed(); }
                                     }
                                     Text {
-                                        text: @tr("Shares can't be watched, so they're rescanned.");
+                                        text: @tr("Shares cannot be watched, so they are rescanned.");
                                         font-size: Theme.font-xs;
                                         color: Theme.text-muted;
                                         wrap: word-wrap;
@@ -1172,10 +1176,10 @@ export component SettingsSheet inherits Rectangle {
                                     if root.network-poll-on: HorizontalLayout {
                                         spacing: Theme.space-2;
                                         // Network folders: before the minutes field
-                                        rescan-every-words := Text { accessible-role: none; text: @tr("Rescan every"); color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                        LineEdit {
-                                            height: root.control-h;
-                                            accessible-label: rescan-every-words.text;
+                                        rescan-every-words := Text { accessible-role: none; text: @tr("Rescan every"); color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                        TextField {
+                                            height: Theme.input-height;
+                                            name: rescan-every-words.text;
                                             width: root.field-w;
                                             text <=> root.network-poll-minutes;
                                             placeholder-text: "10";
@@ -1183,7 +1187,7 @@ export component SettingsSheet inherits Rectangle {
                                             accepted => { root.network-poll-changed(); }
                                         }
                                         // Network folders: after the minutes field
-                                        Text { text: @tr("minutes, 0 for never"); color: Theme.text-secondary; font-size: Theme.body-or-sm; vertical-alignment: center; horizontal-stretch: 1; }
+                                        Text { text: @tr("minutes, 0 for never"); color: Theme.text-secondary; font-size: Theme.font-sm; vertical-alignment: center; horizontal-stretch: 1; }
                                     }
                                 }
                             }
@@ -1198,12 +1202,11 @@ export component SettingsSheet inherits Rectangle {
                             padding-right: Theme.space-5 + Theme.scrollbar-band;
                             padding-bottom: Theme.space-2;
                             spacing: root.section-gap;
-                            new-edits-heading := Heading { text: Theme.mac ? @tr("New edits") : @tr("NEW EDITS"); }
+                            new-edits-heading := Heading { text: @tr("NEW EDITS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 lens-on-new-toggle := Toggle {
-                                    as-switch: true;
                                     label: @tr("Lens corrections on new edits");
                                     checked <=> root.lens-on-new;
                                     toggled => { root.lens-on-new-changed(); }
@@ -1212,9 +1215,9 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        aspect-words := Text { accessible-role: none; text: @tr("Crop"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                        aspect-words := Text { accessible-role: none; text: @tr("Crop"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                         Segmented {
-                                            height: root.segmented-h;
+                                            height: Theme.input-height;
                                             name: aspect-words.text;
                                             options: ["Original", "Last used", "Free"];
                                             // Editing: the aspect a new crop opens at
@@ -1236,9 +1239,9 @@ export component SettingsSheet inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    fill-words := Text { accessible-role: none; text: @tr("Retouch"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    fill-words := Text { accessible-role: none; text: @tr("Retouch"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     fill-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: fill-words.text;
                                         options: ["Patch", "Fast", "Best"];
                                         labels: [@tr("Patch"), @tr("Fast"), @tr("Best")];
@@ -1251,7 +1254,7 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Presets") : @tr("PRESETS"); }
+                            Heading { text: @tr("PRESETS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -1261,7 +1264,7 @@ export component SettingsSheet inherits Rectangle {
                                         spacing: Theme.space-2;
                                         Text {
                                             text: root.presets-missing-words;
-                                            font-size: Theme.body-or-sm;
+                                            font-size: Theme.font-sm;
                                             color: Theme.text;
                                             vertical-alignment: center;
                                             wrap: word-wrap;
@@ -1292,15 +1295,15 @@ export component SettingsSheet inherits Rectangle {
                             padding-right: Theme.space-5 + Theme.scrollbar-band;
                             padding-bottom: Theme.space-2;
                             spacing: root.section-gap;
-                            export-heading := Heading { text: Theme.mac ? @tr("Defaults") : @tr("DEFAULTS"); }
+                            export-heading := Heading { text: @tr("DEFAULTS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    format-words := Text { accessible-role: none; text: @tr("Format"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    format-words := Text { accessible-role: none; text: @tr("Format"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     format-row := Segmented {
-                                        height: root.segmented-h;
+                                        height: Theme.input-height;
                                         name: format-words.text;
                                         options: ["JPEG", "PNG", "TIFF 8-bit", "TIFF 16-bit", "WebP"];
                                         labels: ["JPEG", "PNG", @tr("TIFF 8-bit"), @tr("TIFF 16-bit"), "WebP"];
@@ -1309,30 +1312,21 @@ export component SettingsSheet inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
-                                    color-words := Text { accessible-role: none; text: @tr("Color"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                    color-words := Text { accessible-role: none; text: @tr("Color"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                     space-row := Segmented {
-                                        height: root.segmented-h;
                                         name: color-words.text;
-                                        options: ["sRGB", "Display P3", "Rec.2020", "Adobe RGB"];
-                                        enters: true;
-                                        current <=> root.export-space;
-                                    }
-                                }
-                                // The spaces the row above has no room for.
-                                HorizontalLayout {
-                                    spacing: Theme.space-2;
-                                    Rectangle { width: root.label-w; }
-                                    more-space-row := Segmented {
-                                        height: root.segmented-h;
-                                        name: color-words.text;
-                                        options: ["ProPhoto RGB", "Gray Gamma 2.2"];
+                                        options: ["sRGB", "Display P3", "Rec.2020", "Adobe RGB", "ProPhoto RGB", "Gray Gamma 2.2"];
+                                        // One choice over two rows, each
+                                        // as tall as the sheet's others.
+                                        per-row: 3;
+                                        option-height: Theme.input-height - 6px;
                                         enters: true;
                                         current <=> root.export-space;
                                     }
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Edit in") : @tr("Edit in").to-uppercase(); }
+                            Heading { text: @tr("Edit in").to-uppercase(); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -1343,10 +1337,10 @@ export component SettingsSheet inherits Rectangle {
                                         spacing: Theme.space-1;
                                         HorizontalLayout {
                                             spacing: Theme.space-2;
-                                            edit-in-name-field := LineEdit {
-                                                height: root.control-h;
+                                            edit-in-name-field := TextField {
+                                                height: Theme.input-height;
                                                 // Edit in: the name an app goes by, blank for its own
-                                                accessible-label: @tr("Name for {}", name);
+                                                name: @tr("Name for {}", name);
                                                 placeholder-text: name;
                                                 text: root.edit-in-labels[i];
                                                 font-size: Theme.font-xs;
@@ -1358,14 +1352,14 @@ export component SettingsSheet inherits Rectangle {
                                                 }
                                             }
                                             Segmented {
-                                                height: root.segmented-h;
+                                                height: Theme.input-height;
                                                 name: name;
                                                 options: ["tiff", "raw"];
                                                 // Edit in: what an app is handed, a rendered TIFF or the raw itself
                                                 labels: ["TIFF", @tr("Raw")];
                                                 tips: [
-                                                    @tr("Hand the app the frame rendered with its edit, as a 16-bit TIFF"),
-                                                    @tr("Hand the app the raw itself, for a tool that develops raws, such as PureRAW"),
+                                                    @tr("Hands the app the frame rendered with its edit, as a 16-bit TIFF"),
+                                                    @tr("Hands the app the raw itself, for a tool that develops raws, such as PureRAW"),
                                                 ];
                                                 // Rust keeps the choice and shows it back through the list.
                                                 picks: false;
@@ -1377,10 +1371,10 @@ export component SettingsSheet inherits Rectangle {
                                                 clicked => { root.edit-in-remove(i); }
                                             }
                                         }
-                                        edit-in-args-field := LineEdit {
-                                            height: root.control-h;
+                                        edit-in-args-field := TextField {
+                                            height: Theme.input-height;
                                             // Edit in: the arguments an app is started with; {file} stands for the files
-                                            accessible-label: @tr("Arguments for {}", name);
+                                            name: @tr("Arguments for {}", name);
                                             placeholder-text: root.edit-in-entry[i]
                                                 ? @tr("A desktop entry takes no arguments")
                                                 : @tr("Arguments; {{file}} for the files, else they come last");
@@ -1411,17 +1405,17 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Metadata") : @tr("METADATA"); }
+                            Heading { text: @tr("METADATA"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // Editing: the name every export carries
-                                    author-words := Text { accessible-role: none; text: @tr("Author"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                    author-field := LineEdit {
-                                        height: root.control-h;
-                                        accessible-label: author-words.text;
+                                    author-words := Text { accessible-role: none; text: @tr("Author"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                    author-field := TextField {
+                                        height: Theme.input-height;
+                                        name: author-words.text;
                                         horizontal-stretch: 1;
                                         text <=> root.author;
                                         accepted => { root.rights-changed(); }
@@ -1430,10 +1424,10 @@ export component SettingsSheet inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // Editing: the copyright notice every export carries
-                                    copyright-words := Text { accessible-role: none; text: @tr("Copyright"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                    copyright-field := LineEdit {
-                                        height: root.control-h;
-                                        accessible-label: copyright-words.text;
+                                    copyright-words := Text { accessible-role: none; text: @tr("Copyright"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                    copyright-field := TextField {
+                                        height: Theme.input-height;
+                                        name: copyright-words.text;
                                         horizontal-stretch: 1;
                                         text <=> root.copyright;
                                         accepted => { root.rights-changed(); }
@@ -1451,7 +1445,7 @@ export component SettingsSheet inherits Rectangle {
                             padding-right: Theme.space-5 + Theme.scrollbar-band;
                             padding-bottom: Theme.space-2;
                             spacing: root.section-gap;
-                            models-heading := Heading { text: Theme.mac ? @tr("Downloads") : @tr("DOWNLOADS"); }
+                            models-heading := Heading { text: @tr("DOWNLOADS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
@@ -1460,7 +1454,7 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-1;
                                     HorizontalLayout {
                                         spacing: Theme.space-2;
-                                        models-folder-words := Text { text: @tr("Folder"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
+                                        models-folder-words := Text { text: @tr("Folder"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
                                         HorizontalLayout {
                                             alignment: start;
                                             spacing: Theme.space-2;
@@ -1524,7 +1518,7 @@ export component SettingsSheet inherits Rectangle {
                                 spacing: root.section-gap;
                                 padding-top: self.opens ? 0 : root.row-gap - root.section-gap;
                                 if model-row.opens: Rule { }
-                                if model-row.opens: Heading { text: Theme.mac ? line.section : line.section.to-uppercase(); }
+                                if model-row.opens: Heading { text: line.section.to-uppercase(); }
                                 HorizontalLayout {
                                     padding-left: root.indent;
                                     spacing: Theme.space-2;
@@ -1532,7 +1526,7 @@ export component SettingsSheet inherits Rectangle {
                                         Text {
                                             text: line.name;
                                             width: root.models-text-w;
-                                            font-size: Theme.body-or-sm;
+                                            font-size: Theme.font-sm;
                                             color: Theme.text;
                                             wrap: word-wrap;
                                         }
@@ -1548,7 +1542,7 @@ export component SettingsSheet inherits Rectangle {
                                         Text {
                                             text: line.size;
                                             width: root.models-status-w;
-                                            font-size: Theme.body-or-sm;
+                                            font-size: Theme.font-sm;
                                             color: Theme.text-secondary;
                                             horizontal-alignment: right;
                                         }
@@ -1560,6 +1554,61 @@ export component SettingsSheet inherits Rectangle {
                                             horizontal-alignment: right;
                                             wrap: word-wrap;
                                         }
+                                    }
+                                }
+                            }
+                            // The film data, after the models, under a heading of
+                            // its own: a line as a model's, and its Download.
+                            if root.film-data-line.name != "": film-data := VerticalLayout {
+                                spacing: root.section-gap;
+                                padding-top: 0;
+                                Rule { }
+                                Heading { text: @tr("FILM"); }
+                                HorizontalLayout {
+                                    padding-left: root.indent;
+                                    spacing: Theme.space-2;
+                                    VerticalLayout {
+                                        Text {
+                                            text: root.film-data-line.name;
+                                            width: root.models-text-w;
+                                            font-size: Theme.font-sm;
+                                            color: Theme.text;
+                                            wrap: word-wrap;
+                                        }
+                                        Text {
+                                            text: root.film-data-line.purpose + " · " + root.film-data-line.license;
+                                            width: root.models-text-w;
+                                            font-size: Theme.font-xs;
+                                            color: Theme.text-muted;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        Text {
+                                            text: root.film-data-line.size;
+                                            width: root.models-status-w;
+                                            font-size: Theme.font-sm;
+                                            color: Theme.text-secondary;
+                                            horizontal-alignment: right;
+                                        }
+                                        Text {
+                                            text: root.film-data-line.status;
+                                            width: root.models-status-w;
+                                            font-size: Theme.font-xs;
+                                            color: Theme.text-secondary;
+                                            horizontal-alignment: right;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    padding-left: root.indent;
+                                    alignment: start;
+                                    film-data-button := PanelButton {
+                                        text: root.film-data-fetch-label;
+                                        icon: @image-url("../icons/image-down.svg");
+                                        enabled: root.film-data-fetch-enabled;
+                                        clicked => { root.film-data-fetch(); }
                                     }
                                 }
                             }
@@ -1594,14 +1643,14 @@ export component SettingsSheet inherits Rectangle {
                                 // A row under another keeps the rows' own gap.
                                 padding-top: row.heading || (i > 0 && root.key-bindings[i - 1].heading) ? 0 : root.row-gap - root.section-gap;
                                 if row.heading && i > 0: Rule { }
-                                if row.heading: Heading { text: Theme.mac ? row.does : row.does.to-uppercase(); }
+                                if row.heading: Heading { text: row.does.to-uppercase(); }
                                 if !row.heading: HorizontalLayout {
                                     spacing: Theme.space-2;
                                     Text {
                                         // Said by its chips, which it names.
                                         accessible-role: none;
                                         text: row.does;
-                                        font-size: Theme.body-or-sm;
+                                        font-size: Theme.font-sm;
                                         color: Theme.text;
                                         vertical-alignment: center;
                                         wrap: word-wrap;
@@ -1665,15 +1714,15 @@ export component SettingsSheet inherits Rectangle {
                             padding-right: Theme.space-5 + Theme.scrollbar-band;
                             padding-bottom: Theme.space-2;
                             spacing: root.section-gap;
-                            Heading { text: Theme.mac ? @tr("Updates") : @tr("UPDATES"); }
+                            Heading { text: @tr("UPDATES"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 HorizontalLayout {
                                     spacing: Theme.space-2;
                                     // About: the version row
-                                    Text { text: @tr("Version"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; vertical-alignment: center; }
-                                    version-text := Text { text: root.version; font-size: Theme.body-or-sm; color: Theme.text-secondary; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: @tr("Version"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+                                    version-text := Text { text: root.version; font-size: Theme.font-sm; color: Theme.text-secondary; vertical-alignment: center; horizontal-stretch: 1; }
                                     // The tip jar: Lucide's heart, filled, in the
                                     // muted grey.
                                     support-button := PanelButton {
@@ -1686,7 +1735,6 @@ export component SettingsSheet inherits Rectangle {
                                 VerticalLayout {
                                     spacing: Theme.space-1;
                                     Toggle {
-                                        as-switch: true;
                                         label: @tr("Check for a new version at launch");
                                         checked <=> root.update-check;
                                         toggled => { root.update-check-changed(); }
@@ -1702,7 +1750,7 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-2;
                                     Text {
                                         text: root.update-note;
-                                        font-size: Theme.body-or-sm;
+                                        font-size: Theme.font-sm;
                                         color: Theme.text;
                                         vertical-alignment: center;
                                         wrap: word-wrap;
@@ -1717,17 +1765,18 @@ export component SettingsSheet inherits Rectangle {
                                 }
                             }
                             Rule { }
-                            Heading { text: Theme.mac ? @tr("Folders") : @tr("FOLDERS"); }
+                            Heading { text: @tr("FOLDERS"); }
                             VerticalLayout {
                                 padding-left: root.indent;
                                 spacing: root.row-gap;
                                 if root.settings-dir != "": HorizontalLayout {
                                     spacing: Theme.space-2;
                                     min-height: settings-path.preferred-height;
-                                    settings-row-words := Text { accessible-role: none; text: @tr("Settings"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; }
+                                    settings-row-words := Text { accessible-role: none; text: @tr("Settings"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; }
                                     settings-path := Text {
                                         text: root.settings-dir;
-                                        font-size: Theme.body-or-sm;
+                                        font-family: Theme.path-font;
+                                        font-size: Theme.font-sm;
                                         color: settings-open.has-hover ? Theme.accent-text : Theme.text-secondary;
                                         wrap: char-wrap;
                                         horizontal-stretch: 1;
@@ -1746,10 +1795,11 @@ export component SettingsSheet inherits Rectangle {
                                 if root.library-dir != "": HorizontalLayout {
                                     spacing: Theme.space-2;
                                     min-height: library-path.preferred-height;
-                                    library-row-words := Text { accessible-role: none; text: @tr("Library"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; }
+                                    library-row-words := Text { accessible-role: none; text: @tr("Library"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; }
                                     library-path := Text {
                                         text: root.library-dir;
-                                        font-size: Theme.body-or-sm;
+                                        font-family: Theme.path-font;
+                                        font-size: Theme.font-sm;
                                         color: library-open.has-hover ? Theme.accent-text : Theme.text-secondary;
                                         wrap: char-wrap;
                                         horizontal-stretch: 1;
@@ -1769,10 +1819,11 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-2;
                                     min-height: caches-path.preferred-height;
                                     // About: the cache folder's row
-                                    caches-row-words := Text { accessible-role: none; text: @tr("Caches"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; }
+                                    caches-row-words := Text { accessible-role: none; text: @tr("Caches"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; }
                                     caches-path := Text {
                                         text: root.caches-dir;
-                                        font-size: Theme.body-or-sm;
+                                        font-family: Theme.path-font;
+                                        font-size: Theme.font-sm;
                                         color: caches-open.has-hover ? Theme.accent-text : Theme.text-secondary;
                                         wrap: char-wrap;
                                         horizontal-stretch: 1;
@@ -1792,10 +1843,11 @@ export component SettingsSheet inherits Rectangle {
                                     spacing: Theme.space-2;
                                     min-height: log-path.preferred-height;
                                     // About: the log folder's row
-                                    log-row-words := Text { accessible-role: none; text: @tr("Log"); width: root.label-w; color: Theme.text; font-size: Theme.body-or-sm; }
+                                    log-row-words := Text { accessible-role: none; text: @tr("Log"); width: root.label-w; color: Theme.text; font-size: Theme.font-sm; }
                                     log-path := Text {
                                         text: root.log-dir;
-                                        font-size: Theme.body-or-sm;
+                                        font-family: Theme.path-font;
+                                        font-size: Theme.font-sm;
                                         color: log-open.has-hover ? Theme.accent-text : Theme.text-secondary;
                                         wrap: char-wrap;
                                         horizontal-stretch: 1;

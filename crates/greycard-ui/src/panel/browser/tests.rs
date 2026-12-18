@@ -582,6 +582,29 @@ fn a_file_with_no_picture_marks_its_cell_and_fills_the_grid() {
     assert!(grid_filled(&state.borrow(), &app));
 }
 
+/// Under Library's grid the strip's report gives its rows their cells
+/// and says nothing to the worker: what is near and that no frame is
+/// being edited are the grid's to say. Out of the grid it says both.
+#[test]
+fn the_strip_under_the_grid_leaves_the_worker_to_the_grid() {
+    let app = window(1000);
+    let (state, worker) = crate::testing::state_for(&app, crate::testing::folder(1000));
+    state.borrow_mut().current = Some(0);
+    app.set_grid_open(true);
+    app.invoke_grid_range(0.0, 773.0, 8, 0.0);
+    let near = state.borrow().views.near_rows;
+    assert!(near.is_some());
+    assert!(!worker.edited().any_open());
+    app.invoke_strip_range(295, 305);
+    assert_eq!(state.borrow().views.near_rows, near);
+    assert!(!worker.edited().any_open(), "no frame open in the grid");
+    assert!(cells::window(&app, cells::View::Strip).1 > 0, "its cells");
+    app.set_grid_open(false);
+    app.invoke_strip_range(295, 305);
+    assert_eq!(state.borrow().views.near_rows, Some((295, 305)));
+    assert!(worker.edited().any_open(), "the editor's frame");
+}
+
 /// A row carries its picture while the grid or the strip has a cell
 /// for it, and only then: one delivered for a row without a cell is
 /// kept in hand, goes on when a view comes to the row, and comes
@@ -1049,9 +1072,10 @@ fn the_strips_cells_take_their_shapes_and_a_late_one_moves_nothing_in_view() {
     let drawn: Vec<(f32, f32)> = ElementHandle::find_by_element_id(&app, "Filmstrip::cell")
         .map(|e| (e.absolute_position().x, e.size().width))
         .collect();
+    let el = app.get_edge_l();
     for row in 0..4 {
         let (left, width) = cells::strip_layout(&app).place(row).unwrap();
-        assert!(drawn.contains(&(left, width)), "row {row}: {drawn:?}");
+        assert!(drawn.contains(&(el + left, width)), "row {row}: {drawn:?}");
     }
     assert_eq!(
         cells::strip_layout(&app).place(0).unwrap().1,
@@ -1162,9 +1186,10 @@ fn a_portraits_cell_shows_its_name_whole_and_a_landscapes_is_its_picture() {
             .map(|f| f.2.clone())
             .unwrap_or_else(|| panic!("no ring at {x} {w} wide"))
     };
+    let el = app.get_edge_l();
     let rings = [
-        frame(p_left + p_inset, p_photo + 2.0 * strip::RING),
-        frame(l_left, l_width),
+        frame(el + p_left + p_inset, p_photo + 2.0 * strip::RING),
+        frame(el + l_left, l_width),
     ];
     // Each ring holds the picture and the band's room under it,
     // the theme's `space-1`, and ends above the name.
@@ -1179,7 +1204,7 @@ fn a_portraits_cell_shows_its_name_whole_and_a_landscapes_is_its_picture() {
     for (name, left, width) in [(names[0], p_left, p_width), (names[1], l_left, l_width)] {
         let text = crate::testing::cell_names(&app, name)
             .into_iter()
-            .find(|e| e.absolute_position().x == left)
+            .find(|e| e.absolute_position().x == el + left)
             .unwrap_or_else(|| panic!("{name} under its cell"));
         assert_eq!(text.size().width, width);
         assert!(
@@ -1196,18 +1221,17 @@ fn a_portraits_cell_shows_its_name_whole_and_a_landscapes_is_its_picture() {
 #[test]
 fn five_thousand_frames_make_cells_for_the_screen_alone() {
     let (app, state, _files) = five_thousand();
-    // The strip, 1500 wide over square pictures, the floor's 96 a
-    // cell and 8 between: fourteen and a part on screen, and cells for a part
-    // more and the margin either side.
-    assert_eq!(cells_on_screen(&app, "Filmstrip::cell"), 15);
+    // The strip between the two 48px sidebars (1404 wide) over square pictures,
+    // 96 a cell and 8 between: fourteen cells on screen, plus margin either side.
+    assert_eq!(cells_on_screen(&app, "Filmstrip::cell"), 14);
     let strip = app.get_strip_cells().row_count();
-    assert!(strip <= 17 + 2 * cells::STRIP_MARGIN, "{strip}");
+    assert!(strip <= 16 + 2 * cells::STRIP_MARGIN, "{strip}");
     assert_eq!(app.get_cells_made() as usize, strip, "the grid is closed");
     assert_eq!(cells_on_screen(&app, "GridSheet::cell"), 0);
     press(&app, "g");
-    // Six columns beside the left pane; three rows on screen at
-    // the top and most of a fourth, as the layout test has it, a
-    // fifth's part as it scrolls; and cells for a row either side.
+    // Six columns beside the left pane; under the header with its
+    // filter's sections shut and over the strip, three rows on screen
+    // at the top and part of a fourth; and cells for a row either side.
     assert_eq!(cells_on_screen(&app, "GridSheet::cell"), 4 * 6);
     let grid = app.get_grid_cells().row_count();
     assert_eq!(grid, 7 * 6);
@@ -1457,7 +1481,10 @@ fn g_opens_the_grid_and_three_keys_leave_it() {
     assert!(!app.get_grid_open());
     press(&app, "G");
     assert!(app.get_grid_open());
+    // Escape stays in the grid (in Library's loupe it returns to the grid).
     press(&app, Key::Escape);
+    assert!(app.get_grid_open());
+    press(&app, "g");
     assert!(!app.get_grid_open());
     press(&app, "g");
     press(&app, "g");
@@ -1535,7 +1562,7 @@ fn the_mouse_side_buttons_go_back_and_forward_over_the_grid() {
     press(middle, PointerEventButton::Forward);
     press(middle, PointerEventButton::Back);
     // Below the one row of three: the sheet, no cell.
-    let below = slint::LogicalPosition::new(middle.x, 900.0);
+    let below = slint::LogicalPosition::new(middle.x, at.y + size.height + 40.0);
     press(below, PointerEventButton::Forward);
     press(below, PointerEventButton::Left);
     assert_eq!(*visits.borrow(), [false, true, false]);
@@ -1590,16 +1617,12 @@ fn the_grid_lays_out_and_reports_what_it_shows() {
     app.set_selected(0);
     press(&app, "g");
     press(&app, Key::DownArrow);
-    // Six 176 cells across the 1,260 the left pane leaves of
-    // 1500, rows of frames with no picture yet laid out as 3:2,
-    // 146 apart: under a header of the selection's line, the
-    // filter's chips with its words, and its facets on two rows
-    // the sheet is 805 tall and shows five rows and part of a
-    // sixth, so the first thirty-six frames are what the worker is
-    // told to make first.
+    // Six 176 cells across the 1,164 the left pane and sidebars leave of
+    // 1500; with the left pane hidden, 1,404 leaves seven cells a row.
+    let grid_h = app.get_grid_h();
     assert_eq!(*steps.borrow(), 6);
-    assert_eq!(*seen.borrow(), vec![(0.0, 805.0, 6)]);
-    assert_eq!(shaped(120).visible(0.0, 805.0, 0.0), Some((0, 35)));
+    assert_eq!(*seen.borrow(), vec![(0.0, grid_h, 6)]);
+    assert_eq!(shaped(120).visible(0.0, grid_h, 0.0), Some((0, 29)));
     // A frame at the foot of the sheet scrolls it there, and what
     // it says it shows follows the scroll.
     seen.borrow_mut().clear();
@@ -1607,22 +1630,23 @@ fn the_grid_lays_out_and_reports_what_it_shows() {
     // Slint runs the changed handlers with the next event, which
     // in a window is the next frame.
     press(&app, Key::Shift);
-    let scrolled = shaped(120).reveal(0.0, 805.0, 119, 0.0);
-    assert_eq!(scrolled, shaped(120).max_scroll(805.0, 0.0));
-    assert_eq!(*seen.borrow(), vec![(scrolled, 805.0, 6)]);
-    assert_eq!(shaped(120).visible(scrolled, 805.0, 0.0), Some((84, 119)));
+    let scrolled = shaped(120).reveal(0.0, grid_h, 119, 0.0);
+    assert_eq!(scrolled, shaped(120).max_scroll(grid_h, 0.0));
+    assert_eq!(*seen.borrow(), vec![(scrolled, grid_h, 6)]);
+    assert_eq!(shaped(120).visible(scrolled, grid_h, 0.0), Some((90, 119)));
     // The pane put away, by F7 as in the loupe: the sheet takes
-    // the whole width and eight cells a row, as before the pane.
+    // the whole width between the sidebars (seven cells a row).
     seen.borrow_mut().clear();
     press(&app, Key::F7);
     assert!(app.get_left_hidden());
     press(&app, Key::Shift);
-    assert_eq!(seen.borrow().last().map(|r| (r.1, r.2)), Some((805.0, 8)));
-    // And back by Tab, which over the grid is the pane's alone.
-    press(&app, Key::Tab);
+    assert_eq!(seen.borrow().last().map(|r| (r.1, r.2)), Some((grid_h, 7)));
+    // And back by F7 again; Info beside the grid stays closed, as it
+    // starts.
+    press(&app, Key::F7);
     press(&app, Key::Shift);
     assert!(!app.get_left_hidden());
-    assert!(!app.get_right_hidden() && !app.get_strip_hidden());
+    assert!(app.get_right_hidden() && !app.get_strip_hidden());
     assert_eq!(seen.borrow().last().map(|r| r.2), Some(6));
 }
 
@@ -1824,7 +1848,7 @@ fn a_key_in_the_develop_view_puts_the_badge_up_for_a_moment() {
     app.invoke_meta_key("u".into());
     app.set_lightbox(false);
     assert_eq!(app.get_frame_flag(), 0);
-    app.invoke_cull_toggled();
+    crate::testing::cull_toggled(&app);
     assert!(app.get_cull_mode());
     app.invoke_meta_key("6".into());
     assert!(app.get_frame_label() > 0);
@@ -1880,7 +1904,7 @@ fn a_key_in_the_develop_view_puts_the_badge_up_for_a_moment() {
             st.sidecars[i].meta.flag = flag;
         }
     }
-    app.invoke_filter_flag_toggled(1, false);
+    app.global::<FilterState>().invoke_flag_toggled(1, false);
     assert_eq!(state.borrow().views.shown, vec![1, 3]);
     assert_eq!(state.borrow().current, Some(1));
     app.invoke_meta_key("x".into());
@@ -2094,24 +2118,26 @@ fn wheel(app: &App, x: f32, y: f32, by: f32) {
 #[test]
 fn the_scroll_bar_sits_at_the_sheets_edge_and_its_thumb_drags() {
     let (app, seen) = grid_with_reports(120);
-    let max = shaped(120).max_scroll(805.0, 0.0);
+    let grid_h = app.get_grid_h();
+    let max = shaped(120).max_scroll(grid_h, 0.0);
     let (at, size) = crate::testing::by_id(&app, "GridSheet::band");
     // The band down the sheet's right edge, under the header.
-    assert_eq!((at.x, size.width), (1500.0 - 14.0, 14.0));
-    assert_eq!((at.y, size.height), (950.0 - 805.0, 805.0));
+    assert_eq!((at.x, size.width), (1500.0 - app.get_edge_r() - 14.0, 14.0));
+    let foot = 950.0 - app.get_strip_room();
+    assert_eq!((at.y, size.height), (foot - grid_h, grid_h));
     // A drag of the thumb, taken 10 px into it, 150 px down in
     // steps with no time between them, as a fast mouse sends them
     // within a frame: the moves are gathered into one step, which
     // the release applies, where the arithmetic puts it, and
     // reports the range it shows, the cells following.
-    let top = at.y + grid::bar_offset(805.0, max, 0.0);
+    let top = at.y + grid::bar_offset(grid_h, max, 0.0);
     let x = at.x + 7.0;
     let path: Vec<(f32, f32)> = (0..=15)
         .map(|k| (x, top + 10.0 + 10.0 * k as f32))
         .collect();
     seen.borrow_mut().clear();
     crate::testing::drag(&app, &path);
-    let to = grid::bar_drag(805.0, max, 0.0, 150.0);
+    let to = grid::bar_drag(grid_h, max, 0.0, 150.0);
     assert!(to > 0.0 && to < max);
     assert_eq!(seen.borrow().len(), 1, "{:?}", seen.borrow());
     assert!((last_scroll(&seen) - to).abs() < 0.01);
@@ -2119,7 +2145,7 @@ fn the_scroll_bar_sits_at_the_sheets_edge_and_its_thumb_drags() {
     seen.borrow_mut().clear();
     let button = slint::platform::PointerEventButton::Left;
     let at_y = |y: f32| slint::LogicalPosition::new(x, y);
-    let grab = at.y + grid::bar_offset(805.0, max, to) + 10.0;
+    let grab = at.y + grid::bar_offset(grid_h, max, to) + 10.0;
     app.window().dispatch_event(WindowEvent::PointerPressed {
         position: at_y(grab),
         button,
@@ -2136,9 +2162,9 @@ fn the_scroll_bar_sits_at_the_sheets_edge_and_its_thumb_drags() {
         button,
     });
     assert_eq!(seen.borrow().len(), 3, "{:?}", seen.borrow());
-    let to = grid::bar_drag(805.0, max, to, 60.0);
+    let to = grid::bar_drag(grid_h, max, to, 60.0);
     assert!((last_scroll(&seen) - to).abs() < 0.01);
-    let (first, last) = shaped(120).visible(to, 805.0, 0.0).unwrap();
+    let (first, last) = shaped(120).visible(to, grid_h, 0.0).unwrap();
     let held: Vec<i32> = app.get_grid_cells().iter().map(|c| c.row).collect();
     assert!(
         held.contains(&first) && held.contains(&last),
@@ -2153,24 +2179,25 @@ fn the_scroll_bar_sits_at_the_sheets_edge_and_its_thumb_drags() {
 #[test]
 fn a_press_in_the_track_pages_and_the_wheel_over_the_bar_scrolls() {
     let (app, seen) = grid_with_reports(120);
-    let max = shaped(120).max_scroll(805.0, 0.0);
+    let grid_h = app.get_grid_h();
+    let max = shaped(120).max_scroll(grid_h, 0.0);
     let (at, _) = crate::testing::by_id(&app, "GridSheet::band");
     let x = at.x + 7.0;
     // Below the thumb: a sheet's height down.
-    crate::testing::click(&app, x, 950.0 - 20.0);
-    assert_eq!(last_scroll(&seen), 805.0);
-    crate::testing::click(&app, x, 950.0 - 20.0);
-    assert_eq!(last_scroll(&seen), 2.0 * 805.0);
+    crate::testing::click(&app, x, at.y + grid_h - 20.0);
+    assert_eq!(last_scroll(&seen), grid_h);
+    crate::testing::click(&app, x, at.y + grid_h - 20.0);
+    assert_eq!(last_scroll(&seen), 2.0 * grid_h);
     // Above it: a sheet's height back up, and no further than the
     // top.
     crate::testing::click(&app, x, at.y + 6.0);
-    assert_eq!(last_scroll(&seen), 805.0);
+    assert_eq!(last_scroll(&seen), grid_h);
     crate::testing::click(&app, x, at.y + 6.0);
     crate::testing::click(&app, x, at.y + 6.0);
     assert_eq!(last_scroll(&seen), 0.0);
     // Down to the end and held there.
     for _ in 0..6 {
-        crate::testing::click(&app, x, 950.0 - 6.0);
+        crate::testing::click(&app, x, at.y + grid_h - 6.0);
     }
     assert_eq!(last_scroll(&seen), max);
     // The wheel over the bar is the sheet's wheel.
@@ -2187,8 +2214,11 @@ fn a_press_on_the_bar_never_reaches_the_cell_under_it() {
     let menus = Rc::new(RefCell::new(Vec::new()));
     let run = |count: usize| {
         let app = window(count);
+        // The strips, and the handle the left pane leaves when put away.
+        let extra =
+            app.get_edge_l() + app.get_edge_r() + app.global::<crate::Theme>().get_edge_handle();
         app.window()
-            .set_size(slint::LogicalSize::new(1460.0, 950.0));
+            .set_size(slint::LogicalSize::new(1460.0 + extra, 950.0));
         cells_from_reports(&app);
         app.set_selected(0);
         press(&app, "g");
@@ -2200,7 +2230,10 @@ fn a_press_on_the_bar_never_reaches_the_cell_under_it() {
         let m = menus.clone();
         app.on_frame_menu_asked(move |row| m.borrow_mut().push(row));
         // In frame 7's cell, in the band.
-        let (x, y) = (1460.0 - 13.0, 950.0 - 805.0 + 100.0);
+        let (x, y) = (
+            app.get_edge_l() + 1460.0 - 13.0,
+            950.0 - app.get_strip_room() - app.get_grid_h() + 100.0,
+        );
         crate::testing::click(&app, x, y);
         let position = slint::LogicalPosition::new(x, y);
         let button = slint::platform::PointerEventButton::Right;
@@ -2285,10 +2318,11 @@ fn no_bar_when_the_folder_fits() {
 #[test]
 fn a_thumb_dragged_past_the_end_and_back_follows_without_a_jump() {
     let (app, seen) = grid_with_reports(120);
-    let max = shaped(120).max_scroll(805.0, 0.0);
+    let grid_h = app.get_grid_h();
+    let max = shaped(120).max_scroll(grid_h, 0.0);
     let (at, _) = crate::testing::by_id(&app, "GridSheet::band");
     let x = at.x + 7.0;
-    let grab = at.y + grid::bar_offset(805.0, max, 0.0) + 10.0;
+    let grab = at.y + grid::bar_offset(grid_h, max, 0.0) + 10.0;
     let to = |y: f32| slint::LogicalPosition::new(x, y);
     let button = slint::platform::PointerEventButton::Left;
     let next_frame = || {
@@ -2316,13 +2350,14 @@ fn a_thumb_dragged_past_the_end_and_back_follows_without_a_jump() {
         position: to(grab + 50.0),
         button,
     });
-    assert_eq!(last_scroll(&seen), grid::bar_drag(805.0, max, 0.0, 50.0));
+    assert_eq!(last_scroll(&seen), grid::bar_drag(grid_h, max, 0.0, 50.0));
 }
 
 #[test]
 fn a_press_on_the_bar_with_a_menu_up_only_closes_the_menu() {
     let (app, seen) = grid_with_reports(120);
     let (at, _) = crate::testing::by_id(&app, "GridSheet::band");
+    let grid_h = app.get_grid_h();
     // The frame menu up over the first frame.
     let position = slint::LogicalPosition::new(400.0, 250.0);
     let button = slint::platform::PointerEventButton::Right;
@@ -2336,7 +2371,7 @@ fn a_press_on_the_bar_with_a_menu_up_only_closes_the_menu() {
     let reports = seen.borrow().len();
     // A press in the track below the thumb: the menu closes and
     // the sheet does not page.
-    crate::testing::click(&app, at.x + 7.0, 950.0 - 20.0);
+    crate::testing::click(&app, at.x + 7.0, at.y + grid_h - 20.0);
     press(&app, Key::Shift);
     assert!(!app.get_menu_up(), "the press closed the menu");
     assert!(
@@ -2346,8 +2381,8 @@ fn a_press_on_the_bar_with_a_menu_up_only_closes_the_menu() {
     );
     assert_eq!(app.get_selected(), 0);
     // The next press pages.
-    crate::testing::click(&app, at.x + 7.0, 950.0 - 20.0);
-    assert_eq!(last_scroll(&seen), 805.0);
+    crate::testing::click(&app, at.x + 7.0, at.y + grid_h - 20.0);
+    assert_eq!(last_scroll(&seen), grid_h);
 }
 
 #[test]
@@ -2714,7 +2749,7 @@ fn ctrl_a_chooses_every_frame_shown_and_leaves_the_current_one() {
     assert_eq!(app.get_set_count(), 1);
     press(&app, "l");
     assert!(!app.get_lightbox());
-    press(&app, "c");
+    press(&app, "e");
     assert!(app.get_culling());
     press_ctrl(&app, "a");
     assert_eq!(chosen_frames(&state.borrow()), all);
@@ -2723,12 +2758,15 @@ fn ctrl_a_chooses_every_frame_shown_and_leaves_the_current_one() {
     // The filter field with the focus keeps Ctrl+A for its text.
     press(&app, Key::Escape);
     assert_eq!(app.get_set_count(), 1);
-    app.set_filter_focus(true);
+    // Back to the grid, where the filter bar is.
+    press(&app, Key::Escape);
+    assert!(app.get_grid_open());
+    app.global::<FilterState>().set_focus(true);
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
     press(&app, "x");
     press_ctrl(&app, "a");
     press(&app, "y");
-    assert_eq!(app.get_filter_text(), "y");
+    assert_eq!(app.global::<FilterState>().get_text(), "y");
     assert_eq!(app.get_set_count(), 1);
     // And the keys sheet lists it.
     let rows = crate::keys::rows("Ctrl+A", false);
@@ -2751,7 +2789,7 @@ fn home_and_end_go_to_the_ends_of_the_grid_and_choose_the_frame_there() {
     let seen = cells_from_reports(&app);
     app.invoke_select(0);
     press(&app, "g");
-    let max = shaped(120).max_scroll(805.0, 0.0);
+    let max = shaped(120).max_scroll(app.get_grid_h(), 0.0);
     press(&app, Key::End);
     assert_eq!(app.get_selected(), 119);
     assert_eq!(last_scroll(&seen), max);
@@ -2773,7 +2811,7 @@ fn home_and_end_in_the_filter_field_are_the_fields() {
     let e = ends.clone();
     app.on_step_end(move |end, _| e.borrow_mut().push(end));
     // The field takes the focus as the filter key sends it there.
-    app.set_filter_focus(true);
+    app.global::<FilterState>().set_focus(true);
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
     press(&app, "a");
     press(&app, Key::Home);
@@ -2789,7 +2827,7 @@ fn home_and_end_in_the_filter_field_are_the_fields() {
     } else {
         "bac"
     };
-    assert_eq!(app.get_filter_text(), typed);
+    assert_eq!(app.global::<FilterState>().get_text(), typed);
 }
 
 /// The strip's marks for the set and the current frame, five
@@ -3205,7 +3243,8 @@ fn a_refused_turn_in_a_selection_keeps_its_words_over_the_develop() {
 /// the frame's raw, and the edit placed on it.
 fn owed_under_the_panel(name: &str) -> (App, Rc<crate::Shared>, Rc<Worker>, PathBuf, Edit) {
     use greycard_edit::mask::{Component, Mask, Shape};
-    let dir = crate::testing::scratch_dir(name);
+    // The callers remove it, by the raw's folder.
+    let dir = crate::testing::scratch_dir(name).keep();
     let raw = dir.join("IMG_0000.CR3");
     std::fs::write(&raw, b"not a raw").unwrap();
     let mut placed = Edit::default();
@@ -3334,4 +3373,42 @@ fn frames_read_while_the_window_waits_are_measured_by_the_mapped_header() {
     }
     drop(st);
     crate::testing::remove_scratch(state, &dir);
+}
+
+/// The strip's bar names the file under the pointer while it rests on
+/// a cell, and the open one again once it leaves.
+#[test]
+fn the_strip_bar_names_the_cell_under_the_pointer() {
+    use i_slint_backend_testing::ElementHandle;
+    let app = window(3);
+    app.window()
+        .set_size(slint::LogicalSize::new(1500.0, 950.0));
+    let files = crate::testing::folder(3);
+    let (_state, _worker) = crate::testing::state_for(&app, files.clone());
+    app.invoke_select(0);
+    crate::testing::settle(&app);
+    let summary = || {
+        ElementHandle::find_by_element_id(&app, "StripBar::summary")
+            .next()
+            .expect("the strip's bar")
+            .accessible_label()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let before = summary();
+    let cell = ElementHandle::find_by_element_id(&app, "Filmstrip::cell")
+        .find(|e| e.accessible_label().as_deref() == Some("f02.CR3"))
+        .expect("the third cell");
+    let (at, size) = (cell.absolute_position(), cell.size());
+    // Not `settle`, which puts the pointer in the corner.
+    let move_to = |x: f32, y: f32| {
+        app.window().dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(x, y),
+        });
+        slint::platform::update_timers_and_animations();
+    };
+    move_to(at.x + size.width / 2.0, at.y + size.height / 3.0);
+    assert!(summary().ends_with("/ f02.CR3"), "{}", summary());
+    move_to(at.x + size.width / 2.0, 5.0);
+    assert_eq!(summary(), before, "the open one's again");
 }

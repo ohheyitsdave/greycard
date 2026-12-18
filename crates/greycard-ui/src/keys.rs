@@ -156,7 +156,7 @@ const POINTER: &[Binding] = &[
     shown(
         &[],
         "Ctrl+click",
-        marked::tr!("Add a frame to the selection, or take it out"),
+        marked::tr!("Add a frame to the selection, or remove it"),
     ),
     shown(
         &[],
@@ -192,6 +192,17 @@ pub(crate) const TABLE: &[Group] = &[
                 "↑ ↓",
                 marked::tr!("In the grid, the frame above or below (with Shift, added)"),
             ),
+            // Lightroom's Compare keys, with the photo C pinned.
+            line(
+                &["Down"],
+                marked::tr!("In Compare, swap the pinned frame with the one beside it"),
+            ),
+            line(
+                &["Up"],
+                marked::tr!(
+                    "In Compare, pin the frame on the right in place of the left one, and bring in the next"
+                ),
+            ),
             shown(
                 // With Ctrl too, as master took them.
                 &[
@@ -225,7 +236,7 @@ pub(crate) const TABLE: &[Group] = &[
     },
     Group {
         // Keys sheet: a heading
-        title: marked::tr!("Views"),
+        title: marked::tr!("Modules and views"),
         lines: &[
             act(
                 "library",
@@ -235,12 +246,29 @@ pub(crate) const TABLE: &[Group] = &[
             act(
                 "loupe",
                 &["E"],
-                marked::tr!("The Loupe (one frame), in the mode it was left in: Cull or Develop"),
+                marked::tr!("In Library, the Loupe on one frame; in Develop, the Edit tab"),
             ),
             act(
                 "develop",
                 &["D"],
                 marked::tr!("Develop: the Loupe with the edit panel"),
+            ),
+            acts(
+                "workspace-library",
+                &["Ctrl+1", "Ctrl+Alt+1"],
+                "Ctrl+1 or Ctrl+Alt+1",
+                marked::tr!("Library, as it was left: the grid, the Loupe, or Compare"),
+            ),
+            acts(
+                "workspace-develop",
+                &["Ctrl+2", "Ctrl+Alt+2"],
+                "Ctrl+2 or Ctrl+Alt+2",
+                marked::tr!("Develop, on the open frame"),
+            ),
+            act(
+                "info",
+                &["I"],
+                marked::tr!("Info: the frame's metadata, and back"),
             ),
             act("lightbox", &["L"], marked::tr!("The lightbox, and back")),
             act(
@@ -248,21 +276,18 @@ pub(crate) const TABLE: &[Group] = &[
                 &["J"],
                 marked::tr!("In the lightbox, the rating, flag, and label on the tiles, or not"),
             ),
+            // The black and white's other line, as J has two: Compare
+            // has no black and white.
             act(
-                "cull",
-                &["C"],
-                marked::tr!("Cull; in the Loupe, Cull or Develop in turn"),
-            ),
-            act(
-                "compare",
+                "black-white",
                 &["V"],
-                marked::tr!("In Cull, compare two or four frames"),
+                marked::tr!("In Compare, two or four frames side by side"),
             ),
             shown(
                 &["Return"],
                 "Enter",
                 marked::tr!(
-                    "Open the frame chosen in the grid or the lightbox; from Cull, Develop"
+                    "Open the frame selected in the grid or the lightbox; from the Loupe, Develop"
                 ),
             ),
             shown(
@@ -276,13 +301,13 @@ pub(crate) const TABLE: &[Group] = &[
             line(
                 &["Tab"],
                 marked::tr!(
-                    "Hide the panels and the filmstrip, and bring them back (in the grid, the left pane)"
+                    "Hide the panels and the filmstrip, and bring them back (in the grid, the side panels; in the lightbox, the left panel)"
                 ),
             ),
             shown(
                 &["F6", "F7", "F8"],
                 "F6, F7, F8",
-                marked::tr!("The filmstrip, the left pane or the develop panel alone"),
+                marked::tr!("The filmstrip, the left panel, or the develop panel alone"),
             ),
             // Not on a Mac (`NOT_MAC`).
             line(&["F11"], marked::tr!("Full screen, and back")),
@@ -300,7 +325,7 @@ pub(crate) const TABLE: &[Group] = &[
             ),
             line(
                 &["Shift+I"],
-                marked::tr!("Fold or show the frame details and scopes"),
+                marked::tr!("Fold or unfold the frame details and scopes"),
             ),
             act(
                 "peaking",
@@ -337,7 +362,7 @@ pub(crate) const TABLE: &[Group] = &[
                 &["6", "7", "8", "9"],
                 // Keys sheet: the key column for the label keys
                 marked::tr!("6 to 9"),
-                marked::tr!("Red, yellow, green or blue label (again to clear)"),
+                marked::tr!("Red, yellow, green, or blue label (again to clear)"),
             ),
             pair(
                 ["turn-left", "turn-right"],
@@ -348,7 +373,7 @@ pub(crate) const TABLE: &[Group] = &[
             act(
                 "collection",
                 &["B"],
-                marked::tr!("Add the selected frames to a collection, or take them out"),
+                marked::tr!("Add the selected frames to a collection, or remove them"),
             ),
             act(
                 "stack",
@@ -359,7 +384,7 @@ pub(crate) const TABLE: &[Group] = &[
             shown(
                 &["S", "Shift+S"],
                 "S, Shift+S",
-                marked::tr!("In the grid, open or close a stack; make the frame its top"),
+                marked::tr!("In the grid, fold or unfold a stack; make the frame its top"),
             ),
             // A brace is Shift and a bracket on most boards.
             shown(
@@ -403,7 +428,35 @@ pub(crate) const TABLE: &[Group] = &[
                 &["Ctrl+Shift+S"],
                 marked::tr!("Sync the selected frames to the open one"),
             ),
-            act("crop", &["R"], marked::tr!("Crop, and Done")),
+            acts("crop", &["C", "R"], "C or R", marked::tr!("Crop, and Done")),
+            // Crop's other line, as J has two: Library has no crop, and
+            // C is Lightroom's Compare key there.
+            acts(
+                "crop",
+                &["C", "R"],
+                "C or R",
+                marked::tr!(
+                    "In Library, Compare with the open frame pinned; in Compare, unpin or pin it"
+                ),
+            ),
+            acts(
+                "remove",
+                &["H", "Q"],
+                "H or Q",
+                marked::tr!("Retouch: heal, clone, and fill, and back"),
+            ),
+            act(
+                "effects",
+                &["Shift+E"],
+                marked::tr!(
+                    "Effects: vignette, grain, bloom, halation, diffusion, and lens blur, and back"
+                ),
+            ),
+            act(
+                "film",
+                &["Shift+F"],
+                marked::tr!("Film: the negative and the paper it is printed on, and back"),
+            ),
             act(
                 "white-balance",
                 &["W"],
@@ -438,12 +491,10 @@ pub(crate) const TABLE: &[Group] = &[
                 "Ctrl+[ Ctrl+]",
                 marked::tr!("Brush opacity, less and more"),
             ),
-            // V's other line, as J has two: Lightroom's key for the
-            // black and white, where nothing is compared.
+            // Lightroom's key for the black and white.
             act(
-                "compare",
+                "black-white",
                 &["V"],
-                // Keys sheet: V outside Cull
                 marked::tr!("In Develop, black and white on and off"),
             ),
             act("show-mask", &["O"], marked::tr!("Show the mask")),
@@ -465,6 +516,23 @@ pub(crate) const TABLE: &[Group] = &[
                 "original",
                 &["\\"],
                 marked::tr!("Show the frame as it was, and back"),
+            ),
+            // Backslash's other line, as J has two: Compare shows no
+            // Original.
+            act(
+                "original",
+                &["\\"],
+                marked::tr!("In Compare, open the pinned frame or the one beside it"),
+            ),
+            act(
+                "before-after",
+                &["Y"],
+                marked::tr!("Show the original beside the edit, and back"),
+            ),
+            act(
+                "before-after-layout",
+                &["Shift+Y"],
+                marked::tr!("Side by side or split"),
             ),
         ],
     },
@@ -492,12 +560,12 @@ pub(crate) const TABLE: &[Group] = &[
     },
     Group {
         // Keys sheet: a heading
-        title: marked::tr!("Files, sheets and help"),
+        title: marked::tr!("Files, menus, and help"),
         lines: &[
             shown(
                 &["Ctrl+F", "/"],
                 "Ctrl+F or /",
-                marked::tr!("Filter the folder by rating, flag, label or words"),
+                marked::tr!("Filter the folder by rating, flag, label, name, or keyword"),
             ),
             act("open", &["Ctrl+O"], marked::tr!("Open a folder")),
             act(
@@ -512,13 +580,13 @@ pub(crate) const TABLE: &[Group] = &[
                 marked::tr!("Export with the last settings"),
             ),
             act("settings", &["Ctrl+,"], marked::tr!("Settings")),
-            act("keys", &["?"], marked::tr!("The keys sheet")),
+            act("keys", &["?"], marked::tr!("The list of keys")),
             // Not on a Mac (`NOT_MAC`).
             line(&["Ctrl+Q"], marked::tr!("Quit")),
             line(
                 &["Esc"],
                 marked::tr!(
-                    "Close a sheet, put a tool down, leave the crop, let go of a set, or go back to one frame"
+                    "Close a menu, put a tool down, leave the crop, let go of a selection, or go back to one frame"
                 ),
             ),
         ],
@@ -1208,7 +1276,7 @@ fn said(chord: &str, mac: bool) -> String {
 }
 
 /// Ctrl as the platform names it.
-fn platform(text: &str, mac: bool) -> String {
+pub(crate) fn platform(text: &str, mac: bool) -> String {
     if mac {
         text.replace("Ctrl+", "Cmd+")
     } else {
@@ -1412,6 +1480,7 @@ pub(crate) fn load(app: &App, saved: &BTreeMap<String, String>) {
     KEYMAP.with(|m| *m.borrow_mut() = map);
     show(app, "");
     show_bindings(app);
+    crate::sidebars::show(app);
 }
 
 /// The bindings changed from the Settings sheet: logged, written to
@@ -1424,6 +1493,21 @@ fn changed(app: &App, state: &Rc<Shared>) {
     crate::panel::prefs::keep(&state.borrow(), |s| s.keys = saved);
     show(app, "");
     show_bindings(app);
+    crate::sidebars::show(app);
+}
+
+/// Current chord bound to the action with id `action_id`, or empty if unbound or unknown.
+pub(crate) fn bound_now(action_id: &str) -> String {
+    if action_id.is_empty() {
+        return String::new();
+    }
+    with_map(|m| {
+        actions()
+            .iter()
+            .find(|a| a.id == action_id)
+            .map(|a| m.chord_of(a).to_string())
+            .unwrap_or_default()
+    })
 }
 
 /// The Settings sheet's Keys section: a press taken as an action's

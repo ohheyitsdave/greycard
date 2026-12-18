@@ -1,12 +1,8 @@
 import { Theme } from "../theme.slint";
 import { ButtonKeys, Typing } from "globals.slint";
 import { TipArea } from "tip.slint";
-import { ComboBox } from "combo.slint";
+import { IconChoice } from "choice.slint";
 
-// A row of choices, one selected: for a short list of named options.
-// `options` are the values, which `current` and `selected` compare and
-// the host keeps; `labels`, when given, are the words shown for them
-// by index, so a value can stay the same in every language.
 // A second level of choices in a macOS card, under a segmented control:
 // its options as words, the chosen one in the accent and underlined, so
 // it reads as below the control above it rather than as another one.
@@ -79,9 +75,19 @@ export component TextTabs inherits HorizontalLayout {
     }
 }
 
+// A row of choices, one selected: for a short list of named options.
+// `options` are the values, which `current` and `selected` compare and
+// the host keeps; `labels`, when given, are the words shown for them
+// by index, so a value can stay the same in every language.
 export component Segmented inherits Rectangle {
     in property <[string]> options;
     in property <[string]> labels;
+    /// How many options a row holds, for a list too long or too large
+    /// for one: the options fill rows of that many, top to bottom, the
+    /// last row sharing the width among what is left. None for one row.
+    in property <int> per-row: 0;
+    /// How tall each option is.
+    in property <length> option-height: Theme.input-height - (root.padded ? 6px : 0px);
     in-out property <string> current;
     in property <bool> enabled: true;
     /// Whether a click makes its option current itself; false for a
@@ -93,30 +99,30 @@ export component Segmented inherits Rectangle {
     /// Why each option cannot be chosen, by index: one with words is
     /// greyed, takes no click, and says them in place of its tip.
     in property <[string]> why-not;
+    /// Which options lose something that cannot be had back (a file
+    /// written over), by index: one of them current is ringed and
+    /// worded in the warning red, as a `Toggle` that is `destructive`.
+    in property <[bool]> destructive;
+    /// A color shown in place of an option's words, by index: for a
+    /// choice among colors. A transparent one, or none, keeps the
+    /// words; the words are still what a screen reader says.
+    in property <[color]> swatches;
     // Whether the options are all the same width, or each just wide
     // enough for its label.
     in property <bool> equal-width: false;
     // The least room each side of an option's words, when each is as
     // wide as its words: a gap between them however tight the row.
     in property <length> label-margin: 0px;
-    /// Under Studio, the window's size (24 px options, 13 px words), for
-    /// the panel's tabs; otherwise the size inside a card (22 px, 12 px).
-    in property <bool> large: false;
-    /// Under Studio 11 px words all the same, for a row with more
-    /// options than fit at 12 (the Settings sheet's six themes).
-    in property <bool> dense: false;
     in property <bool> rounded: true;
     in property <bool> bordered: true;
     in property <bool> padded: true;
-    /// Under Studio, drawn as an outline on no ground: a row that is
-    /// not one of its neighbours' kind, as the Loupe's Cull beside the
-    /// four tabs.
+    /// Studio (D22): the window's view pair, a size larger; a row of
+    /// small words (`dense`); an outline and no ground (`outlined`), or
+    /// neither (`grounded: false`); over the scope's plate (`on-scope`).
+    in property <bool> large: false;
+    in property <bool> dense: false;
     in property <bool> outlined: false;
-    /// Under Studio, the options on no ground of their own: a row that
-    /// already sits on one, as the scope's views in the scope's box.
     in property <bool> grounded: true;
-    /// Under Studio, drawn for the scope's dark ground in either theme
-    /// (`Theme.scope-text` and the rest).
     in property <bool> on-scope: false;
     /// Whether Tab stops on it: one stop for the row, as a radio
     /// group's, where Left and Right move the choice at once. A click
@@ -136,26 +142,22 @@ export component Segmented inherits Rectangle {
     callback selected(string);
     /// Whether it has the keys.
     out property <bool> focused: root.keys-here;
-    /// Under Studio a row of more than five options, whose words would
-    /// crowd into a few pixels each (Demosaic's, the black and white's
-    /// filters, the six themes), is a pop-up instead (D22). Not one
-    /// whose options are not all choosable, which a pop-up cannot show
-    /// greyed, nor the scope's views or the panel's tabs. Its choice
-    /// goes through `selected` as a click's does, so a row whose host
-    /// sets `current` (`picks` false) works the same.
-    out property <bool> pops: Theme.mac && !root.on-scope && !root.large
-        && root.options.length > 1
-        // Any row whose words would be cut, or come within 8 px of the
-        // next (two long monitor names, a long translation).
+    property <int> per: root.per-row > 0 ? root.per-row : max(1, root.options.length);
+    property <int> rows: max(1, ceil(root.options.length / root.per));
+    /// Under Studio a row of one line whose words do not fit is a pop-up
+    /// instead (D22): more than five options, or three or more with less
+    /// than 12 px either side of each option's words at the width it is
+    /// given, or squeezed under its own width; or any whose words would
+    /// be cut. Not one whose options are not all choosable, which a
+    /// pop-up cannot show greyed, nor a row of chips or of several
+    /// lines, nor the scope's views.
+    out property <bool> pops: Theme.mac && !root.on-scope && !root.large && root.rows == 1
+        && root.swatches.length == 0 && root.options.length > 1
         && (fit.preferred-width + root.options.length * 2 * Theme.space-2 > root.width
             || (root.options.length > 2
                 && (root.options.length > 5
-                    // Squeezed under its words' own width, or stretched
-                    // to a width with less than 12 px either side of
-                    // each option's words; a row at its own width is as
-                    // it was made.
-                    || root.width < row.preferred-width - Theme.space-0
-                    || (root.width > row.preferred-width + Theme.space-0
+                    || root.width < grid.preferred-width - Theme.space-0
+                    || (root.width > grid.preferred-width + Theme.space-0
                         && fit.preferred-width + root.options.length * (2 * Theme.space-3 + Theme.space-0) > root.width))))
         && root.why-not[0] == "" && root.why-not[1] == "" && root.why-not[2] == "" && root.why-not[3] == ""
         && root.why-not[4] == "" && root.why-not[5] == "" && root.why-not[6] == "" && root.why-not[7] == "";
@@ -163,13 +165,10 @@ export component Segmented inherits Rectangle {
     pure function word(i: int) -> string {
         return i < root.labels.length ? root.labels[i] : i < root.options.length ? root.options[i] : "";
     }
-    // Every option's words end to end, at the options' size: a row
-    // whose words with 12 px either side do not fit its width crowds,
-    // and is a pop-up under Studio (D22). Never drawn.
+    // Every option's words end to end at the options' size, never drawn.
     fit := Text {
         visible: false;
         accessible-role: none;
-        // Placed and sized, so it gives the row none of its own size.
         x: 0;
         y: 0;
         width: 0;
@@ -179,10 +178,12 @@ export component Segmented inherits Rectangle {
         font-size: Theme.font-sm;
         font-weight: Theme.weight-medium;
     }
-    height: root.pops ? Theme.control-height : !Theme.mac ? Theme.control-height
-        : (root.large ? Theme.control-height : Theme.segment-height) + (root.padded ? 2 * Theme.space-0 : 0px);
+    height: root.pops ? Theme.control-height
+        : Theme.mac && root.rows == 1 ? (root.large ? Theme.control-height : Theme.segment-height) + (root.padded ? 2 * Theme.space-0 : 0px)
+        : root.rows * root.option-height + (root.rows - 1) * 2px + (root.padded ? 6px : 0px);
     border-radius: !root.rounded ? 0px : Theme.mac ? Theme.radius-group : Theme.radius-md;
-    background: root.pops || (Theme.mac && (root.outlined || !root.grounded)) ? transparent : Theme.control-off;
+    background: root.pops || (Theme.mac && (root.outlined || !root.grounded)) ? transparent
+        : Theme.mac ? Theme.control-off : Theme.base;
     // With the keys and no option of its own to ring (`at` below), the
     // ring goes round the row. macOS draws the row with no outline, an
     // `outlined` one aside.
@@ -235,6 +236,10 @@ export component Segmented inherits Rectangle {
     }
     // Whether its scope has the keys.
     property <bool> keys-here: false;
+    /// A picture before every option's words: what the row's choices
+    /// are for (the brush's, on its Add, Subtract and Erase).
+    in property <image> icon;
+    property <length> icon-room: root.icon.width > 0 ? 12px + Theme.space-1 : 0px;
     // Under the options, whose clicks are their own: an option's
     // TipArea takes the press, so a click never reaches this scope
     // and never gives it the keys (`focus-on-click` aside). Only a
@@ -272,88 +277,118 @@ export component Segmented inherits Rectangle {
         accessible-label: root.name;
         accessible-value: root.spoken;
     }
-    if root.pops: ComboBox {
+    // Under Studio, the row as a pop-up (`pops`): its choice goes through
+    // `selected` as a click's does.
+    if root.pops: IconChoice {
         width: root.width;
-        // A pop-up's height whatever the row was given (a sheet's 32).
         height: Theme.control-height;
         y: (root.height - self.height) / 2;
         enabled: root.enabled;
-        label: root.name;
-        model: root.labels.length >= root.options.length ? root.labels : root.options;
-        current-index: root.at;
-        // A choice made in the pop-up sets its index and ends the
-        // binding above; the row's own changes (an undo, a preset)
-        // still reach it through this.
-        property <int> shows: root.at;
-        changed shows => { self.current-index = self.shows; }
-        selected(v) => { root.pick(self.current-index); }
+        name: root.name;
+        tab-stop: root.tab-stop;
+        options: root.options;
+        labels: root.labels;
+        current: root.current;
+        selected(v) => {
+            Typing.close-all();
+            if (root.picks) { root.current = v; }
+            root.selected(v);
+        }
     }
     // Laid out under the pop-up too, unseen, so the row keeps the size
     // its options give it.
-    row := HorizontalLayout {
+    grid := VerticalLayout {
         padding: !root.padded ? 0px : Theme.mac ? 2px : 3px;
         spacing: 2px;
-        for option[i] in root.options: seg := Rectangle {
-            property <bool> on: option == root.current;
-            property <bool> usable: root.why-not[i] == "";
-            opacity: root.pops ? 0 : 1;
-            border-radius: !root.rounded ? 0px : Theme.mac ? Theme.radius-md : Theme.radius-sm;
-            background: on ? (!Theme.mac ? Theme.raised : root.on-scope ? Theme.scope-segment-on : Theme.seg-on)
-                : (t.has-hover && root.enabled && usable ? (Theme.mac && root.on-scope ? Theme.scope-line : Theme.control-hover) : transparent);
-            animate background { duration: Theme.quick; }
-            drop-shadow-color: on ? Theme.knob-shadow : transparent;
-            drop-shadow-blur: 2px;
-            drop-shadow-offset-y: 1px;
-            // The keys' ring, on the option they move from.
-            border-width: root.keys-here && i == root.at ? 2px : 0;
-            border-color: Theme.focus-ring;
-            // Each option a radio button, named by its words; its key,
-            // for automation, the option itself.
-            accessible-role: radio-button;
-            accessible-label: label.text;
-            accessible-id: option;
-            accessible-checkable: true;
-            accessible-checked: on;
-            accessible-action-default => {
-                if (root.enabled && usable) { root.pick(i); }
-            }
-            // As wide as its words at their heavier weight, chosen or
-            // not: choosing an option moves none of the others.
-            property <length> words-width: max(label.preferred-width, heavy.preferred-width);
-            min-width: root.equal-width ? 0px : words-width + 2 * root.label-margin;
-            preferred-width: root.equal-width ? 0px : words-width + 2 * root.label-margin;
-            heavy := Text {
-                visible: false;
-                accessible-role: none;
-                text: label.text;
-                // The label's own size: under Studio a size larger.
-                font-size: label.font-size;
-                font-weight: Theme.weight-medium;
-            }
-            label := Text {
-                // Said once, by its radio button.
-                accessible-role: none;
-                text: i < root.labels.length ? root.labels[i] : option;
-                color: !usable ? Theme.text-muted
-                    : Theme.mac && root.on-scope ? (on ? Theme.scope-text-strong : Theme.scope-text)
-                    : on ? Theme.text : Theme.text-secondary;
-                font-size: !Theme.mac || root.dense ? Theme.font-xs : root.large ? Theme.font-md : Theme.font-sm;
-                font-weight: on || (Theme.mac && !root.dense) ? Theme.weight-medium : Theme.weight-regular;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                // Only an equal-width option can be narrower than its
-                // words: a long one (a profile's description) is cut.
-                overflow: elide;
-            }
-            t := TipArea {
-                enabled: root.enabled && !root.pops;
-                words: usable ? root.tips[i] : root.why-not[i];
-                mouse-cursor: usable ? MouseCursor.pointer : MouseCursor.default;
-                clicked => {
-                    if (!usable) { return; }
-                    Typing.close-all();
-                    if (root.picks) { root.current = option; }
-                    root.selected(option);
+        for r in root.rows: HorizontalLayout {
+            spacing: 2px;
+            for k in min(root.per, root.options.length - r * root.per): seg := Rectangle {
+                property <int> i: r * root.per + k;
+                property <string> option: root.options[i];
+                property <bool> on: option == root.current;
+                property <bool> usable: root.why-not[i] == "";
+                property <bool> dire: on && i < root.destructive.length && root.destructive[i];
+                opacity: root.pops ? 0 : 1;
+                border-radius: !root.rounded ? 0px : Theme.mac ? Theme.radius-md : Theme.radius-sm;
+                background: on ? (!Theme.mac ? Theme.raised : root.on-scope ? Theme.scope-segment-on : Theme.seg-on)
+                    : (t.has-hover && root.enabled && usable ? (Theme.mac ? (root.on-scope ? Theme.scope-line : Theme.control-hover) : Theme.hover) : transparent);
+                animate background { duration: Theme.quick; }
+                drop-shadow-color: on && Theme.mac ? Theme.knob-shadow : transparent;
+                drop-shadow-blur: 2px;
+                drop-shadow-offset-y: 1px;
+                // The keys' ring, on the option they move from.
+                border-width: root.keys-here && i == root.at ? 2px : dire ? 1.5px : 0;
+                border-color: root.keys-here && i == root.at ? Theme.focus-ring : Theme.warn-red;
+                // Each option a radio button, named by its words; its key,
+                // for automation, the option itself.
+                accessible-role: radio-button;
+                accessible-label: label.text;
+                accessible-id: option;
+                accessible-checkable: true;
+                accessible-checked: on;
+                accessible-action-default => {
+                    if (root.enabled && usable) { root.pick(i); }
+                }
+                property <bool> chip: i < root.swatches.length && root.swatches[i].alpha > 0;
+                // As wide as its words at their heavier weight, chosen or
+                // not: choosing an option moves none of the others.
+                property <length> words-width: max(label.preferred-width, heavy.preferred-width) + root.icon-room;
+                min-width: root.equal-width ? 0px : chip ? 32px : words-width + 2 * root.label-margin;
+                preferred-width: root.equal-width ? 0px : chip ? 32px : words-width + 2 * root.label-margin;
+                heavy := Text {
+                    visible: false;
+                    accessible-role: none;
+                    text: label.text;
+                    // The label's own size: under Studio a size larger.
+                    font-size: label.font-size;
+                    font-weight: Theme.weight-medium;
+                }
+                if chip: Rectangle {
+                    x: 5px;
+                    y: 4px;
+                    width: parent.width - 10px;
+                    height: parent.height - 8px;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border-strong;
+                    background: root.swatches[i];
+                }
+                if root.icon.width > 0 && !chip: Image {
+                    source: root.icon;
+                    colorize: label.color;
+                    width: 12px;
+                    height: 12px;
+                    x: max(0px, (parent.width - root.icon-room - min(label.preferred-width, parent.width - root.icon-room)) / 2);
+                    y: (parent.height - self.height) / 2;
+                }
+                label := Text {
+                    visible: !chip;
+                    x: root.icon-room;
+                    width: parent.width - root.icon-room;
+                    // Said once, by its radio button.
+                    accessible-role: none;
+                    text: i < root.labels.length ? root.labels[i] : option;
+                    color: !usable ? Theme.text-muted : dire ? Theme.warn-red
+                        : Theme.mac && root.on-scope ? (on ? Theme.scope-text-strong : Theme.scope-text)
+                        : on ? Theme.text : Theme.text-secondary;
+                    font-size: !Theme.mac || root.dense ? Theme.font-xs : root.large ? Theme.font-md : Theme.font-sm;
+                    font-weight: on || (Theme.mac && !root.dense) ? Theme.weight-medium : Theme.weight-regular;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    // Only an equal-width option can be narrower than its
+                    // words: a long one (a profile's description) is cut.
+                    overflow: elide;
+                }
+                t := TipArea {
+                    enabled: root.enabled && !root.pops;
+                    words: usable ? root.tips[i] : root.why-not[i];
+                    mouse-cursor: usable ? MouseCursor.pointer : MouseCursor.default;
+                    clicked => {
+                        if (!usable) { return; }
+                        Typing.close-all();
+                        if (root.picks) { root.current = option; }
+                        root.selected(option);
+                    }
                 }
             }
         }

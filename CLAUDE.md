@@ -26,7 +26,7 @@
 - Sites under a Studio theme (`Theme.mac`) name tokens of
   `ui/theme.slint`, never a number or a colour; strokes up to 2 px
   aside. `tests/studio_tokens.rs` holds this, and
-  `tests/design_tokens.rs` holds `theme.slint` to `tokens.json` (§915).
+  `tests/design_tokens.rs` holds `theme.slint` to `tokens.json` (§950).
 - A value the design system lacks goes into it first, then into
   `theme.slint`, then to its site.
 - A visible change is looked at in Studio and Studio Light, and
@@ -35,11 +35,23 @@
   agreed before it is built.
 
 ## Before finishing a change
-- `cargo test`, `cargo clippy --all-targets`, `cargo fmt`. All three clean.
+- `cargo test -p <crate>` for each affected crate, `cargo clippy
+  --all-targets`, `cargo fmt`. All three clean. Affected means the crates
+  you changed and the ones that depend on what you changed in them. Leave
+  the whole suite to CI, unless the change reaches most of the workspace.
 - Every pipeline op gets a CPU reference with a test. GPU implementations are
   checked against those.
+- New or changed UI text follows `docs/ui-words.md` and passes
+  `python3 scripts/ui-words-check.py`. Diagnostics go to the log, not the UI.
 
 ## Docs
+- The maintainer is Jess Olmstead; `git config user.name` says who you are
+  working for. For anyone else, the docs rules in `CONTRIBUTING.md` ("A
+  pull request") override the ones below: a note is `docs/notes/<slug>.md`
+  with no number in its name or title, the changelog lines go in the pull
+  request's description, and `docs/notes.md`, `docs/changelog.md`,
+  `docs/roadmap.md`, and `docs/backlog.md` are left alone. The maintainer
+  does the numbering, index, changelog, and roadmap at the merge.
 - `docs/notes/` is the design and strategy record: one file a section,
   `NNN-slug.md`, numbered in order and never renumbered, with its line in
   the index `docs/notes.md`. `§N` anywhere in the repo means section N. A

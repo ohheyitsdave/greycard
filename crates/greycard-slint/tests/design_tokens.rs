@@ -1,4 +1,4 @@
-//! `ui/theme.slint` says what the design system says (§915): every
+//! `ui/theme.slint` says what the design system says (§950): every
 //! token of `docs/design/tokens.json` the code has is compared with
 //! the value `theme.slint` gives it under the Studio themes, dark and
 //! light. A token the code lacks is named in [`NOT_IN_CODE`], so a
@@ -91,7 +91,7 @@ const PROPERTY: [(&str, &str); 76] = [
     ("size-slider", "size-slider"),
     ("scope-height", "scope-height"),
     ("row-action", "row-action"),
-    ("section-head", "section-head"),
+    ("section-strip", "section-strip"),
     ("icon-button", "icon-button"),
     // The text styles, by their size.
     ("title-large", "title-large"),
@@ -320,7 +320,7 @@ fn theme_slint_says_what_the_design_system_says() {
     assert!(
         report.is_empty(),
         "theme.slint and the design system (docs/design/tokens.json) differ; \
-         change the design system first, then theme.slint (§915):\n{report}"
+         change the design system first, then theme.slint (§950):\n{report}"
     );
 }
 

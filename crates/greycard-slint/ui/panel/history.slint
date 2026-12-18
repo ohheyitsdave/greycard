@@ -1,9 +1,9 @@
 // The left bar's record of the edit: the snapshots kept by name, and
 // the history's steps.
 
-import { LineEdit } from "std-widgets.slint";
+
 import { Theme } from "../theme.slint";
-import { Section, PanelButton, TipArea, ScrollPane } from "../controls.slint";
+import { Section, PanelButton, TipArea, ScrollPane, TextField } from "../controls.slint";
 import { HistoryRow } from "../structs.slint";
 
 /// A snapshot row's icon: its picture, lit under the pointer, and
@@ -38,6 +38,9 @@ component SnapshotIcon inherits Rectangle {
 }
 
 export component SnapshotsSection inherits Section {
+    // Its + menu: the edit as it is, kept.
+    adds: [{ text: @tr("Take snapshot"), key: "take", enabled: root.selected >= 0 }];
+    add-chosen(k) => { root.snapshot-taken(); }
     in-out property <int> selected;
     in-out property <[string]> snapshot-names;
     in-out property <int> snapshot-editing;
@@ -84,9 +87,6 @@ export component SnapshotsSection inherits Section {
 
     title: @tr("SNAPSHOTS");
     title-flat: @tr("Snapshots");
-    // Under Studio the heading's "+" takes a snapshot.
-    add-words: Theme.mac ? @tr("Take") : "";
-    added => { if (root.selected >= 0) { root.snapshot-taken(); } }
     icon: @image-url("../icons/image.svg");
     collapsed <=> root.collapsed-snapshots;
     shares: true;
@@ -164,9 +164,9 @@ export component SnapshotsSection inherits Section {
                         // area sit under it.
                         padding-right: Theme.space-1 + Theme.scrollbar-band;
                         spacing: 0px;
-                        if root.snapshot-editing == i: LineEdit {
+                        if root.snapshot-editing == i: TextField {
                             // The snapshot's name, as it is typed.
-                            accessible-label: @tr("Name");
+                            name: @tr("Name");
                             text: name;
                             font-size: Theme.list-text;
                             height: snapshot-box.height - 2px;
@@ -261,19 +261,7 @@ export component SnapshotsSection inherits Section {
             wrap: word-wrap;
         }
     }
-    if !Theme.mac: Rectangle { height: Theme.space-1; }
-    // Under Studio the heading's "+" takes one instead.
-    if !Theme.mac: HorizontalLayout {
-        padding-left: Theme.mac ? Theme.space-2 : 0px;
-        padding-right: Theme.mac ? Theme.space-2 : 0px;
-        take-button := PanelButton {
-            // Snapshots: take a snapshot of the edit as it is
-            text: @tr("Take");
-            icon: @image-url("../icons/plus.svg");
-            enabled: root.selected >= 0;
-            clicked => { root.snapshot-taken(); }
-        }
-    }
+    Rectangle { height: Theme.space-1; }
 }
 
 export component HistorySection inherits Section {
@@ -289,9 +277,9 @@ export component HistorySection inherits Section {
 
     title: @tr("HISTORY");
     title-flat: @tr("History");
-    action: root.resettable ? @tr("Reset to Original") : "";
-    action-clicked => { root.reset-asked(); }
     icon: @image-url("../icons/undo-2.svg");
+    action: root.resettable ? @tr("Reset to original") : "";
+    action-clicked => { root.reset-asked(); }
     collapsed <=> root.collapsed-history;
     shares: true;
     body-spacing: Theme.space-1;

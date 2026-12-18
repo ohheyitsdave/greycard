@@ -241,6 +241,7 @@ impl Plan {
             keep_poll,
         } = self;
         let list = roots.list().to_vec();
+        super::checks::set_roots(&list);
         let offline = offline_of(&list, ROOT_WAIT);
         let online: Vec<PathBuf> = list
             .iter()
@@ -485,7 +486,10 @@ fn take_launch(st: &mut State, launch: Launch) {
             order.len()
         );
         st.views.library.launch_left = order.len();
-        indexer.launch(order, left_out);
+        indexer.launch(order.clone(), left_out);
+        for root in &order {
+            crate::jobs::index_root_queued(st, root);
+        }
     }
 }
 
@@ -660,6 +664,7 @@ fn send_build(app: &App, plan: Plan) -> bool {
                     let mut st = state.borrow_mut();
                     f(&mut st);
                     show(&st, &app);
+                    st.work.jobs.show(&app);
                     crate::panel::archive::rejects::run_due(&mut st, &app);
                 });
             };

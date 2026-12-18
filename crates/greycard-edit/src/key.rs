@@ -85,7 +85,10 @@ pub const DEVELOP_RECIPE: u32 = 8;
 /// 8: Texture's wider epsilon and soft knee, by the engine's recipes
 /// (0x800f and 0x8010), as at 3: the Detail section is past the masks'
 /// tap.
-pub const PROCESS_KEYED: u32 = 8;
+/// 9: the X-Trans CA's shift fitted as a lens and its guards widened
+/// above green's noise, by the engine's recipes (0x8011 and 0x8012), as
+/// at 7.
+pub const PROCESS_KEYED: u32 = 9;
 
 /// The processes re-keyed by [`greycard_core::decode::DNG_DECODE`]
 /// rather than a recipe, each with the version raised for it: the
@@ -148,6 +151,16 @@ pub const ASPECT_FRAME: &str = "aspect-frame-1";
 /// a newer build that has that version keys it apart from the picture
 /// kept here. 1: the first, 2026-11-19.
 pub const HIGHLIGHT_FILL: &str = "highlight-fill-1";
+
+/// The aggressive hot pixel repair, by version: taken into the key of
+/// an edit that asks for it ([`crate::HotPixels::Aggressive`]), so the
+/// pictures kept of such an edit are made again when it changes, and
+/// those of every other edit are kept. The normal repair is the
+/// pipeline's own, under [`DEVELOP_RECIPE`]. 1: the gate falling to
+/// four sigmas on a frame dense with defects, a defect's bleed not
+/// sparing it, and a defect of several sites of one color taken,
+/// 2026-12-13.
+pub const HOT_PIXELS_AGGRESSIVE: &str = "hot-pixels-aggressive-1";
 
 /// The crop in force at a size other than the source's, by version:
 /// taken into the key of an edit whose crop could come out otherwise
@@ -218,6 +231,18 @@ pub const PERSON_EDGE: &str = "person-edge-1";
 /// Raised for any change to those, so every map and every picture
 /// drawn from one is made again.
 pub const DEPTH_VERSION: &str = "depth-2";
+/// The lens blur's op (core's `develop::lens_blur`) and how its depth is
+/// brought to the picture's size (`develop::depth_edge`): raised for any
+/// change to either that moves a pixel. An edit whose lens blur acts
+/// takes it in with [`DEPTH_VERSION`] ([`LENS_BLUR_STAGES`]).
+pub const LENS_BLUR: &str = "lens-blur-1";
+/// The film simulation's model (`greycard-film`) and the pack it reads
+/// (its files pinned by hash in that crate's store): raised for any
+/// change to either that moves a pixel. Taken in only while the film
+/// acts ([`crate::Film::acts`]), so no key written before it moves.
+pub const FILM: &str = "film-1";
+/// What an acting lens blur's key takes in, in order.
+pub const LENS_BLUR_STAGES: &[&str] = &[LENS_BLUR, DEPTH_VERSION];
 
 /// The learned stages `shape`'s raster is made by: Foliage is cut by
 /// the found sky, so takes the sky's too; every People mask takes the
@@ -345,7 +370,7 @@ impl Edit {
         lenses: Option<&str>,
         pipelines: impl Fn(&Shape) -> Vec<String>,
     ) -> u64 {
-        self.develop_key_read(read, lenses, pipelines, Some(LOOK_READ))
+        self.develop_key_read(read, lenses, pipelines, Some(LOOK_READ), LENS_BLUR_STAGES)
     }
 
     /// [`Edit::develop_key_with`] as 0.13.0 made it, before
@@ -363,16 +388,19 @@ impl Edit {
                     .collect()
             },
             None,
+            LENS_BLUR_STAGES,
         )
     }
 
-    /// [`Edit::develop_key_by`] with the look's reading as `look_read`.
+    /// [`Edit::develop_key_by`] with the look's reading as `look_read`
+    /// and an acting lens blur's stages as `lens_blur` names them.
     fn develop_key_read(
         &self,
         read: &[Read],
         lenses: Option<&str>,
         pipelines: impl Fn(&Shape) -> Vec<String>,
         look_read: Option<&str>,
+        lens_blur: &[&str],
     ) -> u64 {
         // What reaches no pixel is taken out: the version the edit was
         // written at, the process it was made under while only one
@@ -451,10 +479,29 @@ impl Edit {
             hasher.update(&(HIGHLIGHT_FILL.len() as u64).to_le_bytes());
             hasher.update(HIGHLIGHT_FILL.as_bytes());
         }
-        if let Some(look_read) = look_read.filter(|_| !self.look_lut.lut.is_none()) {
+        if self.hot_pixels == crate::HotPixels::Aggressive {
+            hasher.update(b"hot pixels aggressive\0");
+            hasher.update(&(HOT_PIXELS_AGGRESSIVE.len() as u64).to_le_bytes());
+            hasher.update(HOT_PIXELS_AGGRESSIVE.as_bytes());
+        }
+        if let Some(look_read) = look_read.filter(|_| self.look_lut.acting().is_some()) {
             hasher.update(b"look read\0");
             hasher.update(&(look_read.len() as u64).to_le_bytes());
             hasher.update(look_read.as_bytes());
+        }
+        // The lens blur's op and the depth it reads, while it acts: off,
+        // it takes nothing in, so no key written before it moves.
+        if self.lens_blur.options().is_some() {
+            for stage in lens_blur {
+                hasher.update(b"lens blur\0");
+                hasher.update(&(stage.len() as u64).to_le_bytes());
+                hasher.update(stage.as_bytes());
+            }
+        }
+        if self.film.acts() {
+            hasher.update(b"film\0");
+            hasher.update(&(FILM.len() as u64).to_le_bytes());
+            hasher.update(FILM.as_bytes());
         }
         for Read { name, contents } in read {
             hasher.update(&(name.len() as u64).to_le_bytes());
@@ -518,6 +565,33 @@ mod tests {
 
     fn key(edit: &Edit, lenses: Option<&str>) -> u64 {
         edit.develop_key_with(&[], lenses)
+    }
+
+    /// The Negative section is in the key when it is on, and out of
+    /// it when it is off: a normal positive's key is the one it had
+    /// before the section existed, because the off section writes
+    /// nothing.
+    #[test]
+    fn a_negative_on_changes_the_key_and_a_negative_off_keeps_it() {
+        let plain = Edit::default();
+        assert!(!plain.to_json().contains("\"negative\""));
+        let plain_key = key(&plain, None);
+        let mut on = plain.clone();
+        on.negative = crate::Negative::on(crate::NegativeKind::ColorNegative);
+        on.negative.base = [0.72, 0.41, 0.26];
+        on.negative.base_source = crate::BaseSource::Sampled;
+        assert_ne!(key(&on, None), plain_key);
+        // Off again, with the base kept for when it goes back on: the
+        // picture is the positive, but the kept base is in the key,
+        // as any other kept value is.
+        on.negative.enabled = false;
+        assert_ne!(key(&on, None), plain_key);
+        // The version is zeroed in the key: two edits differing only
+        // in the version they were written at have the same key.
+        let old = Edit::from_json(r#"{"version": 10, "light": {"exposure": 0.5}}"#).unwrap();
+        let mut v10 = old.clone();
+        v10.version = 10;
+        assert_eq!(key(&old, None), key(&v10, None));
     }
 
     /// A mask's Refine edge is another picture: the key moves with it,
@@ -712,7 +786,10 @@ mod tests {
             key_before_the_aspect_frame(&edit),
             "the key as it was"
         );
-        edit.look_lut.lut = crate::look::LutChoice::None;
+        // Switched off, no table is read.
+        edit.look_lut.enabled = false;
+        assert_eq!(key(&edit, None), key_before_the_aspect_frame(&edit));
+        edit.look_lut = Default::default();
         assert_eq!(key(&edit, None), key_before_the_aspect_frame(&edit));
     }
 
@@ -1056,6 +1133,68 @@ mod tests {
             with(Shape::Sky { picks: Vec::new() }).develop_key_with(&[], None),
             with(Shape::Sky { picks: Vec::new() }).develop_key_by(&[], None, |_| Vec::new()),
         );
+    }
+
+    /// The lens blur's op and the depth's version are in the key of an
+    /// edit whose lens blur acts, and of no other: the default edit and
+    /// one with the blur off or at no Amount keep the key they had with
+    /// nothing of it taken in, and an acting one's moves with either
+    /// version.
+    #[test]
+    fn the_lens_blur_s_versions_key_its_edits_alone() {
+        let key = |edit: &Edit, versions: &[&str]| {
+            edit.develop_key_read(
+                &[],
+                None,
+                |shape| {
+                    mask_pipelines(shape)
+                        .iter()
+                        .map(|v| v.to_string())
+                        .collect()
+                },
+                Some(LOOK_READ),
+                versions,
+            )
+        };
+        let mut off = Edit::default();
+        off.lens_blur.amount = 0.6;
+        let mut none = Edit::default();
+        none.lens_blur.enabled = true;
+        none.lens_blur.amount = 0.0;
+        for edit in [&Edit::default(), &off, &none] {
+            assert_eq!(edit.develop_key_with(&[], None), key(edit, &[]));
+        }
+        let mut on = Edit::default();
+        on.lens_blur.enabled = true;
+        on.lens_blur.amount = 0.6;
+        let now = on.develop_key_with(&[], None);
+        assert_ne!(now, key(&on, &[]), "the versions are in it");
+        assert_eq!(now, key(&on, &[LENS_BLUR, DEPTH_VERSION]));
+        assert_ne!(now, key(&on, &["lens-blur-raised", DEPTH_VERSION]));
+        assert_ne!(now, key(&on, &[LENS_BLUR, "depth-raised"]));
+    }
+
+    /// The film's version is in the key of an edit whose film acts and
+    /// of no other; a default film writes nothing, so an edit read from
+    /// a file written before it keys as it did.
+    #[test]
+    fn the_film_keys_its_edits_alone() {
+        let before = Edit::from_json(r#"{"version": 10, "light": {"exposure": 0.5}}"#).unwrap();
+        let mut now = before.clone();
+        now.film = crate::Film::default();
+        assert_eq!(
+            before.develop_key_with(&[], None),
+            now.develop_key_with(&[], None)
+        );
+        assert!(!now.to_json().contains("film"));
+        let mut on = before.clone();
+        on.film.enabled = true;
+        on.film.negative = "kodak_portra_400".into();
+        on.film.paper = "kodak_portra_endura".into();
+        let mut off = on.clone();
+        off.film.enabled = false;
+        let keys = [&before, &on, &off].map(|e| e.develop_key_with(&[], None));
+        assert!(keys[0] != keys[1] && keys[1] != keys[2] && keys[0] != keys[2]);
     }
 
     /// The camera's frame takes part in the key of an edit with no

@@ -5,8 +5,8 @@ use greycard_edit::curve::Channel;
 use greycard_edit::grading::Range;
 use greycard_edit::mask::Shape;
 use greycard_edit::{
-    Color, Curves, Demosaic, Edit, Grain, Learned, Light, LocalWhite, Look, Mixer, Vignette,
-    WhiteBalance,
+    BaseSource, Color, Curves, Demosaic, Edit, Grain, Learned, Light, LocalWhite, Look, Mixer,
+    Negative, NegativeKind, Vignette, WhiteBalance,
 };
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -21,6 +21,7 @@ use crate::panel::curve::{
     current_channel, curve_points, draw_curve, panel_parametric, select_point, set_curve_points,
     set_panel_parametric, unless_unmoved,
 };
+use crate::panel::drag::Shown;
 use crate::panel::history::show_history;
 use crate::panel::mask::{
     component_invert, component_names, component_on, heading_name, show_component,
@@ -44,6 +45,32 @@ pub(crate) fn edit_to_develop(app: &App, edit: &Edit) -> Edit {
     let mut shown = edit.clone();
     if app.get_picking() == "Defringe" {
         shown.lens.defringe = false;
+    }
+    // The negative's dropper reads the clear film off the scan, so
+    // with the conversion on there is no clear film left to read:
+    // while it is out the picture is developed with the conversion
+    // off, which is both what the user needs to see to aim and what
+    // the conversion itself takes as its input. At As shot white,
+    // as the conversion develops the scan: the panel's white
+    // balance acts on the positive, so a base sampled at it would
+    // be stale the moment the slider moved.
+    if app.get_picking() == "Negative" {
+        shown.negative.enabled = false;
+        shown.white_balance = WhiteBalance::AsShot;
+        // And without what acts on the positive after the stage:
+        // the defringe, the retouch, the Detail section, the lens
+        // blur, the effects, the sharpen, and the Film simulation
+        // would move the sampled base off the transmittance the
+        // stage receives.
+        shown.lens.defringe = false;
+        shown.retouch.enabled = false;
+        shown.detail.enabled = false;
+        shown.lens_blur.enabled = false;
+        shown.effects.bloom.enabled = false;
+        shown.effects.halation.enabled = false;
+        shown.effects.diffusion.enabled = false;
+        shown.sharpen.enabled = false;
+        shown.film.enabled = false;
     }
     shown
 }
@@ -93,7 +120,8 @@ pub(crate) fn current_turn(st: &State) -> u8 {
         .map_or(0, |s| s.turn)
 }
 
-/// How long the sliders must rest before a develop starts.
+/// How long the controls must rest before a develop starts, but for a
+/// held develop slider's ([`develop_held`]).
 pub(crate) const DEBOUNCE_MS: u64 = 300;
 
 /// The slider a timing run moves: `--time-sharpen` the sharpen's
@@ -125,6 +153,9 @@ pub(crate) fn time_moves(st: &mut State, app: &App) {
 }
 
 fn time_move(st: &mut State, app: &App, which: Timed) {
+    // With the before and after view on, the first move waits for the
+    // Original beside the edit.
+    let waits = crate::panel::beside::waits(st);
     let (name, timing) = match which {
         Timed::Sharpen => ("sharpen", &mut st.launch.time_sharpen),
         Timed::Clarity => ("clarity", &mut st.launch.time_clarity),
@@ -134,6 +165,9 @@ fn time_move(st: &mut State, app: &App, which: Timed) {
     let Some((left, sent, samples)) = timing.as_mut() else {
         return;
     };
+    if waits && sent.is_none() && samples.is_empty() {
+        return;
+    }
     if let Some(at) = sent.take() {
         let ms = at.elapsed().as_secs_f64() * 1e3;
         tracing::info!("{name} move to frame: {ms:.1} ms");
@@ -212,7 +246,7 @@ fn send_move(st: &mut State, app: &App, which: Timed, low: bool) {
     st.develop.generation += 1;
     app.set_busy(true);
     let job = Job::Develop {
-        edit: st.develop.edit.clone(),
+        edit: edit_to_develop(app, &st.develop.edit),
         generation: st.develop.generation,
         turn: current_turn(st),
         of: develop_of(st),
@@ -224,12 +258,13 @@ fn send_move(st: &mut State, app: &App, which: Timed, low: bool) {
     });
 }
 
-/// A control on the frame moved, its preview drawn at once and its
-/// develop to come once the controls rest: the worker's background
-/// work stands aside, and the drag is timed for the log.
-pub(crate) fn moving(worker: &Worker) {
+/// A control on the frame moved, its preview drawn at once where the
+/// viewport draws it and its develop to come: the worker's background
+/// work stands aside, and the drag is timed for the log, the move first
+/// on the frame `shown` says.
+pub(crate) fn moving(worker: &Worker, shown: Shown) {
     worker.window_at_work();
-    crate::panel::drag::moved(std::time::Instant::now());
+    crate::panel::drag::moved(std::time::Instant::now(), shown);
 }
 
 /// The window draws on the card at every move of a drag that changes
@@ -300,7 +335,73 @@ pub(crate) fn refused_waiting(st: &mut State, app: &App) -> bool {
     true
 }
 
-/// Write the current file's sidecar once the panel has rested.
+/// A develop slider let go: the rest that records its drag starts
+/// over from the release, so a drag is one step however long it was
+/// held still, and a double-click's jump and reset still fall into
+/// one. Nothing when no save is due, so a click that moved nothing
+/// records nothing. A move still waiting on the develop in flight is
+/// where the slider was let go: it is sent now, and the develop of the
+/// older value gives way to it. So is the develop in full of a drag
+/// drawn reduced ([`full_owed`]), whether or not a move waits; any
+/// other drag's last develop is the picture already.
+pub(crate) fn slider_released(st: &mut State, app: &App, worker: &Worker) {
+    if st.develop.save_timer.running() {
+        st.develop.save_timer.restart();
+    }
+    st.develop.held_reduced.said = None;
+    if move_waits(st) || full_owed(st) {
+        send_develop(st, app, worker);
+    }
+}
+
+/// Whether the edit's last develop sent was a held slider's reduced one
+/// and none in full has been since: the picture on screen, or on its
+/// way there, is not the edit's, and one has to follow.
+pub(crate) fn full_owed(st: &State) -> bool {
+    st.develop.held_reduced.owed == Some(st.develop.generation)
+}
+
+/// The develop in full owed, sent where the drag will not send it or
+/// the reduced picture no longer serves: its slider gone with no release
+/// heard (a tab switched under it), or the view zoomed in while it is
+/// held. Asked as a tab changes and on every frame.
+pub(crate) fn full_when_due(st: &mut State, app: &App, worker: &Worker) {
+    let held = app.global::<crate::SliderHold>().get_held();
+    if full_owed(st) && st.culling.cull.is_none() && (!held || st.develop.zoom > 0.0) {
+        if !held {
+            st.develop.held_reduced.said = None;
+        }
+        send_develop(st, app, worker);
+    }
+}
+
+/// The slider held under the pointer is gone with what it showed (a
+/// tab or a frame left with it held, culling entered): no hold
+/// stands, so the rest records again. A target switched keeps it: the
+/// same slider is under the pointer, editing the new target.
+pub(crate) fn hold_dropped(app: &App) {
+    app.global::<crate::SliderHold>().set_held(false);
+}
+
+/// The window's left button let go, or its focus lost
+/// (`side_buttons`): any hold ends as its slider's release would, even
+/// a slider that went with a sheet or a tab and will never hear it.
+/// After Slint's own routing of a release, so a slider that hears it
+/// has ended the hold itself, its last move made, and nothing is left
+/// to end here.
+pub(crate) fn hold_ends(app: &App) {
+    let hold = app.global::<crate::SliderHold>();
+    if hold.get_held() {
+        hold.set_held(false);
+        hold.invoke_released();
+    }
+}
+
+/// Write the current file's sidecar once the panel has rested. A
+/// slider still held keeps the timer going, so nothing is recorded
+/// mid-drag: its release starts the rest over ([`slider_released`]),
+/// and anything that saves a due change first (a frame left, an undo)
+/// still finds it due.
 pub(crate) fn schedule_save(st: &mut State, app_weak: slint::Weak<App>) {
     // The history's Reset to Original follows the panel at once, not
     // the step the timer records; and a wheel in hand is put down by
@@ -323,6 +424,10 @@ pub(crate) fn schedule_save(st: &mut State, app_weak: slint::Weak<App>) {
                 return;
             };
             let mut st = state.borrow_mut();
+            if app.global::<crate::SliderHold>().get_held() {
+                st.develop.save_timer.restart();
+                return;
+            }
             // A shape waiting on its download's answer is no step yet:
             // declined it goes again (`mask::drop_fresh`), and an undo
             // must not bring it back. The answer saves what is left.
@@ -330,6 +435,12 @@ pub(crate) fn schedule_save(st: &mut State, app_weak: slint::Weak<App>) {
                 return;
             }
             let edit = read_edit(&app, &st.develop.edit, st.develop.target);
+            // A film's grey match still out: the step waits for it, so
+            // the base it brings is in this step and not a second.
+            if crate::panel::film::waits(&edit.film) {
+                st.develop.save_timer.restart();
+                return;
+            }
             if save_edit_rested(&mut st, edit)
                 && let Some(c) = st.current
                 && let Some(why) = crate::rows::not_kept(&st, c)
@@ -394,6 +505,8 @@ pub(crate) fn record_panel(st: &mut State, app: &App) -> bool {
         return false;
     }
     let edit = read_edit(app, &st.develop.edit, st.develop.target);
+    // The stocks a first change named, on show.
+    crate::panel::film::show_stocks(app, &edit.film);
     panel_state(st, edit).is_some_and(|edit| st.line_mut(c).is_some_and(|mut l| l.record(edit)))
 }
 
@@ -612,31 +725,171 @@ pub(crate) fn develop_soon(
         return;
     }
     crate::panel::original::off(st, &app, true);
-    moving(&worker);
+    moving(&worker, Shown::After(st.develop.generation));
     app.window().request_redraw();
     schedule_save(st, app_weak.clone());
+    develop_at_rest(st, state, worker, app_weak);
+}
+
+/// Develop `st.edit` once nothing has moved for [`DEBOUNCE_MS`].
+fn develop_at_rest(
+    st: &mut State,
+    state: Rc<Shared>,
+    worker: Rc<Worker>,
+    app_weak: slint::Weak<App>,
+) {
     st.develop.debounce.start(
         slint::TimerMode::SingleShot,
         std::time::Duration::from_millis(DEBOUNCE_MS),
         move || {
-            let Some(app) = app_weak.upgrade() else {
-                return;
-            };
-            let mut st = state.borrow_mut();
-            if !develops_here(&st) {
-                return;
+            if let Some(app) = app_weak.upgrade() {
+                send_develop(&mut state.borrow_mut(), &app, &worker);
             }
-            st.develop.generation += 1;
-            app.set_status(tr!("developing...").into());
-            app.set_busy(true);
-            worker.send(Job::Develop {
-                edit: edit_to_develop(&app, &st.develop.edit),
-                generation: st.develop.generation,
-                turn: current_turn(&st),
-                of: develop_of(&st),
-            });
         },
     );
+}
+
+/// Develop `st.edit` now, at a new generation, in place of any develop
+/// waiting on the rest.
+fn send_develop(st: &mut State, app: &App, worker: &Worker) {
+    send_develop_by(st, app, worker, None);
+}
+
+/// [`send_develop`], reduced `by` a factor for a held slider, the
+/// develop in full owed after it.
+fn send_develop_by(st: &mut State, app: &App, worker: &Worker, by: Option<u32>) {
+    if !develops_here(st) {
+        return;
+    }
+    st.develop.debounce.stop();
+    st.develop.generation += 1;
+    st.develop.live = Some((st.develop.generation, false));
+    st.develop.held_reduced.owed = by.map(|_| st.develop.generation);
+    app.set_status(tr!("developing...").into());
+    app.set_busy(true);
+    let edit = edit_to_develop(app, &st.develop.edit);
+    let generation = st.develop.generation;
+    let (turn, of) = (current_turn(st), develop_of(st));
+    worker.send(match by {
+        Some(factor) => Job::DevelopHeld {
+            edit,
+            generation,
+            turn,
+            of,
+            factor,
+        },
+        None => Job::Develop {
+            edit,
+            generation,
+            turn,
+            of,
+        },
+    });
+}
+
+/// Whether the develop [`send_develop`] sent last is still waited on.
+/// Anything else that moves the generation on (another frame, an undo,
+/// Cull, the Original) ends that, though the develop never answers.
+fn in_flight(st: &State) -> bool {
+    st.develop
+        .live
+        .is_some_and(|(sent, _)| sent == st.develop.generation)
+}
+
+/// Whether `now` is `was` with another white balance, which the viewport
+/// draws.
+fn only_the_white(was: &Edit, now: &Edit) -> bool {
+    let mut whitened = was.clone();
+    whitened.white_balance = now.white_balance.clone();
+    was.white_balance != now.white_balance && whitened == *now
+}
+
+/// Whether `now` is `was` with another Texture, Clarity, Structure, or
+/// Dehaze of the picture's own.
+fn only_the_detail(was: &Edit, now: &Edit) -> bool {
+    let mut moved = was.clone();
+    moved.detail.texture = now.detail.texture;
+    moved.detail.clarity = now.detail.clarity;
+    moved.detail.structure = now.detail.structure;
+    moved.detail.dehaze = now.detail.dehaze;
+    was.detail != now.detail && moved == *now
+}
+
+/// What the develop of a held slider's move from `was` is reduced by:
+/// Texture, Clarity, Structure, or Dehaze on a view at fit that shows the picture
+/// at half its size or under, and an edit nothing of which is drawn over
+/// the whole picture's size. None is in full, as every other slider's
+/// is. Said in the log, once a drag, for the four.
+fn held_by(st: &mut State, was: &Edit) -> Option<u32> {
+    if !only_the_detail(was, &st.develop.edit) {
+        return None;
+    }
+    let seen = st.develop.seen_told.filter(|_| st.develop.zoom == 0.0);
+    let by = seen
+        .filter(|_| greycard_engine::stages::may_reduce_held(&st.develop.edit))
+        .and_then(|s| greycard_engine::stages::held_factor(s.zoom));
+    if st.develop.held_reduced.said != Some(by) {
+        st.develop.held_reduced.said = Some(by);
+        let (w, h) = st.develop.shown_size;
+        let view = match seen {
+            Some(s) => format!("{w}x{h} at fit, zoom {:.3}", s.zoom),
+            None => format!("{w}x{h}, not at fit"),
+        };
+        match by {
+            Some(k) => tracing::debug!("held slider: k {k}, {view}"),
+            None => tracing::debug!("held slider: k 1, developed in full; {view}"),
+        }
+    }
+    by
+}
+
+/// A held slider moved the edit on from `was`: developed as it moves,
+/// one develop at a time. With one in flight the move waits for its
+/// answer ([`develop_answered`]) or the release ([`slider_released`]),
+/// and a later move takes its place, since what is sent is `st.edit` as
+/// it stands then. One that changed nothing (a drag on past the track's
+/// end) is nothing to develop. False for a white balance's, which the
+/// viewport draws: it waits on the rest.
+fn develop_held(st: &mut State, app: &App, worker: &Worker, was: &Edit) -> bool {
+    if *was == st.develop.edit {
+        return true;
+    }
+    if only_the_white(was, &st.develop.edit) {
+        return false;
+    }
+    let by = held_by(st, was);
+    st.develop.held_reduced.by = by;
+    if in_flight(st) {
+        st.develop.live = Some((st.develop.generation, true));
+        // A rest begun before the press sends nothing beside it.
+        st.develop.debounce.stop();
+    } else {
+        send_develop_by(st, app, worker, by);
+    }
+    true
+}
+
+/// Whether a held slider's move waits on the develop in flight.
+fn move_waits(st: &State) -> bool {
+    st.develop.live == Some((st.develop.generation, true))
+}
+
+/// The develop of the generation waited on landed or failed: none is in
+/// flight, and a move that waited on it is sent. Told at its first
+/// answer, the first round's where a settle follows, so the next move's
+/// develop has the settle give way rather than wait for it. A reduced
+/// one answered with its slider gone is followed by the one in full.
+pub(crate) fn develop_answered(st: &mut State, app: &App) {
+    let waited = move_waits(st);
+    st.develop.live = None;
+    let held = app.global::<crate::SliderHold>().get_held();
+    if !(waited || full_owed(st) && !held) {
+        return;
+    }
+    let by = (st.develop.held_reduced.by).filter(|_| held && st.develop.zoom == 0.0);
+    if let Some(worker) = WORKER.with(|w| w.borrow().clone()) {
+        send_develop_by(st, app, &worker, by);
+    }
 }
 
 /// The DEMOSAIC menu for `stored`, the edit's choice, on a frame of
@@ -716,6 +969,71 @@ fn read_roughness(shown: f32, base: f32) -> f32 {
     if shown == step(base) { base } else { shown }
 }
 
+/// A slider's value as the panel holds it, over `base`'s, on the steps
+/// it shows (`per` of them to one): `base`'s own where the panel shows
+/// the same step, so opening a frame records nothing, else the step.
+pub(crate) fn read_at(shown: f32, base: f32, per: f32) -> f32 {
+    let step = |r: f32| (r * per).round() / per;
+    let shown = step(shown);
+    if shown == step(base) { base } else { shown }
+}
+
+/// The effects as the panel holds them, over `base`'s, each slider on
+/// the steps it shows ([`read_at`]): a drag back to an Amount's zero is
+/// no op to the bit, and a value at its default writes nothing.
+fn read_effects(app: &App, base: &greycard_edit::Effects) -> greycard_edit::Effects {
+    use greycard_edit::effects::{Bloom, Diffusion, Halation};
+    // Amounts in hundredths, radii in tenths of a thousandth of the long
+    // edge, thresholds in hundredths of a stop, the Hue in degrees.
+    let (amount, radius, stops) = (100.0, 10_000.0, 100.0);
+    let (b, h, d) = (&base.bloom, &base.halation, &base.diffusion);
+    greycard_edit::Effects {
+        bloom: Bloom {
+            enabled: app.get_bloom_enabled(),
+            amount: read_at(app.get_bloom_amount(), b.amount, amount),
+            radius: read_at(app.get_bloom_radius(), b.radius, radius),
+            threshold: read_at(app.get_bloom_threshold(), b.threshold, stops),
+        },
+        halation: Halation {
+            enabled: app.get_halation_enabled(),
+            amount: read_at(app.get_halation_amount(), h.amount, amount),
+            radius: read_at(app.get_halation_radius(), h.radius, radius),
+            threshold: read_at(app.get_halation_threshold(), h.threshold, stops),
+            hue: read_at(app.get_halation_hue(), h.hue, 1.0),
+        },
+        diffusion: Diffusion {
+            enabled: app.get_diffusion_enabled(),
+            amount: read_at(app.get_diffusion_amount(), d.amount, amount),
+            radius: read_at(app.get_diffusion_radius(), d.radius, radius),
+        },
+    }
+}
+
+/// The lens blur as the panel holds it, over `base`'s, each slider on
+/// the hundredths it shows ([`read_at`]); the Focus Auto, or the
+/// disparity one less how far the slider says, never below a hundredth.
+fn read_lens_blur(app: &App, base: &greycard_edit::LensBlur) -> greycard_edit::LensBlur {
+    let per = 100.0;
+    let focus = if app.get_lens_blur_auto() {
+        None
+    } else {
+        let far = base.focus.map_or(0.5, |q| 1.0 - q);
+        let far = read_at(app.get_lens_blur_far(), far, per).clamp(0.0, 0.99);
+        Some(match base.focus {
+            Some(q) if (1.0 - q - far).abs() < 1e-6 => q,
+            _ => 1.0 - far,
+        })
+    };
+    greycard_edit::LensBlur {
+        enabled: app.get_lens_blur_enabled(),
+        amount: read_at(app.get_lens_blur_amount(), base.amount, per),
+        focus,
+        range: read_at(app.get_lens_blur_range(), base.range, per),
+        boost: read_at(app.get_lens_blur_boost(), base.boost, per),
+        shape: base.shape,
+    }
+}
+
 pub(crate) fn read_edit(app: &App, base: &Edit, target: Option<usize>) -> Edit {
     let mut edit = base.clone();
     // A curve the panel holds in order that `base` has out of order,
@@ -754,6 +1072,73 @@ pub(crate) fn read_edit(app: &App, base: &Edit, target: Option<usize>) -> Edit {
             .get_bw_strength()
             .clamp(0.0, greycard_edit::bw::STRENGTH_MAX),
     };
+    // Global only, like the black and white: a picture is a negative
+    // or it is not.
+    let film_type = NegativeKind::from_name(app.get_negative_film_type().as_str())
+        .unwrap_or(NegativeKind::ColorNegative);
+    let black = app
+        .get_negative_black()
+        .clamp(0.0, greycard_edit::negative::DENSITY_CEILING);
+    // White stands above Black, whatever the sliders were left at.
+    let white = app.get_negative_white().clamp(
+        (black + 0.05).min(greycard_edit::negative::DENSITY_CEILING),
+        greycard_edit::negative::DENSITY_CEILING,
+    );
+    // The panel shows one black and one white point, channel 0's.
+    // While the sliders stand where they were shown, the stored
+    // points stand too: an unlinked or per-channel edit, from a
+    // preset part or a sidecar, is not rewritten by an unrelated
+    // panel read. Moving a slider makes the points shared.
+    let points_stand =
+        (black - base.negative.black[0].clamp(0.0, greycard_edit::negative::DENSITY_CEILING)).abs()
+            < 1e-6
+            && (white
+                - base.negative.white[0].clamp(
+                    (black + 0.05).min(greycard_edit::negative::DENSITY_CEILING),
+                    greycard_edit::negative::DENSITY_CEILING,
+                ))
+            .abs()
+                < 1e-6;
+    edit.negative = Negative {
+        enabled: app.get_negative_enabled(),
+        film_type,
+        base: [
+            app.get_negative_base_r(),
+            app.get_negative_base_g(),
+            app.get_negative_base_b(),
+        ],
+        base_source: match app.get_negative_base_source().as_str() {
+            "sampled" => BaseSource::Sampled,
+            "manual" => BaseSource::Manual,
+            _ => BaseSource::Fallback,
+        },
+        exposure: app.get_negative_exposure(),
+        balance: [
+            app.get_negative_balance_r(),
+            app.get_negative_balance_g(),
+            app.get_negative_balance_b(),
+        ],
+        black: if points_stand {
+            base.negative.black
+        } else {
+            [black; 3]
+        },
+        white: if points_stand {
+            base.negative.white
+        } else {
+            [white; 3]
+        },
+        auto_black_white: app.get_negative_auto_black_white(),
+        black_white_linked: if points_stand {
+            base.negative.black_white_linked
+        } else {
+            true
+        },
+    };
+    // The swatch shows what the conversion subtracts, refreshed on
+    // every read, so a base typed by hand shows at once instead of
+    // waiting for the next frame.
+    app.set_negative_base_color(negative_base_swatch(edit.negative.effective_base()));
     // A picture's sliders are an offset, a raw's a light: the kind is
     // the open file's, by its name (`show_edit` sets it), never what the
     // last decode said, which is the last frame's until this one's
@@ -816,6 +1201,7 @@ pub(crate) fn read_edit(app: &App, base: &Edit, target: Option<usize>) -> Edit {
         roundness: app.get_vignette_roundness(),
         place: greycard_edit::vignette::Place::from_name(app.get_vignette_place().as_str())
             .unwrap_or_default(),
+        center: [app.get_vignette_center_x(), app.get_vignette_center_y()],
     };
     edit.grain = Grain {
         enabled: app.get_grain_enabled(),
@@ -825,6 +1211,9 @@ pub(crate) fn read_edit(app: &App, base: &Edit, target: Option<usize>) -> Edit {
         kind: greycard_edit::grain::Kind::from_name(app.get_grain_kind().as_str())
             .unwrap_or_default(),
     };
+    edit.effects = read_effects(app, &base.effects);
+    edit.lens_blur = read_lens_blur(app, &base.lens_blur);
+    edit.film = crate::panel::film::read(app, &base.film);
     edit.output_sharpen = greycard_edit::OutputSharpen {
         enabled: app.get_output_sharpen_enabled(),
         amount: app.get_output_sharpen_amount(),
@@ -850,6 +1239,8 @@ pub(crate) fn read_edit(app: &App, base: &Edit, target: Option<usize>) -> Edit {
     edit.sharpen.auto_threshold = app.get_sharpen_auto_threshold();
     edit.sharpen.threshold = app.get_sharpen_threshold();
     edit.demosaic = read_demosaic(app);
+    edit.hot_pixels =
+        greycard_edit::HotPixels::from_name(app.get_hot_pixels().as_str()).unwrap_or_default();
     edit.highlight_fill = read_highlight_fill(app, base);
     // Global, as the black and white is: the curve under every look.
     edit.display_curve = greycard_edit::DisplayCurve::from_name(app.get_display_curve().as_str())
@@ -873,6 +1264,7 @@ pub(crate) fn read_edit(app: &App, base: &Edit, target: Option<usize>) -> Edit {
             edit.own_render = Some(on);
         }
     }
+    edit.look_lut.enabled = app.get_look_enabled();
     edit.look_lut.lut = greycard_edit::look::LutChoice::from_name(app.get_look_name().as_str());
     edit.look_lut.strength = app.get_look_strength().clamp(0.0, 1.0);
     edit.retouch.enabled = app.get_retouch_enabled();
@@ -984,6 +1376,21 @@ thread_local! {
     /// so a frame shown again and again says it once.
     static SAID_FOREIGN: std::cell::RefCell<Option<std::path::PathBuf>> =
         const { std::cell::RefCell::new(None) };
+}
+
+/// The film base as a swatch: the base in linear working space,
+/// encoded to sRGB for the panel.
+pub(crate) fn negative_base_swatch(base: [f32; 3]) -> slint::Color {
+    let encode = |v: f32| {
+        let v = v.clamp(0.0, 1.0);
+        let s = if v <= 0.0031308 {
+            12.92 * v
+        } else {
+            1.055 * v.powf(1.0 / 2.4) - 0.055
+        };
+        (s.clamp(0.0, 1.0) * 255.0).round() as u8
+    };
+    slint::Color::from_rgb_u8(encode(base[0]), encode(base[1]), encode(base[2]))
 }
 
 /// Says once per file that its white balance is of the other kind and
@@ -1107,11 +1514,36 @@ pub(crate) fn show_edit(st: &State, edit: &Edit, app: &App, target: Option<usize
     app.set_vignette_feather(edit.vignette.feather);
     app.set_vignette_roundness(edit.vignette.roundness);
     app.set_vignette_place(edit.vignette.place.name().into());
+    app.set_vignette_center_x(edit.vignette.center[0]);
+    app.set_vignette_center_y(edit.vignette.center[1]);
     app.set_grain_enabled(edit.grain.enabled);
     app.set_grain_amount(edit.grain.amount);
     app.set_grain_size(edit.grain.size);
     app.set_grain_roughness(edit.grain.roughness);
     app.set_grain_kind(edit.grain.kind.name().into());
+    let fx = &edit.effects;
+    app.set_bloom_enabled(fx.bloom.enabled);
+    app.set_halation_enabled(fx.halation.enabled);
+    app.set_diffusion_enabled(fx.diffusion.enabled);
+    app.set_bloom_amount(fx.bloom.amount);
+    app.set_bloom_radius(fx.bloom.radius);
+    app.set_bloom_threshold(fx.bloom.threshold);
+    app.set_halation_amount(fx.halation.amount);
+    app.set_halation_radius(fx.halation.radius);
+    app.set_halation_threshold(fx.halation.threshold);
+    app.set_halation_hue(fx.halation.hue);
+    app.set_diffusion_amount(fx.diffusion.amount);
+    app.set_diffusion_radius(fx.diffusion.radius);
+    let lb = &edit.lens_blur;
+    app.set_lens_blur_enabled(lb.enabled);
+    app.set_lens_blur_amount(lb.amount);
+    app.set_lens_blur_auto(lb.focus.is_none());
+    if let Some(q) = lb.focus {
+        app.set_lens_blur_far(1.0 - q);
+    }
+    app.set_lens_blur_range(lb.range);
+    app.set_lens_blur_boost(lb.boost);
+    crate::panel::film::show(app, &edit.film);
     app.set_output_sharpen_enabled(edit.output_sharpen.enabled);
     app.set_output_sharpen_amount(edit.output_sharpen.amount);
     app.set_output_sharpen_radius(edit.output_sharpen.radius);
@@ -1128,6 +1560,22 @@ pub(crate) fn show_edit(st: &State, edit: &Edit, app: &App, target: Option<usize
     app.set_bw_weights(band_model(&edit.bw.weights));
     app.set_bw_strength(edit.bw.strength);
     show_bw_band(app);
+    app.set_negative_enabled(edit.negative.enabled);
+    app.set_negative_film_type(edit.negative.film_type.serialized().into());
+    app.set_negative_base_r(edit.negative.base[0]);
+    app.set_negative_base_g(edit.negative.base[1]);
+    app.set_negative_base_b(edit.negative.base[2]);
+    app.set_negative_base_source(edit.negative.base_source.name().into());
+    app.set_negative_base_color(negative_base_swatch(edit.negative.effective_base()));
+    app.set_negative_exposure(edit.negative.exposure);
+    app.set_negative_balance_r(edit.negative.balance[0]);
+    app.set_negative_balance_g(edit.negative.balance[1]);
+    app.set_negative_balance_b(edit.negative.balance[2]);
+    // One pair shared across the channels: the first, which is the
+    // pair the panel edits.
+    app.set_negative_black(edit.negative.black[0]);
+    app.set_negative_white(edit.negative.white[0]);
+    app.set_negative_auto_black_white(edit.negative.auto_black_white);
     app.set_grading_enabled(look.grading.enabled);
     app.set_grade_hues(grade_model(&Range::ALL.map(|r| look.grading.wheel(r).hue)));
     app.set_grade_saturations(grade_model(
@@ -1175,6 +1623,7 @@ pub(crate) fn show_edit(st: &State, edit: &Edit, app: &App, target: Option<usize
     app.set_sharpen_auto_threshold(edit.sharpen.auto_threshold);
     app.set_sharpen_threshold(edit.sharpen.threshold);
     show_demosaic(st.open_mosaic(), edit.demosaic, app);
+    app.set_hot_pixels(edit.hot_pixels.name().into());
     app.set_highlight_fill(edit.highlight_fill.is_some());
     app.set_display_curve(edit.display_curve.name().into());
     // The list and its warning follow the choice, so an undo or a
@@ -1190,7 +1639,7 @@ pub(crate) fn show_edit(st: &State, edit: &Edit, app: &App, target: Option<usize
     crate::panel::parts_all::shown(st, edit, app);
     // The look as the panel now holds it, the baseline for the next
     // change (see `mask::look_edited`).
-    *st.develop.look_seen.borrow_mut() = Some((read_look(app), app.get_mask_opacity()));
+    *st.develop.look_seen.borrow_mut() = Some(read_look(app));
     // The headers' resets, by this edit against the frame's Original.
     crate::panel::section_reset::show_section_resets(st, app, edit, target);
 }
@@ -1213,11 +1662,7 @@ pub(crate) const FOLDS: &[Fold] = &[
         App::get_collapsed_navigator,
         App::set_collapsed_navigator,
     ),
-    (
-        "culling",
-        App::get_collapsed_culling,
-        App::set_collapsed_culling,
-    ),
+    ("view", App::get_collapsed_view, App::set_collapsed_view),
     (
         "metadata",
         App::get_collapsed_metadata,
@@ -1258,6 +1703,11 @@ pub(crate) const FOLDS: &[Fold] = &[
         App::set_collapsed_bw,
     ),
     (
+        "negative",
+        App::get_collapsed_negative,
+        App::set_collapsed_negative,
+    ),
+    (
         "grading",
         App::get_collapsed_grading,
         App::set_collapsed_grading,
@@ -1286,6 +1736,23 @@ pub(crate) const FOLDS: &[Fold] = &[
         App::set_collapsed_vignette,
     ),
     ("grain", App::get_collapsed_grain, App::set_collapsed_grain),
+    ("bloom", App::get_collapsed_bloom, App::set_collapsed_bloom),
+    (
+        "halation",
+        App::get_collapsed_halation,
+        App::set_collapsed_halation,
+    ),
+    (
+        "diffusion",
+        App::get_collapsed_diffusion,
+        App::set_collapsed_diffusion,
+    ),
+    (
+        "lens-blur",
+        App::get_collapsed_lens_blur,
+        App::set_collapsed_lens_blur,
+    ),
+    ("film", App::get_collapsed_film, App::set_collapsed_film),
     ("proof", App::get_collapsed_proof, App::set_collapsed_proof),
     (
         "monitor",
@@ -1362,22 +1829,41 @@ fn set_folders_loupe(app: &App, folded: bool) {
 /// Sections that became several, by their old names: a settings file
 /// that folded one, and none of what it became, folds them all. The
 /// Crop tab's one GEOMETRY became three; FOLDERS's one fold became one
-/// for each view.
+/// for each view; EFFECTS became BLOOM, HALATION, and DIFFUSION.
 pub(crate) const WAS: &[(&str, &[&str])] = &[
     ("geometry", &["crop", "rotate", "perspective"]),
     ("folders", &["folders-library", "folders-loupe"]),
+    ("effects", &["bloom", "halation", "diffusion"]),
 ];
 
-/// Fold the sections the last run left folded.
-pub(crate) fn show_folds(app: &App, collapsed: &[String]) {
+/// Sections that start folded, before any choice is remembered:
+/// the Negative section, whose body is tall and whose frames are
+/// the exception. Opening one is remembered in `unfolded`, so the
+/// choice sticks.
+pub(crate) const FOLDED_BY_DEFAULT: &[&str] = &["negative"];
+
+/// Fold the sections the last run left folded, and the ones that
+/// start folded unless the last run opened them.
+pub(crate) fn show_folds(app: &App, collapsed: &[String], unfolded: &[String]) {
     let has = |name: &str| collapsed.iter().any(|c| c == name);
     let legacy = |name: &str| {
         WAS.iter()
             .any(|(was, now)| now.contains(&name) && has(was) && !now.iter().any(|n| has(n)))
     };
     for (name, _, set) in FOLDS {
-        set(app, has(name) || legacy(name));
+        let by_default = FOLDED_BY_DEFAULT.contains(name) && !unfolded.iter().any(|u| u == name);
+        set(app, has(name) || legacy(name) || by_default);
     }
+}
+
+/// The sections that start folded and stand open now: what the
+/// settings keep so opening one sticks.
+pub(crate) fn read_unfolded(app: &App) -> Vec<String> {
+    FOLDS
+        .iter()
+        .filter(|(name, get, _)| FOLDED_BY_DEFAULT.contains(name) && !get(app))
+        .map(|(name, _, _)| name.to_string())
+        .collect()
 }
 
 /// The sections folded now, by name.
@@ -1412,7 +1898,8 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
         });
     }
     // A change the engine must see: the viewport previews what it can
-    // at once, and the develop waits until the sliders rest.
+    // at once, and the develop follows a held slider, or waits until
+    // the controls rest.
     {
         let (state, worker, app_weak) = (state.clone(), worker.clone(), app.as_weak());
         app.on_develop_changed(move || {
@@ -1430,17 +1917,31 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
             // A develop control reached in culling is the way out of
             // it: the frame develops, with that control as set.
             if st.culling.cull.is_some() {
+                // The open leaving cull sends is the dropper's
+                // develop already; its send-now does not leak into
+                // the next ordinary change.
+                st.develop.send_now = false;
                 let with = control_over_frame(&mut st, &app);
                 leave_cull(&mut st, &app, &worker, with);
                 return;
             }
             crate::panel::cull::leave_developed(&mut st, &app);
+            // A move that puts the Original away has the edit to develop
+            // again whether or not it changed it.
+            let held = app.global::<crate::SliderHold>().get_held() && !st.develop.original.on;
             crate::panel::original::off(&mut st, &app, true);
-            moving(&worker);
-            let picked = st.develop.edit.lens.chosen.clone();
-            st.develop.edit = read_edit(&app, &st.develop.edit, st.develop.target);
+            let edit = read_edit(&app, &st.develop.edit, st.develop.target);
+            let was = std::mem::replace(&mut st.develop.edit, edit);
+            let shown = if only_the_white(&was, &st.develop.edit) {
+                Shown::Next
+            } else if held && was == st.develop.edit {
+                Shown::Never
+            } else {
+                Shown::After(st.develop.generation)
+            };
+            moving(&worker, shown);
             // Another lens picked: the line under the picker names it.
-            if st.develop.edit.lens.chosen != picked {
+            if st.develop.edit.lens.chosen != was.lens.chosen {
                 let d = &st.develop;
                 crate::panel::assets::show_lens(
                     &d.lens,
@@ -1451,29 +1952,20 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
             }
             app.window().request_redraw();
             schedule_save(&mut st, app.as_weak());
-            let (state, worker, app_weak) = (state.clone(), worker.clone(), app.as_weak());
-            st.develop.debounce.start(
-                slint::TimerMode::SingleShot,
-                std::time::Duration::from_millis(DEBOUNCE_MS),
-                move || {
-                    let Some(app) = app_weak.upgrade() else {
-                        return;
-                    };
-                    let mut st = state.borrow_mut();
-                    if !develops_here(&st) {
-                        return;
-                    }
-                    st.develop.generation += 1;
-                    app.set_status(tr!("developing...").into());
-                    app.set_busy(true);
-                    worker.send(Job::Develop {
-                        edit: edit_to_develop(&app, &st.develop.edit),
-                        generation: st.develop.generation,
-                        turn: current_turn(&st),
-                        of: develop_of(&st),
-                    });
-                },
-            );
+            // A dropper in hand reads the develop its own edit asks
+            // for: that develop goes at once, not after the sliders'
+            // rest, so a pick a moment later does not read the
+            // picture on screen. The timer is stopped first, so a
+            // slider's develop still waiting on it does not go
+            // again behind this one; its change rides in this
+            // develop, the panel read above.
+            let send_now = std::mem::take(&mut st.develop.send_now);
+            if send_now {
+                st.develop.debounce.stop();
+                send_develop(&mut st, &app, &worker);
+            } else if !held || !develop_held(&mut st, &app, &worker, &was) {
+                develop_at_rest(&mut st, state.clone(), worker.clone(), app.as_weak());
+            }
         });
     }
 }

@@ -1,18 +1,3 @@
-/// Where to ask a native menu for, so it opens at `at` from its menu
-/// area at `abs` in the window. Muda's menus (macOS, Windows) read the
-/// window's logical pixels as the system's points, where one of ours is
-/// the UI scale's share of one (§377): under a UI scale other than 100
-/// a menu far from the window's corner opens off where it was asked,
-/// below 100 out past the window's right. The ask, in points. Linux's
-/// menus are Slint's own, in our pixels.
-export global NativeMenu {
-    in-out property <int> ui-scale: 100;
-    public pure function at(abs: length, at: length) -> length {
-        return Platform.os == OperatingSystemType.linux || self.ui-scale <= 0 ? at
-            : (abs + at) * self.ui-scale / 100 - abs;
-    }
-}
-
 // The window's one hover text, written by whatever has rested under the
 // pointer (a `TipArea`) and drawn by the window over everything: it
 // watches `serial`, which moves on every show and every hide, so the
@@ -71,7 +56,7 @@ export global ButtonKeys {
 // the tab on screen has its sections made, so the others are its own.
 export global Folds {
     in-out property <bool> one-open: false;
-    // The sections numbered as they first open, the last to open, and
+    // The sections numbered as they open, the last to open, and
     // a count of openings that the others watch.
     in-out property <int> count: 0;
     in-out property <int> opener: 0;
@@ -170,6 +155,16 @@ export global SliderKeys {
     in-out property <KeyEvent> passed-key;
 }
 
+// A develop slider held under the pointer, for the history: the
+// panel's rest records no step while one is held, and `released`,
+// called as the pointer lets go (by the slider, or by the window's
+// own hearing of the release when the slider is gone), starts the
+// rest over from there.
+export global SliderHold {
+    in-out property <bool> held: false;
+    callback released();
+}
+
 // The reading of typed numbers, one place for every field: the Rust
 // side answers both callbacks, so a slider's shown text and what is
 // typed over it are read by the same code.
@@ -228,6 +223,15 @@ export global Typing {
             self.boxes = 0;
             self.done += 1;
         }
+    }
+}
+
+// The brush's feather moved by steps of a twentieth, held to its
+// slider's range: one function for Shift and a bracket and for Shift
+// and the wheel, so the two cannot drift apart.
+export global BrushFeather {
+    pure public function stepped(feather: float, steps: float) -> float {
+        max(0, min(1, round((feather + steps * 0.05) * 100) / 100))
     }
 }
 

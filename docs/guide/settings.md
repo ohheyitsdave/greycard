@@ -11,8 +11,8 @@ soft proof profiles, and the export's format and color space. A
 change in either place shows in both. This chapter lists each choice
 in the order the sheet shows it, then where greycard keeps its files.
 
-Open it with **Settings...** at the bottom of the left panel, or press
-**Ctrl+,**. Close it with **Done**, Esc or a click outside. A number
+Open it with **Settings** at the bottom of the left strip, or press
+**Ctrl+,**. Close it with **Done**, Esc, or a click outside. A number
 you typed is taken when you press Enter or close the sheet; anything
 but a whole number puts the field back as it was.
 
@@ -92,25 +92,29 @@ Off by default: past 100% the picture is magnified smoothly. On, each
 pixel shows as a crisp block at whole zooms (200%, 300%, 400%), as an
 export writes it. See [Develop](develop.md).
 
+#### Keep the zoom between frames
+
+Off by default: in Develop each frame you move to opens fitted, and
+Cull's loupe on the camera's JPEGs keeps the zoom, centering a frame of
+another size. On, moving to another frame keeps the zoom in Develop and
+in Cull, on either picture: fit stays fit, and 1:1 stays 1:1. The view
+lands on the same spot of the next frame, say 30% across and 60% down,
+so a burst shows the same detail, and a frame where you zoomed or
+panned yourself earlier in the session comes back where you left it.
+Cull's compare of 2 or 4 frames is not affected. See
+[Develop](develop.md) and [Culling](culling.md).
+
 #### One section open at a time
 
 Off by default. On, opening a section of the develop panel folds every
 other section of its tab, so the one you are working in has the room.
-The Develop, Crop, Masks, Retouch, and Cull tabs each fold their own,
-but a section on both Develop and Masks (Light, Color, Curves, Mixer,
-Grading, Tint, and Detail) is folded or open on both at once. The left
+The Develop, Crop, Masks, Retouch, and Effects tabs and Library's right
+panel each fold their own, but a section on both Develop and Masks
+(Light, Color, Curves, Mixer, Grading, Tint, and Detail), or on both
+Effects and Masks (Grain), is folded or open on both at once. The left
 pane's sections are not touched. Turning it on folds nothing until the
 next section opens. A section you open by its title is scrolled into
 view as the others fold: all of it if it fits, else from its title.
-
-#### Hide panel arrows until hovered
-
-Off by default. Each panel has a small arrow on the edge of the
-picture that puts it away or brings it back. On, the arrows are hidden
-until the pointer is over them, whether their panels are showing or
-put away, as all three are after **Tab**. Move the pointer to the
-middle of an edge to find its arrow; **F6**, **F7**, **F8**, and
-**Tab** work as before.
 
 #### Reset section order
 
@@ -151,16 +155,15 @@ does from the folder tree when it is a root or under one: its folders
 as tiles, or everything under it with **With subfolders** on. Under no
 root, the last folder opens.
 
-**Start view**, the row under it, picks the view: **Loupe** (default),
-one frame, or **Library**, the grid. A file you open greycard with
-opens in the Loupe whatever this says.
+greycard opens where you left off: Library's grid, Library's Loupe,
+or Develop. A file you open greycard with opens in Develop.
 
 ### Show the filter bar
 
-On by default. Turn it off and the filter bar leaves the grid's header
-and the Cull tab, and the grid takes its room. A filter you set stays
+On by default. Turn it off and the filter bar leaves Library's
+toolbar, and the grid or the frame takes its room. A filter you set stays
 on, so the grid may show fewer frames than the folder holds; turn the
-bar back on to see or clear it. **Sort** moves to the grid's top row
+bar back on to see or clear it. **Sort** moves into the toolbar's row
 while the bar is off.
 
 ### Cell size
@@ -177,6 +180,28 @@ shows that size; the row keeps the one you set.
 On by default. Turn it off and **Ctrl+wheel** scrolls the grid and the
 lightbox as the wheel alone does, never resizing them. **+** and **−**
 still resize.
+
+### Double-click opens
+
+Where a double-click on a frame in the grid opens it:
+**Loupe**, the default, or **Develop**. With **Alt** (**Option** on a
+Mac) held, a double-click opens it in the other one.
+
+### Back to Library
+
+Which view Library shows when you come back to it from Develop:
+**Last view**, the default, is the grid, Loupe, Compare, or lightbox
+you left it in. **Grid** always opens the grid.
+
+### Culling
+
+#### Move on after a rating, flag, or label
+
+Off by default. On, a rating, flag, or label key steps to the next
+frame in Library's grid, Loupe, and Compare, while one frame is
+selected; not in Develop. The same switch is at the
+foot of **VIEW** in the Loupe and Compare. See
+[Move on](culling.md#move-on).
 
 ### Sidecars
 
@@ -210,7 +235,9 @@ Off by default. Turn it on to share ratings, labels and keywords with
 Lightroom or darktable: greycard then also writes a standard `.xmp`
 beside each raw. An `.xmp` that is already there is read either way.
 
-Picks and rejects have no XMP field, so they stay in the `.gcd`.
+Picks and rejects have no standard XMP field. greycard writes them
+in a field of its own, which other programs do not read, and a reject
+with no stars also as a rating of -1.
 
 ### RAW+JPEG
 
@@ -266,9 +293,9 @@ open folder's too; a raw with an edit keeps its own. See
 #### Crop
 
 The aspect a frame's crop opens at when the frame has no crop of its
-own: as you press **Crop**, **Draw**, **Level**, **Verticals** or
-**Horizontals** on the Crop tab, or move to another frame while you
-crop.
+own: as you press **Crop**, **Draw**, **Level**, **Verticals**,
+**Horizontals**, or **Four lines** on the Crop tab, or move to another
+frame while you crop.
 
 | Choice | The crop opens at |
 |---|---|
@@ -364,7 +391,9 @@ generative remove is skipped; of the Subject model's two copies, only
 the one this computer uses comes. Where the AI features are off until
 ONNX Runtime for the CPU is downloaded, Download all takes it first.
 If one download fails, its line says why and the rest go on. Each
-model's full license is written beside it in the store. A download
+download is also a job on the jobs list at the right of the top bar
+from the moment it is asked for, by percent once it starts coming.
+Each model's full license is written beside it in the store. A download
 cannot be stopped once it has started. On a Mac, Download all also
 prepares Core ML for Sky and the denoiser, so their first use is as
 quick as the next, and brings the Depth model's Core ML file.
@@ -410,7 +439,8 @@ session to the next:
   exports go to ([Exporting](export.md))
 - how many frames go across the lightbox
   ([Culling](culling.md#the-lightbox))
-- the Loupe's mode, Cull or Develop, and Cull's **Picture** switch
+- whether the window closed on Library's grid, and the **Picture**
+  switch in the Loupe's **VIEW** section
   ([Culling mode](culling.md#culling-mode))
 - the grid's sort order, for each kind of view
   ([Sort order](library.md#sort-order))

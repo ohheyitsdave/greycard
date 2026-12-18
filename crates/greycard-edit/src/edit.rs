@@ -7,9 +7,10 @@ use greycard_core::develop::DevelopSettings;
 use greycard_core::develop::denoise::{DenoiseOptions, Strength};
 
 use crate::{
-    BlackWhite, Camera, Color, Curves, Demosaic, Detail, DisplayCurve, Geometry, Grading, Lens,
-    Light, Loader, LocalWhite, LookLut, Mask, Mixer, Noise, OutputSharpen, Result, Sharpen, Tint,
-    VERSION, WhiteBalance, grain, mask, migrate, retouch, vignette,
+    BlackWhite, Camera, Color, Curves, Demosaic, Detail, DisplayCurve, Effects, Film, Geometry,
+    Grading, HotPixels, Lens, LensBlur, Light, Loader, LocalWhite, LookLut, Mask, Mixer, Negative,
+    Noise, OutputSharpen, Result, Sharpen, Tint, VERSION, WhiteBalance, grain, mask, migrate,
+    retouch, vignette,
 };
 
 /// A development, described.
@@ -63,6 +64,13 @@ pub struct Edit {
     /// global color, before the curves and the grading. Global: a
     /// mask carries a look, and a picture is mono or it is not.
     pub bw: BlackWhite,
+    /// The conversion of a film negative into a positive, in the
+    /// engine's Negative stage, after the lens and before the tone
+    /// tools. Global, like the black and white. Left out of a
+    /// sidecar at its default, so every sidecar and develop key
+    /// written before it is unchanged.
+    #[serde(default, skip_serializing_if = "Negative::is_default")]
+    pub negative: Negative,
     /// Color grading by lightness, after the curves, with them.
     pub grading: Grading,
     /// A tint toward one hue, in the same Oklab pass, last in it.
@@ -83,8 +91,33 @@ pub struct Edit {
     pub vignette: vignette::Vignette,
     /// The grain over the frame as shown.
     pub grain: grain::Grain,
+    /// Bloom, Halation, and Diffusion: light spread in the scene,
+    /// after the Detail section and before the sharpen. Left out of a
+    /// sidecar at its default, so every sidecar and develop key written
+    /// before it is unchanged.
+    #[serde(skip_serializing_if = "Effects::is_default")]
+    pub effects: Effects,
+    /// A shallow depth of field drawn from the frame's depth, after the
+    /// retouch and before the Detail section. Off, and left out of a
+    /// sidecar, at its default, so every sidecar and develop key written
+    /// before it is unchanged.
+    #[serde(skip_serializing_if = "LensBlur::is_default")]
+    pub lens_blur: LensBlur,
+    /// The film simulation, a negative printed on a paper, in the tone
+    /// curve's place, last in the develop. Off, and left out of a
+    /// sidecar, at its default, so every sidecar and develop key written
+    /// before it is unchanged.
+    #[serde(skip_serializing_if = "Film::is_default")]
+    pub film: Film,
     #[serde(deserialize_with = "crate::meta::newer_loose")]
     pub demosaic: Demosaic,
+    /// How hard the hot pixel repair looks, in the Demosaic section.
+    /// Left out of a sidecar at normal, the repair every build before it
+    /// ran, so every sidecar and develop key written before it is
+    /// unchanged.
+    #[serde(skip_serializing_if = "HotPixels::is_normal")]
+    #[serde(deserialize_with = "crate::meta::newer_loose")]
+    pub hot_pixels: HotPixels,
     /// The learned highlight fill, by the name of the version the edit
     /// was made with (`"hl-1"`); absent, off. A name and not an enum,
     /// so a sidecar naming a version this build lacks still reads,
@@ -102,11 +135,13 @@ pub struct Edit {
     /// Spots and strokes healed or cloned, on the developed picture
     /// before its look.
     pub retouch: retouch::Retouch,
-    /// The stops the frame's capture put its meant brightness over its
+    /// The stops the frame's file put its meant brightness over its
     /// samples ([`crate::baseline::lift`]: a Fujifilm DR200 or DR400
-    /// frame's one or two), added to the zero the Exposure rests at, so
-    /// the frame opens at the brightness its camera meant, the display
-    /// white following so the range the camera kept is the Highlights'.
+    /// frame's one or two, and a DNG's own `BaselineExposure` against
+    /// its body's number, [`crate::baseline::file_lift`], which can be
+    /// under zero), added to the zero the Exposure rests at, so the
+    /// frame opens at the brightness its file meant, the display white
+    /// following so the range the camera kept is the Highlights'.
     /// A fact of the frame, not of the look: in no section or part, so
     /// no preset, paste, sync, or style carries it from frame to frame,
     /// and no default check counts it ([`Edit::develops_as`]). Given
@@ -662,6 +697,7 @@ impl Default for Edit {
             mixer: Mixer::default(),
             color: Color::default(),
             bw: BlackWhite::default(),
+            negative: Negative::default(),
             grading: Grading::default(),
             tint: Tint::default(),
             look_lut: LookLut::default(),
@@ -669,8 +705,12 @@ impl Default for Edit {
             geometry: Geometry::default(),
             vignette: vignette::Vignette::default(),
             grain: grain::Grain::default(),
+            effects: Effects::default(),
+            lens_blur: LensBlur::default(),
+            film: Film::default(),
             adjustments: Vec::new(),
             demosaic: Demosaic::default(),
+            hot_pixels: HotPixels::default(),
             highlight_fill: None,
             camera: Camera::default(),
             retouch: retouch::Retouch::default(),
@@ -707,6 +747,7 @@ impl Edit {
             profile: self.camera.profile(loader),
             profile_look: self.camera.applies_look_table(),
             demosaic: self.demosaic.method(),
+            hot_pixels: self.hot_pixels.options(),
             denoise: self.noise.profiled_runs().then(|| DenoiseOptions {
                 strength: Strength::Fixed(self.noise.strength),
                 ..Default::default()
@@ -843,6 +884,9 @@ pub fn overlay_changes(before: &Edit, touched: &Edit, onto: &Edit) -> Result<Edi
                 "output_sharpen".into(),
                 serde_json::to_value(e.output_sharpen)?,
             );
+            m.insert("effects".into(), serde_json::to_value(e.effects)?);
+            m.insert("lens_blur".into(), serde_json::to_value(e.lens_blur)?);
+            m.insert("film".into(), serde_json::to_value(&e.film)?);
         }
         Ok(v)
     };
@@ -907,6 +951,44 @@ mod tests {
                 .to_json()
                 .contains("highlight_fill")
         );
+    }
+
+    /// The hot pixel repair at normal, the default, is the repair every
+    /// build before it ran: not written, the same settings, the same
+    /// key. Off and aggressive are written, read back, keyed apart, and
+    /// reach the develop as no repair and the aggressive one.
+    #[test]
+    fn hot_pixels_are_written_only_away_from_normal() {
+        use greycard_core::develop::hotpixels::HotPixelOptions;
+        let old = r#"{"version": 9, "light": {"exposure": 0.5}, "demosaic": "rcd-vng4"}"#;
+        let e = Edit::from_json(old).unwrap();
+        assert_eq!(e.hot_pixels, HotPixels::Normal);
+        let json = e.to_json();
+        assert!(!json.contains("hot_pixels"), "{json}");
+        let settings = e.settings(&crate::NoStores).hot_pixels;
+        assert_eq!(settings, DevelopSettings::default().hot_pixels);
+        assert_eq!(settings, Some(HotPixelOptions::default()));
+        let key = e.develop_key_with(&[], None);
+        let mut keys = vec![key];
+        for (choice, name, options) in [
+            (HotPixels::Off, "off", None),
+            (
+                HotPixels::Aggressive,
+                "aggressive",
+                Some(HotPixelOptions::aggressive()),
+            ),
+        ] {
+            let mut set = e.clone();
+            set.hot_pixels = choice;
+            let bare: serde_json::Value = serde_json::from_str(&set.to_json()).unwrap();
+            assert_eq!(bare["hot_pixels"], name);
+            assert_eq!(Edit::from_json(&set.to_json()).unwrap(), set);
+            assert_eq!(set.settings(&crate::NoStores).hot_pixels, options);
+            let key = set.develop_key_with(&[], None);
+            assert!(!keys.contains(&key), "{name}");
+            keys.push(key);
+            assert_eq!(HotPixels::from_name(name), Some(choice));
+        }
     }
 
     fn masked(detail: Detail) -> Edit {
@@ -1455,6 +1537,35 @@ mod tests {
         let json = sharpened.to_json();
         assert!(json.contains("\"output_sharpen\""), "{json}");
         assert_eq!(Edit::from_json(&json).unwrap(), sharpened);
+        // So are the effects.
+        assert!(!json.contains("effects"), "{json}");
+        let mut glowing = edit.clone();
+        glowing.effects.bloom.amount = 0.4;
+        glowing.effects.halation.hue = 20.0;
+        glowing.effects.diffusion.radius = 0.9;
+        let json = glowing.to_json();
+        assert!(json.contains("\"effects\""), "{json}");
+        assert_eq!(Edit::from_json(&json).unwrap(), glowing);
+        // So is the lens blur, off by default; its Auto focus is written
+        // as none.
+        assert!(!edit.to_json().contains("lens_blur"));
+        let mut blurred = edit.clone();
+        blurred.lens_blur.enabled = true;
+        let json = blurred.to_json();
+        assert!(json.contains("\"lens_blur\""), "{json}");
+        assert_eq!(Edit::from_json(&json).unwrap(), blurred);
+        blurred.lens_blur.focus = Some(0.42);
+        assert_eq!(Edit::from_json(&blurred.to_json()).unwrap(), blurred);
+        // So is the film, off by default, its stocks and base as set.
+        assert!(!edit.to_json().contains("film"));
+        let mut filmed = edit.clone();
+        filmed.film.enabled = true;
+        filmed.film.negative = "kodak_portra_400".into();
+        filmed.film.paper = "kodak_portra_endura".into();
+        filmed.film.base = Some(-0.4);
+        let json = filmed.to_json();
+        assert!(json.contains("\"film\""), "{json}");
+        assert_eq!(Edit::from_json(&json).unwrap(), filmed);
         // An empty document is the default edit, made under the first
         // process, at the sharpen's twenty iterations an edit that
         // leaves them out has; unknown fields are ignored.
