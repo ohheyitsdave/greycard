@@ -843,9 +843,9 @@ fn every_panel_choice_is_off_the_walk_in_the_source() {
             panic!("a choice in {file}, on neither list: {body}");
         }
     }
-    // Master's 23 (the Negative section's film-type choice one more)
-    // and Studio's display curve in its own row (D22).
-    assert_eq!(panel, 24, "the panel's choices");
+    // Master's 23, and Studio's two: the scope's views and the display
+    // curve in its own row (D22).
+    assert_eq!(panel, 25, "the panel's choices");
     assert!(uses.len() > panel + 20, "{} choices in all", uses.len());
 }
 
