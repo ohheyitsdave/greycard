@@ -1827,6 +1827,11 @@ pub(crate) fn main() -> Result<std::process::ExitCode> {
                         #[cfg(not(target_os = "macos"))]
                         let image = buffer();
                         app.set_navigator(image);
+                        // How much of the picture lies at each hue, for
+                        // the color mixer under Studio (D22).
+                        app.set_picture_hues(slint::ModelRc::new(slint::VecModel::from(
+                            crate::hues::hue_bins(picture.as_bytes()).to_vec(),
+                        )));
                     }
                     if in_flight {
                         // The bins arrive a frame later; have that frame.

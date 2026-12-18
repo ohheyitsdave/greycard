@@ -30,6 +30,7 @@ mod finder;
 mod gpu_errors;
 mod gpu_lost;
 mod headless;
+mod hues;
 mod keys;
 #[cfg(target_os = "macos")]
 mod layer_space;
